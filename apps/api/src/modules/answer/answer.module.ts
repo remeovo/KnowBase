@@ -1,3 +1,8 @@
+import { DocumentsModule } from '../documents/documents.module';
+import { IndexingModule } from '../indexing/indexing.module';
+import { AnswerDecisionService } from './decision/answer-decision.service';
+import { AnswerReadinessService } from './decision/answer-readiness.service';
+import { AnswerDecisionFlowService } from './decision/answer-decision-flow.service';
 import { RagModule } from '../rag/rag.module';
 import { AnswerParentContextService } from './answer-parent-context.service';
 import { AnswerSourceAccessService } from './answer-source-access.service';
@@ -21,6 +26,8 @@ import { AnswerQueryRefinementService } from './answer-query-refinement.service'
 
 @Module({
   imports: [
+    DocumentsModule,
+    IndexingModule,
     SearchModule,
     RagModule,
     ObservabilityModule,
@@ -29,6 +36,9 @@ import { AnswerQueryRefinementService } from './answer-query-refinement.service'
   ],
   controllers: [AnswerController],
   providers: [
+    AnswerDecisionService,
+    AnswerReadinessService,
+    AnswerDecisionFlowService,
     AnswerSourceAccessService,
     AnswerSourceAccessStore,
     AnswerCitationService,

@@ -11,6 +11,8 @@ export interface AnswerExecution {
   transportRetryUsed: boolean;
   modelCalls: number;
   reservedModelTokens?: number;
+  modelCallLimit?: number;
+  reservedTokenLimit?: number;
   transportRetries: number;
   lastFailureCode?: string;
   stage: 'retrieval' | 'context' | 'generation' | 'citation';

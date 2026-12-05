@@ -251,7 +251,27 @@ export interface AnswerContext {
 
 export interface AnswerResult {
   question: string;
-  status: 'answered' | 'insufficient' | 'conflict';
+  status:
+    | 'answered'
+    | 'partial'
+    | 'clarification'
+    | 'updating'
+    | 'insufficient'
+    | 'conflict';
+  decision?: {
+    requirements: string[];
+    missing: string[];
+    stopReason: string;
+    retrievalRounds: number;
+  };
+  conflicts?: Array<{
+    requirement: string;
+    sourceId: string;
+    title: string;
+    documentId: string;
+    sourceReference?: SourceReference;
+    quote: string;
+  }>;
   answer: string;
   citations: AnswerCitation[];
   contexts: AnswerContext[];

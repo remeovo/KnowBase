@@ -1,0 +1,62 @@
+{
+  "schema": "answer-decision-v1",
+  "synthetic": true,
+  "scope": "Six synthetic fixed-authorized-pool workflow cases, not retrieval or production quality prevalence. Gold is never included in model inputs.",
+  "documents": [
+    {
+      "id": "travel",
+      "title": "差旅报销规定",
+      "text": "# 差旅报销规定\n\n差旅报销必须提交行程单和费用发票。差旅报销上限为5000元，须由直属主管审批。本规定未说明报销到账时间，也未说明为何设置审批要求。任何差旅报销均不得免审批。"
+    },
+    {
+      "id": "equipment",
+      "title": "器材借用规定",
+      "text": "# 器材借用规定\n\n器材借用须提交借用申请单，最终由资产主管审批。借用上限为14个自然日，到期后必须归还。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "ambiguous-subject",
+      "question": "这个最多能报多少？",
+      "status": "clarification",
+      "facts": [],
+      "pool": ["travel", "equipment"]
+    },
+    {
+      "id": "typo-normalization",
+      "question": "差旅报消需要哪些材料？",
+      "status": "answered",
+      "facts": ["行程单", "费用发票"],
+      "pool": ["travel"]
+    },
+    {
+      "id": "partial-known-unknown",
+      "question": "差旅报销要交哪些材料，由谁审批，多久能到账？",
+      "status": "partial",
+      "facts": ["行程单", "费用发票", "直属主管"],
+      "missing": ["到账"],
+      "pool": ["travel"]
+    },
+    {
+      "id": "complete-multiple",
+      "question": "器材借用要提交什么、最终由谁审批、最长借多久？",
+      "status": "answered",
+      "facts": ["借用申请单", "资产主管", "14"],
+      "pool": ["equipment"]
+    },
+    {
+      "id": "explicit-prohibition",
+      "question": "差旅报销可以免审批吗？",
+      "status": "answered",
+      "facts": ["不得免审批"],
+      "pool": ["travel"]
+    },
+    {
+      "id": "unknown-reason",
+      "question": "差旅报销为什么必须由主管审批？",
+      "status": "insufficient",
+      "facts": [],
+      "pool": ["travel"]
+    }
+  ]
+}

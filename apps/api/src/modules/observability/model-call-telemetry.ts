@@ -12,7 +12,13 @@ import {
   readModelFailureDiagnostic,
 } from './model-failure-diagnostic';
 
-type Purpose = 'initial' | 'citation_repair' | 'query_refinement';
+type Purpose =
+  | 'initial'
+  | 'citation_repair'
+  | 'query_refinement'
+  | 'question_analysis'
+  | 'evidence_assessment'
+  | 'answer_review';
 interface ModelCall {
   started: number;
   ended: boolean;

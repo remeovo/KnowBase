@@ -41,7 +41,10 @@ async function probe(ctx, doc, f, name, canRead, canSearch) {
   }
   const question = f.token + ' ' + name + ' 规则';
   const answer = await api('POST', '/rag/answer', { question, topK: 5 }, 201);
-  assert.equal(answer.status, canSearch ? 'answered' : 'insufficient');
+  // An explicitly named visible draft is not a searchable source yet.
+  // Readers without document access must still receive only insufficiency.
+  const namedUnpublished = canRead && doc.status !== 'PUBLISHED' && question.includes(doc.title);
+  assert.equal(answer.status,canSearch?'answered':namedUnpublished?'updating':'insufficient');
   const trace = await ctx.env.trace(question);
   if (canSearch) {
     assert.ok(answer.contexts.every((x) => x.documentId === doc.id));

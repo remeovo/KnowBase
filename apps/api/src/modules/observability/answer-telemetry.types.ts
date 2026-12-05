@@ -55,7 +55,11 @@ export type TelemetryDetail =
         | 'generate'
         | 'cite'
         | 'publish'
-        | 'refine';
+        | 'refine'
+        | 'analyze'
+        | 'assess'
+        | 'review'
+        | 'complete';
       outcome: 'completed' | 'error' | 'interrupted';
       errorCode?: string;
     }
@@ -77,7 +81,13 @@ export type TelemetryDetail =
   | {
       event: 'rag.answer.model';
       model: string;
-      purpose: 'initial' | 'citation_repair' | 'query_refinement';
+      purpose:
+        | 'initial'
+        | 'citation_repair'
+        | 'query_refinement'
+        | 'question_analysis'
+        | 'evidence_assessment'
+        | 'answer_review';
       latencyMs: number;
       outcome: 'completed' | 'error' | 'interrupted';
       errorCode?: string;

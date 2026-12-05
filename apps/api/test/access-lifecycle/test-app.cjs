@@ -105,6 +105,12 @@ async function bootstrap() {
   app.get('CHAT_MODEL_PROVIDER').generate = async (prompt) => {
     const trace = scope.getStore();
     if (!trace) throw Error('Unexpected model invocation');
+    if(prompt.startsWith('分析知识库问题')) return JSON.stringify({query:trace.question,clarification:null,requirements:[trace.question]});
+    if(prompt.startsWith('判断证据能否覆盖')) {
+      const input=JSON.parse(prompt.split('\n').at(-1));
+      return JSON.stringify({items:[{requirement:1,status:'supported',evidence:[{sourceId:'S1',quote:input.sources[0].content}]}]});
+    }
+    if(prompt.startsWith('检查回答是否有据且完整')) return JSON.stringify({supported:true,missing:[]});
     trace.models.push({ prompt, items: trace.selected });
     return answerFixture(trace.selected);
   };

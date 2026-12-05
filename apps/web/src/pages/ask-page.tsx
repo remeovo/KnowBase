@@ -1,3 +1,4 @@
+import { AnswerDecisionNotice } from '@/components/answer-decision-notice';
 import { sourceHref } from '@/lib/source-href';
 import { PageHeader } from '@/components/page-header';
 import { Icon } from '@/components/ui/icon';
@@ -187,6 +188,14 @@ export function AskPage() {
                       )}
                     >
                       <div className="whitespace-pre-wrap">{item.text}</div>
+                      {item.result && (
+                        <AnswerDecisionNotice
+                          result={item.result}
+                          onClarify={() =>
+                            setQuestion(`${item.result!.question}\n补充条件：`)
+                          }
+                        />
+                      )}
                       {item.role === 'assistant' &&
                         item.result &&
                         item.result.contexts.length > 0 && (

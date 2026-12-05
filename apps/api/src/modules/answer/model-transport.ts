@@ -37,9 +37,10 @@ export async function invokeWithModelRecovery<T>(
             ANSWER_MODEL_MAX_OUTPUT_TOKENS +
             256;
       if (
-        execution.modelCalls >= ANSWER_MAX_MODEL_CALLS ||
+        execution.modelCalls >=
+          (execution.modelCallLimit ?? ANSWER_MAX_MODEL_CALLS) ||
         (execution.reservedModelTokens ?? 0) + reservation >
-          ANSWER_MAX_RESERVED_TOKENS
+          (execution.reservedTokenLimit ?? ANSWER_MAX_RESERVED_TOKENS)
       )
         throw new AnswerFailure(
           'ANSWER_BUDGET_EXCEEDED',

@@ -30,7 +30,11 @@ import {
   checkAnswerDeadline,
   runWithAnswerDeadline,
 } from './answer-execution';
-import { AnswerStatus } from './answer-output';
+import {
+  WorkflowResultStatus,
+  StopReason,
+} from './decision/answer-decision.types';
+import { AnswerDecisionFlowService } from './decision/answer-decision-flow.service';
 import {
   AnswerContentRange,
   AnswerContextItem,
@@ -38,7 +42,21 @@ import {
 
 export interface AnswerResult {
   question: string;
-  status: AnswerStatus;
+  status: WorkflowResultStatus;
+  decision?: {
+    requirements: string[];
+    missing: string[];
+    stopReason: StopReason;
+    retrievalRounds: number;
+  };
+  conflicts?: Array<{
+    requirement: string;
+    sourceId: string;
+    title: string;
+    documentId: string;
+    sourceReference?: HybridSearchItem['sourceReference'];
+    quote: string;
+  }>;
   answer: string;
   citations: AnswerCitation[];
   contexts: Array<{
@@ -64,6 +82,7 @@ export class AnswerService {
     private readonly observability: ObservabilityService,
     private readonly sourceAccess: AnswerSourceAccessService,
     @Optional() private readonly refinement?: AnswerQueryRefinementService,
+    @Optional() private readonly decisionFlow?: AnswerDecisionFlowService,
   ) {}
 
   async answer(
@@ -85,6 +104,33 @@ export class AnswerService {
       try {
         return await runWithAnswerDeadline(async (activeExecution) => {
           execution = activeExecution;
+          if (this.decisionFlow) {
+            const result = await this.decisionFlow.run(
+              query,
+              user,
+              activeExecution,
+              publish,
+            );
+            this.observability.completeAnswer(
+              trace,
+              {
+                answer: result.answer,
+                citations: result.citations,
+                contextCount: result.contexts.length,
+              },
+              {
+                status:
+                  result.status === 'answered' ||
+                  result.status === 'partial'
+                    ? 'success'
+                    : 'refusal',
+                outcome: result.status,
+                modelCalls: activeExecution.modelCalls,
+                transportRetries: activeExecution.transportRetries,
+              },
+            );
+            return result;
+          }
           let items: HybridSearchItem[] = [];
           let context!: Awaited<
             ReturnType<AnswerParentContextService['build']>
