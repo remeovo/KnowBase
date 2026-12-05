@@ -1,0 +1,53 @@
+{
+  "schema": "m6-fixed-workflow-v1",
+  "date": "2026-12-05",
+  "baseCommit": "f61ce374eded803b0a6ef38e721c482e0ca34e64",
+  "status": "fixed-workflow-code-and-isolated-validation-complete",
+  "fullM6Complete": false,
+  "productionEnvironmentChanged": false,
+  "paidModelCalls": 0,
+  "checks": {
+    "api": 1141,
+    "newWorkflowTests": 14,
+    "apiBuild": true,
+    "previousServiceReplay": 16,
+    "node22Replay": 16,
+    "offlineNode": 197,
+    "python": 3,
+    "milvusHttpLifecycle": 31,
+    "realGatewaySourceAccess": 9,
+    "sourceFingerprintsVerified": true,
+    "testServicesRemoved": true,
+    "lifecycleExternalFetches": 0
+  },
+  "rawArtifactSha256": {
+    "reports/modernization-m6/sequential-parity-release/report.json": "9752c4a49e4928594349d4f4f5311da516d7fcdfb39c30ec5d4eb5c1ce5b7c03",
+    "reports/modernization-m6/http-lifecycle-final/report.json": "b9499ea9bb479b12e1e73a74552f43145cd00d767f82bd74323e8547c7df0674",
+    "reports/modernization-m6/http-lifecycle/report.json": "0fb637362b3b97efd3dbd68c11283ef5e91830d69c4f16436c1bc074e7528a1c"
+  },
+  "logs": {
+    "/tmp/knowbase-m6-final-api.log": "6e6f948c9803c920dbae025e928fea3ee886780f45b4f03a5b9b0fd32cccf4c2",
+    "/tmp/knowbase-m6-final-build.log": "9aba080a04d36f3c5b3e64cf2e200d70a422c78297ff80bac5f5551def846538",
+    "/tmp/knowbase-m6-format-check.log": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+    "/tmp/knowbase-m6-release-parity.log": "84e3a3c54ee32a2f8f103a2dfc502fb04ea126717a176ba575068ab47fd84700",
+    "/tmp/knowbase-m6-offline-tools.log": "f344544d2172188fee48021f1988b4fc96bc42a7b2970b83259021346a0a063c",
+    "/tmp/knowbase-m6-final-lifecycle.log": "50a4e1fb6477c5c73fe9c5d9e97e4b76da694861116d88f8de964860b0e84932",
+    "/tmp/knowbase-m6-final-source-access.log": "3f3c4eff0f5c217aaf6469f0cf5c1b3bee98fdfd63cde5472364d05d1326debb",
+    "/tmp/knowbase-m6-node22-parity-final.log": "84e3a3c54ee32a2f8f103a2dfc502fb04ea126717a176ba575068ab47fd84700",
+    "/tmp/knowbase-m6-final-format-check.log": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20"
+  },
+  "failureRetained": {
+    "path": "reports/modernization-m6/http-lifecycle/report.json",
+    "reason": "Business31 passed, but after hook rejected source fingerprint drift caused by assistant editing workflow logging while run was active; rerun frozen final code."
+  },
+  "next": "M6 evidence-gap baseline, bounded additional retrieval and shared agent/model/tool budget remain pending.",
+  "node22Boundary": "Local image has no git binary; previous service source exported from frozen commit, mounted read-only, SHA256 verified before replay.",
+  "sourceArtifacts": {
+    "apps/api/src/modules/answer/answer.service.ts": "196169458e84231fccc4956824b47bfc97e0e32800f575d93efca207752a20c2",
+    "apps/api/src/modules/observability/answer-telemetry.types.ts": "01c5d32637563a345568e6c66cd3097b886894a16c6981277084ae335a386017",
+    "apps/api/src/modules/answer/workflow/answer-workflow-parity.spec.ts": "6044e757098499a4f4544dedb524038a9a0b91d8ba07e85c819a00473fb05026",
+    "apps/api/src/modules/answer/workflow/answer-workflow.spec.ts": "b5cbec2278562da6227a19be86c9ee34befd618c9ac552e45b5af4e9fa7142f2",
+    "apps/api/src/modules/answer/workflow/answer-workflow.ts": "cdc4480e01cd65e9c015d881dd54a88d3950cb2f32187ed0bf429a0be158fe02",
+    "apps/api/test/answer-workflow/parity.cjs": "c5e00bf2f610dfafade6f89f0a10a45dd8f56edaf8457f787785ac9e591d1082"
+  }
+}

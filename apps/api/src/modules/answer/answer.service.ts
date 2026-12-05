@@ -1,3 +1,4 @@
+import { runAnswerWorkflow } from './workflow/answer-workflow';
 import {
   AnswerSourceAccessService,
   AnswerSourceLease,
@@ -79,96 +80,126 @@ export class AnswerService {
       try {
         return await runWithAnswerDeadline(async (activeExecution) => {
           execution = activeExecution;
-          const retrievalStartedAt = Date.now();
-          const retrieval = await observeAsyncStage('retrieval.total', () =>
-            this.retrieval.retrieve(question, query.topK, user),
-          );
-          checkAnswerDeadline();
-          const items = retrieval.items.filter((item) => item.content?.trim());
-          this.observability.recordRetrieval(
-            trace,
-            { query: question, topK: query.topK },
+          let items: HybridSearchItem[] = [];
+          let context!: Awaited<
+            ReturnType<AnswerParentContextService['build']>
+          >;
+          let groundedItems: AnswerContextItem[] = [];
+          let generated!: Awaited<
+            ReturnType<AnswerGenerationService['generate']>
+          >;
+          let result!: AnswerResult;
+          let answerable = false;
+          await runAnswerWorkflow(
             {
-              itemCount: items.length,
-              items: this.toTraceItems(items),
-              graphUsed: retrieval.graphUsed,
-            },
-            Date.now() - retrievalStartedAt,
-          );
-
-          activeExecution.stage = 'context';
-          const groundingStartedAt = Date.now();
-          const context = await observeAsyncStage('context.build', () =>
-            this.context.build(question, items, user),
-          );
-          const groundedItems = context.items;
-          this.observability.recordGrounding(
-            trace,
-            { question, candidateCount: items.length },
-            {
-              selectedCount: groundedItems.length,
-              promptBytes: context.promptBytes,
-              selectionPolicy: context.selectionPolicy,
-              omittedCount: context.omittedCount,
-              expansion: context.expansion,
-              selectedChunkIds: groundedItems.map(
-                (item) => item.chunkId ?? item.documentId,
-              ),
-            },
-            Date.now() - groundingStartedAt,
-          );
-
-          checkAnswerDeadline();
-          sourceLease = await this.sourceAccess.watch(
-            groundedItems,
-            user,
-            activeExecution,
-          );
-          checkAnswerDeadline();
-          activeExecution.stage = 'generation';
-          const generated = groundedItems.length
-            ? await observeAsyncStage('generation.total', () =>
-                this.generation.generate(context.prompt, groundedItems),
-              )
-            : {
-                modelName: 'none',
-                status: 'insufficient' as const,
-                answer: ANSWER_REFUSAL,
-                sourceIds: [],
-                claims: [],
-                attempts: [],
-                outcome: 'no-context',
-              };
-          checkAnswerDeadline();
-          for (const attempt of generated.attempts) {
-            this.observability.recordGeneration(
-              trace,
-              {
-                prompt: attempt.prompt,
-                model: generated.modelName,
+              retrieve: async () => {
+                const retrievalStartedAt = Date.now();
+                const retrieval = await observeAsyncStage(
+                  'retrieval.total',
+                  () => this.retrieval.retrieve(question, query.topK, user),
+                );
+                checkAnswerDeadline();
+                items = retrieval.items.filter((item) => item.content?.trim());
+                this.observability.recordRetrieval(
+                  trace,
+                  { query: question, topK: query.topK },
+                  {
+                    itemCount: items.length,
+                    items: this.toTraceItems(items),
+                    graphUsed: retrieval.graphUsed,
+                  },
+                  Date.now() - retrievalStartedAt,
+                );
               },
-              attempt.output,
-              attempt.latencyMs,
-            );
-          }
-          activeExecution.stage = 'citation';
-          const answer = generated.answer;
-          const answerable = generated.status === 'answered';
-          const result = {
-            question,
-            status: generated.status,
-            answer: answer,
-            citations: answerable
-              ? observeSyncStage('citation.build', () =>
-                  this.citations.build(answer, groundedItems, generated.claims),
-                )
-              : [],
-            contexts: answerable ? this.toContexts(groundedItems) : [],
-          };
-          checkAnswerDeadline();
-          await sourceLease.publish(() => {
-            if (publish) publish(result);
-          });
+              context: async () => {
+                activeExecution.stage = 'context';
+                const groundingStartedAt = Date.now();
+                context = await observeAsyncStage('context.build', () =>
+                  this.context.build(question, items, user),
+                );
+                groundedItems = context.items;
+                this.observability.recordGrounding(
+                  trace,
+                  { question, candidateCount: items.length },
+                  {
+                    selectedCount: groundedItems.length,
+                    promptBytes: context.promptBytes,
+                    selectionPolicy: context.selectionPolicy,
+                    omittedCount: context.omittedCount,
+                    expansion: context.expansion,
+                    selectedChunkIds: groundedItems.map(
+                      (item) => item.chunkId ?? item.documentId,
+                    ),
+                  },
+                  Date.now() - groundingStartedAt,
+                );
+              },
+              authorize: async () => {
+                checkAnswerDeadline();
+                sourceLease = await this.sourceAccess.watch(
+                  groundedItems,
+                  user,
+                  activeExecution,
+                );
+                checkAnswerDeadline();
+              },
+              generate: async () => {
+                activeExecution.stage = 'generation';
+                generated = groundedItems.length
+                  ? await observeAsyncStage('generation.total', () =>
+                      this.generation.generate(context.prompt, groundedItems),
+                    )
+                  : {
+                      modelName: 'none',
+                      status: 'insufficient' as const,
+                      answer: ANSWER_REFUSAL,
+                      sourceIds: [],
+                      claims: [],
+                      attempts: [],
+                      outcome: 'no-context',
+                    };
+                checkAnswerDeadline();
+                for (const attempt of generated.attempts) {
+                  this.observability.recordGeneration(
+                    trace,
+                    {
+                      prompt: attempt.prompt,
+                      model: generated.modelName,
+                    },
+                    attempt.output,
+                    attempt.latencyMs,
+                  );
+                }
+              },
+              cite: async () => {
+                activeExecution.stage = 'citation';
+                const answer = generated.answer;
+                answerable = generated.status === 'answered';
+                result = {
+                  question,
+                  status: generated.status,
+                  answer: answer,
+                  citations: answerable
+                    ? observeSyncStage('citation.build', () =>
+                        this.citations.build(
+                          answer,
+                          groundedItems,
+                          generated.claims,
+                        ),
+                      )
+                    : [],
+                  contexts: answerable ? this.toContexts(groundedItems) : [],
+                };
+                checkAnswerDeadline();
+              },
+              publish: async () => {
+                await sourceLease!.publish(() => {
+                  if (publish) publish(result);
+                });
+              },
+            },
+            activeExecution.signal,
+          );
           this.observability.completeAnswer(
             trace,
             {

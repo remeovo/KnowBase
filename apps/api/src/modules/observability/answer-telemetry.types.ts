@@ -47,6 +47,13 @@ export type RerankReason =
 export type TelemetryDetail =
   | { event: 'rag.answer.started' }
   | {
+      event: 'rag.answer.workflow';
+      node:
+        'retrieve' | 'context' | 'authorize' | 'generate' | 'cite' | 'publish';
+      outcome: 'completed' | 'error' | 'interrupted';
+      errorCode?: string;
+    }
+  | {
       event: 'rag.answer.stage';
       name: StageName;
       startedAt: string;
@@ -112,9 +119,7 @@ export interface AnswerTelemetrySummary {
   };
 }
 
-export type TelemetryEvent = (
-  TelemetryDetail | AnswerTelemetrySummary
-) & {
+export type TelemetryEvent = (TelemetryDetail | AnswerTelemetrySummary) & {
   schemaVersion: 1;
   requestId: string;
 };
