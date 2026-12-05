@@ -101,26 +101,23 @@ describe('authorized parent context source', () => {
           .mockResolvedValueOnce(['new']);
       await expect(
         service.neighbors(anchor(), user),
-      ).rejects.toMatchObject({ code: 'ANSWER_SOURCE_CHANGED' });
+      ).rejects.toMatchObject({
+        code: 'ANSWER_SOURCE_CHANGED',
+      });
     },
   );
   it('does not query for anonymous, graph or unreferenced sources', async () => {
     const { service, index } = fixture();
     expect(await service.neighbors(anchor(), undefined)).toEqual([]);
     expect(
-      await service.neighbors(
-        { ...anchor(), sources: ['graph'] },
-        user,
-      ),
+      await service.neighbors({ ...anchor(), sources: ['graph'] }, user),
     ).toEqual([]);
     expect(await service.neighbors(source('x', 'x'), user)).toEqual([]);
     expect(index.parentChunks).not.toHaveBeenCalled();
   });
   it('rejects a foreign child and propagates persistence errors without making fake evidence', async () => {
     const { service, index } = fixture();
-    index.parentChunks.mockResolvedValueOnce([
-      { documentId: 'foreign' },
-    ]);
+    index.parentChunks.mockResolvedValueOnce([{ documentId: 'foreign' }]);
     await expect(service.neighbors(anchor(), user)).rejects.toThrow(
       'Foreign',
     );
@@ -128,5 +125,17 @@ describe('authorized parent context source', () => {
     await expect(service.neighbors(anchor(), user)).rejects.toThrow(
       'offline',
     );
+  });
+});
+
+it('revalidates retained evidence without fetching or expanding parent text', async () => {
+  const { service, documents, generations, index } = fixture();
+  await service.validate(anchor(), user);
+  expect(documents.findPublishedByIds).toHaveBeenCalledOnce();
+  expect(generations.active).toHaveBeenCalledOnce();
+  expect(index.parentChunks).not.toHaveBeenCalled();
+  generations.active.mockResolvedValue(['new-generation']);
+  await expect(service.validate(anchor(), user)).rejects.toMatchObject({
+    code: 'ANSWER_SOURCE_CHANGED',
   });
 });

@@ -81,9 +81,7 @@ describe('budgeted parent context assembly', () => {
   });
   it('bounds total items, full repaired prompt bytes and deduplicates neighbors', async () => {
     const { service, prompts, neighbors } = fixture();
-    const items = Array.from({ length: 5 }, (_, i) =>
-      primary(String(i)),
-    );
+    const items = Array.from({ length: 5 }, (_, i) => primary(String(i)));
     neighbors.mockResolvedValue([
       items[0],
       source('huge', '很长。'.repeat(30000)),
@@ -118,5 +116,55 @@ describe('budgeted parent context assembly', () => {
     await expect(service.build('问题', items)).rejects.toMatchObject({
       code: 'ANSWER_SOURCE_CHANGED',
     });
+  });
+});
+
+describe('second-query context supplement', () => {
+  it('keeps original source ordering and IDs before admitting newly retrieved sources', async () => {
+    const prompts = new AnswerPromptService();
+    const sources = {
+      neighbors: vi.fn().mockResolvedValue([]),
+      validate: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new AnswerParentContextService(
+      new AnswerContextService(prompts),
+      sources as any,
+    );
+    const original = await service.build('申请材料和额度', [
+      source('a', '须有申请表。'),
+    ]);
+    const result = await service.supplement('申请材料和额度', original, [
+      source('a', '须有申请表。'),
+      source('b', '额度五千元。'),
+    ]);
+    expect(result.items).toEqual([
+      source('a', '须有申请表。'),
+      source('b', '额度五千元。'),
+    ]);
+    expect(sources.validate).toHaveBeenCalledWith(
+      original.items[0],
+      undefined,
+    );
+    expect(result.prompt).toContain('额度五千元。');
+  });
+  it('does not admit new evidence when a retained source changed version, generation or visibility', async () => {
+    const prompts = new AnswerPromptService();
+    const sources = {
+      neighbors: vi.fn().mockResolvedValue([]),
+      validate: vi.fn(),
+    };
+    const service = new AnswerParentContextService(
+      new AnswerContextService(prompts),
+      sources as any,
+    );
+    const original = await service.build('材料', [
+      source('a', '申请表。'),
+    ]);
+    sources.validate.mockRejectedValue(
+      new AnswerFailure('ANSWER_SOURCE_CHANGED', 'changed'),
+    );
+    await expect(
+      service.supplement('材料', original, [source('b', '身份证。')]),
+    ).rejects.toMatchObject({ code: 'ANSWER_SOURCE_CHANGED' });
   });
 });

@@ -1,5 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { ANSWER_MODEL_TIMEOUT_MS } from './answer-budget';
+import {
+  ANSWER_MODEL_TIMEOUT_MS,
+  ANSWER_MAX_MODEL_CALLS,
+  ANSWER_MAX_RESERVED_TOKENS,
+  ANSWER_MODEL_MAX_OUTPUT_TOKENS,
+} from './answer-budget';
 import {
   checkAnswerDeadline,
   currentAnswerExecution,
@@ -16,11 +21,33 @@ import {
 export async function invokeWithModelRecovery<T>(
   invoke: (signal: AbortSignal) => Promise<T>,
   model = 'unknown',
+  prompt?: string,
 ): Promise<T> {
   const execution = currentAnswerExecution();
   let localRetryUsed = false;
   while (true) {
     checkAnswerDeadline();
+    if (execution) {
+      const reservation =
+        prompt === undefined
+          ? 0
+          : Buffer.byteLength(
+              JSON.stringify([{ role: 'user', content: prompt }]),
+            ) +
+            ANSWER_MODEL_MAX_OUTPUT_TOKENS +
+            256;
+      if (
+        execution.modelCalls >= ANSWER_MAX_MODEL_CALLS ||
+        (execution.reservedModelTokens ?? 0) + reservation >
+          ANSWER_MAX_RESERVED_TOKENS
+      )
+        throw new AnswerFailure(
+          'ANSWER_BUDGET_EXCEEDED',
+          'Answer model budget exhausted',
+        );
+      execution.reservedModelTokens =
+        (execution.reservedModelTokens ?? 0) + reservation;
+    }
     try {
       if (execution) execution.modelCalls++;
       return await observeModelCall(model, async () => {
@@ -87,13 +114,17 @@ async function invokeOnce<T>(
     onAbort = () => stop(parent!.reason);
     parent?.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(
-      () => stop(new AnswerFailure('MODEL_TIMEOUT', 'Chat model timed out')),
+      () =>
+        stop(new AnswerFailure('MODEL_TIMEOUT', 'Chat model timed out')),
       ANSWER_MODEL_TIMEOUT_MS,
     );
   });
   try {
     controller.signal.throwIfAborted();
-    const result = await Promise.race([invoke(controller.signal), deadline]);
+    const result = await Promise.race([
+      invoke(controller.signal),
+      deadline,
+    ]);
     controller.signal.throwIfAborted();
     return result;
   } catch (error) {

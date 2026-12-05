@@ -21,6 +21,7 @@ describe('answer failure HTTP boundary', () => {
   it.each<[AnswerFailureCode, number]>([
     ['ANSWER_CANCELLED', 499],
     ['ANSWER_TIMEOUT', 504],
+    ['ANSWER_BUDGET_EXCEEDED', 429],
     ['MODEL_TIMEOUT', 504],
     ['MODEL_RATE_LIMITED', 503],
     ['MODEL_PAYMENT_REQUIRED', 503],
@@ -49,6 +50,8 @@ describe('answer failure HTTP boundary', () => {
       message: expect.any(String),
     });
     expect(body).not.toHaveProperty('answer');
-    expect(JSON.stringify(body)).not.toMatch(/secret-key|raw-body|private-url/);
+    expect(JSON.stringify(body)).not.toMatch(
+      /secret-key|raw-body|private-url/,
+    );
   });
 });

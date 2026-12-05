@@ -16,6 +16,21 @@ export class AnswerParentContextService {
     private readonly sources: ParentContextSourceService,
   ) {}
 
+  async supplement(
+    question: string,
+    base: Awaited<ReturnType<AnswerParentContextService['build']>>,
+    items: HybridSearchItem[],
+    user?: AuthUser,
+  ) {
+    // Retained first-round identities must still be current when evidence is merged.
+    for (const item of base.items) await this.sources.validate(item, user);
+    const additional = await this.build(question, items, user);
+    return {
+      ...this.context.supplement(question, base, additional.items),
+      expansion: additional.expansion,
+    };
+  }
+
   async build(
     question: string,
     items: HybridSearchItem[],
@@ -50,11 +65,7 @@ export class AnswerParentContextService {
       { length: Math.max(0, ...groups.map((g) => g.length)) },
       (_, i) => groups.flatMap((g) => (g[i] ? [g[i]] : [])),
     ).flat();
-    const result = this.context.supplement(
-      question,
-      base,
-      supplemental,
-    );
+    const result = this.context.supplement(question, base, supplemental);
     return {
       ...result,
       expansion: {

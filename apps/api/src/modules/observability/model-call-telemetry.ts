@@ -12,7 +12,7 @@ import {
   readModelFailureDiagnostic,
 } from './model-failure-diagnostic';
 
-type Purpose = 'initial' | 'citation_repair';
+type Purpose = 'initial' | 'citation_repair' | 'query_refinement';
 interface ModelCall {
   started: number;
   ended: boolean;
@@ -84,10 +84,7 @@ export function captureModelFailure(
   }
 }
 
-export function withModelPurpose<T>(
-  purpose: Purpose,
-  work: () => T,
-): T {
+export function withModelPurpose<T>(purpose: Purpose, work: () => T): T {
   return purposes.run(purpose, work);
 }
 
@@ -176,8 +173,7 @@ export async function observeModelCall<T>(
                       // Includes body delivery and SDK parsing, not just inference.
                       afterResponseHeadersMs: Math.max(
                         0,
-                        latencyMs -
-                          call.transport.lastResponseHeadersMs,
+                        latencyMs - call.transport.lastResponseHeadersMs,
                       ),
                     }
                   : {}),

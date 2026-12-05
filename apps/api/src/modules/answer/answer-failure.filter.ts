@@ -26,6 +26,11 @@ const responses: Record<
     message: '本次问答超时，请稍后重试。',
     retryable: true,
   },
+  ANSWER_BUDGET_EXCEEDED: {
+    status: 429,
+    message: '本次问答已达到检索或模型调用预算，请缩小问题范围。',
+    retryable: false,
+  },
   MODEL_TIMEOUT: {
     status: 504,
     message: '回答生成超时，请稍后重试。',
@@ -38,7 +43,8 @@ const responses: Record<
   },
   MODEL_PAYMENT_REQUIRED: {
     status: 503,
-    message: '问答模型账户需要处理付款问题，请联系管理员检查余额与计费状态。',
+    message:
+      '问答模型账户需要处理付款问题，请联系管理员检查余额与计费状态。',
     retryable: false,
   },
   MODEL_UNAVAILABLE: {

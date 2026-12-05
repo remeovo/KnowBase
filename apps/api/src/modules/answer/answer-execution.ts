@@ -10,6 +10,7 @@ export interface AnswerExecution {
   readonly expiresAt: number;
   transportRetryUsed: boolean;
   modelCalls: number;
+  reservedModelTokens?: number;
   transportRetries: number;
   lastFailureCode?: string;
   stage: 'retrieval' | 'context' | 'generation' | 'citation';
@@ -52,7 +53,10 @@ export async function runWithAnswerDeadline<T>(
       stop(
         signal?.reason instanceof AnswerFailure
           ? signal.reason
-          : new AnswerFailure('ANSWER_CANCELLED', 'Answer caller disconnected'),
+          : new AnswerFailure(
+              'ANSWER_CANCELLED',
+              'Answer caller disconnected',
+            ),
       );
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) {

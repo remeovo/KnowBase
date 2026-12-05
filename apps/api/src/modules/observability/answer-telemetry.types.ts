@@ -49,7 +49,13 @@ export type TelemetryDetail =
   | {
       event: 'rag.answer.workflow';
       node:
-        'retrieve' | 'context' | 'authorize' | 'generate' | 'cite' | 'publish';
+        | 'retrieve'
+        | 'context'
+        | 'authorize'
+        | 'generate'
+        | 'cite'
+        | 'publish'
+        | 'refine';
       outcome: 'completed' | 'error' | 'interrupted';
       errorCode?: string;
     }
@@ -71,7 +77,7 @@ export type TelemetryDetail =
   | {
       event: 'rag.answer.model';
       model: string;
-      purpose: 'initial' | 'citation_repair';
+      purpose: 'initial' | 'citation_repair' | 'query_refinement';
       latencyMs: number;
       outcome: 'completed' | 'error' | 'interrupted';
       errorCode?: string;

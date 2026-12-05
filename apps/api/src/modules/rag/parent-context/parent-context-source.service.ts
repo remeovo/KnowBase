@@ -28,42 +28,7 @@ export class ParentContextSourceService {
       anchor.sources.includes('graph')
     )
       return [];
-    if (
-      anchor.documentVersion !== ref.version ||
-      anchor.chunkIndex !== ref.chunkIndex ||
-      anchor.chunkId !==
-        `${anchor.documentId}:v${ref.version}:c${ref.chunkIndex}:${ref.generation}`
-    )
-      throw new AnswerFailure(
-        'ANSWER_SOURCE_CHANGED',
-        'Parent source identity is inconsistent',
-      );
-    const current = async () => {
-      checkAnswerDeadline();
-      const [document] = await this.documents.findPublishedByIds(
-        [anchor.documentId],
-        user,
-      );
-      if (
-        !document ||
-        document.version !== ref.version ||
-        document.contentId !== ref.contentId ||
-        !(
-          await this.generations.active(
-            'rag',
-            [document.id],
-            [{ documentId: document.id, version: ref.version }],
-          )
-        ).includes(ref.generation)
-      )
-        throw new AnswerFailure(
-          'ANSWER_SOURCE_CHANGED',
-          'Parent source is no longer current or visible',
-        );
-      checkAnswerDeadline();
-      return document;
-    };
-    await current();
+    await this.current(anchor, user);
     const chunks = await this.index.parentChunks(
       anchor.documentId,
       ref.version,
@@ -71,7 +36,7 @@ export class ParentContextSourceService {
       ref.chunkIndex,
       anchor.content,
     );
-    const document = await current();
+    const document = await this.current(anchor, user);
     return chunks.map((chunk) => {
       if (
         chunk.documentId !== document.id ||
@@ -100,5 +65,55 @@ export class ParentContextSourceService {
         },
       };
     });
+  }
+
+  async validate(
+    anchor: HybridSearchItem,
+    user: AuthUser | undefined,
+  ): Promise<void> {
+    if (!anchor.sourceReference || anchor.sources.includes('graph'))
+      return;
+    await this.current(anchor, user);
+  }
+
+  private async current(
+    anchor: HybridSearchItem,
+    user: AuthUser | undefined,
+  ) {
+    const ref = anchor.sourceReference!;
+    if (
+      !user ||
+      anchor.documentVersion !== ref.version ||
+      anchor.chunkIndex !== ref.chunkIndex ||
+      anchor.chunkId !==
+        `${anchor.documentId}:v${ref.version}:c${ref.chunkIndex}:${ref.generation}`
+    )
+      throw new AnswerFailure(
+        'ANSWER_SOURCE_CHANGED',
+        'Parent source identity is inconsistent',
+      );
+    checkAnswerDeadline();
+    const [document] = await this.documents.findPublishedByIds(
+      [anchor.documentId],
+      user,
+    );
+    if (
+      !document ||
+      document.version !== ref.version ||
+      document.contentId !== ref.contentId ||
+      !(
+        await this.generations.active(
+          'rag',
+          [document.id],
+          [{ documentId: document.id, version: ref.version }],
+        )
+      ).includes(ref.generation)
+    )
+      throw new AnswerFailure(
+        'ANSWER_SOURCE_CHANGED',
+        'Parent source is no longer current or visible',
+      );
+    checkAnswerDeadline();
+    return document;
   }
 }

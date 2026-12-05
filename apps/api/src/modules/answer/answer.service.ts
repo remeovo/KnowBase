@@ -3,7 +3,8 @@ import {
   AnswerSourceAccessService,
   AnswerSourceLease,
 } from './answer-source-access.service';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { AnswerQueryRefinementService } from './answer-query-refinement.service';
 import {
   withAnswerTelemetry,
   observeAsyncStage,
@@ -30,7 +31,10 @@ import {
   runWithAnswerDeadline,
 } from './answer-execution';
 import { AnswerStatus } from './answer-output';
-import { AnswerContentRange, AnswerContextItem } from './answer-context.types';
+import {
+  AnswerContentRange,
+  AnswerContextItem,
+} from './answer-context.types';
 
 export interface AnswerResult {
   question: string;
@@ -59,6 +63,7 @@ export class AnswerService {
     private readonly citations: AnswerCitationService,
     private readonly observability: ObservabilityService,
     private readonly sourceAccess: AnswerSourceAccessService,
+    @Optional() private readonly refinement?: AnswerQueryRefinementService,
   ) {}
 
   async answer(
@@ -90,19 +95,31 @@ export class AnswerService {
           >;
           let result!: AnswerResult;
           let answerable = false;
+          let retrievalQuery = question;
+          let rounds = 0;
+          let evidenceChanged = true;
           await runAnswerWorkflow(
             {
               retrieve: async () => {
+                activeExecution.stage = 'retrieval';
+                rounds++;
                 const retrievalStartedAt = Date.now();
                 const retrieval = await observeAsyncStage(
                   'retrieval.total',
-                  () => this.retrieval.retrieve(question, query.topK, user),
+                  () =>
+                    this.retrieval.retrieve(
+                      retrievalQuery,
+                      query.topK,
+                      user,
+                    ),
                 );
                 checkAnswerDeadline();
-                items = retrieval.items.filter((item) => item.content?.trim());
+                items = retrieval.items.filter((item) =>
+                  item.content?.trim(),
+                );
                 this.observability.recordRetrieval(
                   trace,
-                  { query: question, topK: query.topK },
+                  { query: retrievalQuery, topK: query.topK },
                   {
                     itemCount: items.length,
                     items: this.toTraceItems(items),
@@ -114,9 +131,20 @@ export class AnswerService {
               context: async () => {
                 activeExecution.stage = 'context';
                 const groundingStartedAt = Date.now();
+                const previous = groundedItems;
                 context = await observeAsyncStage('context.build', () =>
-                  this.context.build(question, items, user),
+                  rounds === 1
+                    ? this.context.build(question, items, user)
+                    : this.context.supplement(
+                        question,
+                        context,
+                        items,
+                        user,
+                      ),
                 );
+                evidenceChanged =
+                  JSON.stringify(previous) !==
+                  JSON.stringify(context.items);
                 groundedItems = context.items;
                 this.observability.recordGrounding(
                   trace,
@@ -136,18 +164,25 @@ export class AnswerService {
               },
               authorize: async () => {
                 checkAnswerDeadline();
-                sourceLease = await this.sourceAccess.watch(
+                // Keep the first lease watching throughout re-query and handover.
+                const nextLease = await this.sourceAccess.watch(
                   groundedItems,
                   user,
                   activeExecution,
                 );
+                sourceLease?.close();
+                sourceLease = nextLease;
                 checkAnswerDeadline();
               },
               generate: async () => {
                 activeExecution.stage = 'generation';
+                if (rounds > 1 && !evidenceChanged) return;
                 generated = groundedItems.length
                   ? await observeAsyncStage('generation.total', () =>
-                      this.generation.generate(context.prompt, groundedItems),
+                      this.generation.generate(
+                        context.prompt,
+                        groundedItems,
+                      ),
                     )
                   : {
                       modelName: 'none',
@@ -188,7 +223,9 @@ export class AnswerService {
                         ),
                       )
                     : [],
-                  contexts: answerable ? this.toContexts(groundedItems) : [],
+                  contexts: answerable
+                    ? this.toContexts(groundedItems)
+                    : [],
                 };
                 checkAnswerDeadline();
               },
@@ -199,6 +236,23 @@ export class AnswerService {
               },
             },
             activeExecution.signal,
+            this.refinement
+              ? {
+                  eligible: () =>
+                    groundedItems.length > 0 &&
+                    generated.status === 'insufficient' &&
+                    generated.outcome === 'refusal',
+                  refine: async () => {
+                    const refined = await this.refinement!.refine(
+                      question,
+                      groundedItems,
+                    );
+                    if (!refined) return false;
+                    retrievalQuery = refined;
+                    return true;
+                  },
+                }
+              : undefined,
           );
           this.observability.completeAnswer(
             trace,

@@ -8,7 +8,14 @@ export type ErrorAction =
 
 // Codes and recovery actions are application contracts; server text is not UI copy.
 export const ERROR_CATALOG = {
-  FILE_REQUIRED: { message: '请先选择要上传的文件。', action: 'edit_input' },
+  ANSWER_BUDGET_EXCEEDED: {
+    message: '本次问答已达到调用预算，请缩小问题范围后重新提问。',
+    action: 'edit_input',
+  },
+  FILE_REQUIRED: {
+    message: '请先选择要上传的文件。',
+    action: 'edit_input',
+  },
   FILE_UNSUPPORTED: {
     message:
       '暂不支持这种文件格式，请上传 PDF、Word、Excel、PPT、HTML、TXT、MD 或 PNG/JPG/WebP 图片。',
@@ -26,7 +33,10 @@ export const ERROR_CATALOG = {
     message: '提交的内容不符合要求，请检查后再试。',
     action: 'edit_input',
   },
-  AUTH_REQUIRED: { message: '登录已失效，请重新登录后继续。', action: 'login' },
+  AUTH_REQUIRED: {
+    message: '登录已失效，请重新登录后继续。',
+    action: 'login',
+  },
   INVALID_CREDENTIALS: {
     message: '账号或密码不正确，请重新输入。',
     action: 'edit_input',
@@ -59,7 +69,10 @@ export const ERROR_CATALOG = {
     message: '这次处理用时较长，请稍后重试。',
     action: 'retry',
   },
-  RATE_LIMITED: { message: '操作有些频繁，请稍等片刻再试。', action: 'retry' },
+  RATE_LIMITED: {
+    message: '操作有些频繁，请稍等片刻再试。',
+    action: 'retry',
+  },
   SERVICE_UNAVAILABLE: {
     message: '服务暂时无法完成处理，请稍后重试。',
     action: 'retry',
@@ -72,7 +85,10 @@ export const ERROR_CATALOG = {
     message: '无法连接服务，请检查网络连接后重试。',
     action: 'retry',
   },
-  REQUEST_INTERRUPTED: { message: '这次请求已中断，请重试。', action: 'retry' },
+  REQUEST_INTERRUPTED: {
+    message: '这次请求已中断，请重试。',
+    action: 'retry',
+  },
   INVALID_RESPONSE: {
     message: '暂时无法读取处理结果，请稍后重试。',
     action: 'retry',

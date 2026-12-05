@@ -137,7 +137,12 @@ export function httpError(
       code = 'REQUEST_TIMEOUT';
       break;
     case 429:
-      code = 'RATE_LIMITED';
+      code =
+        body &&
+        typeof body === 'object' &&
+        (body as { code?: unknown }).code === 'ANSWER_BUDGET_EXCEEDED'
+          ? 'ANSWER_BUDGET_EXCEEDED'
+          : 'RATE_LIMITED';
       break;
     case 503:
       code =

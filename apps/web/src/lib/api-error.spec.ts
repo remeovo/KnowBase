@@ -146,8 +146,10 @@ describe('API error presentation', () => {
       retryable: false,
     });
     expect(
-      httpError(400, { code: 'FILE_UNSUPPORTED', message: 'private detail' })
-        .message,
+      httpError(400, {
+        code: 'FILE_UNSUPPORTED',
+        message: 'private detail',
+      }).message,
     ).not.toContain('private');
     expect(httpError(500, { code: 'FILE_UNSUPPORTED' }).code).toBe(
       'SERVICE_UNAVAILABLE',
@@ -184,5 +186,20 @@ describe('API error presentation', () => {
       const error = httpError(status, null);
       expect(requestFailure(error, 'upload')).toEqual(requestFailure(error));
     },
+  );
+});
+
+it('distinguishes the answer budget from retryable rate limits', () => {
+  const failure = requestFailure(
+    httpError(429, { code: 'ANSWER_BUDGET_EXCEEDED', message: 'secret' }),
+  );
+  expect(failure).toMatchObject({
+    code: 'ANSWER_BUDGET_EXCEEDED',
+    retryable: false,
+    action: 'edit_input',
+  });
+  expect(failure.message).not.toContain('secret');
+  expect(httpError(500, { code: 'ANSWER_BUDGET_EXCEEDED' }).code).toBe(
+    'SERVICE_UNAVAILABLE',
   );
 });

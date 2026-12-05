@@ -7,7 +7,7 @@ const {
   apiRequire,
   load,
 } = require('../../../../tools/modernization/shadow-runtime.cjs');
-async function parity(output) {
+async function parity(output, answeredRefinement = false) {
   const commit = 'f61ce374eded803b0a6ef38e721c482e0ca34e64';
   const oldSource = process.env.M6_PREVIOUS_SOURCE
     ? await fs.readFile(process.env.M6_PREVIOUS_SOURCE, 'utf8')
@@ -46,7 +46,8 @@ async function parity(output) {
   ).records;
   let checked = 0;
   for (const record of records) {
-    const run = async (Type) => {
+    if (answeredRefinement && record.result.status !== 'answered') continue;
+    const run = async (Type, enableRefinement = false) => {
       let calls = 0,
         publications = 0,
         leasesClosed = 0;
@@ -95,6 +96,11 @@ async function parity(output) {
             },
           }),
         },
+        enableRefinement
+          ? new (load(
+              'answer/answer-query-refinement.service.js',
+            ).AnswerQueryRefinementService)(model)
+          : undefined,
       );
       const result = await service.answer(
         { question: 'fixed replay', topK: 5 },
@@ -103,7 +109,7 @@ async function parity(output) {
       return { result, calls, publications, leasesClosed };
     };
     const a = await run(old),
-      b = await run(current);
+      b = await run(current, answeredRefinement);
     assert.deepEqual(b, a);
     assert.equal(b.calls, 1);
     assert.equal(b.publications, 1);
@@ -118,6 +124,7 @@ async function parity(output) {
     sameModelCalls: true,
     samePublicationAndLeaseCleanup: true,
     paidCalls: 0,
+    refinementEnabledForAnsweredReplay: answeredRefinement,
     scope:
       'Saved production-document output replay; actual previous service transpiled from Git versus current graph service with persistence fakes; not fresh inference.',
   };
@@ -129,7 +136,7 @@ async function parity(output) {
   return report;
 }
 if (require.main === module)
-  parity(process.argv[2])
+  parity(process.argv[2], process.argv.includes('--answered-refinement'))
     .then((r) => console.log(JSON.stringify(r)))
     .catch(() => {
       console.error('Answer workflow parity failed');

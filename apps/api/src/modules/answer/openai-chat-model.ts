@@ -40,6 +40,7 @@ export class OpenAiChatModel implements ChatModelProvider {
         (signal) => this.model.invoke(prompt, { signal }),
         this.modelName,
         this.settings.gateway ? this.modelName : undefined,
+        prompt,
       ),
     );
   }

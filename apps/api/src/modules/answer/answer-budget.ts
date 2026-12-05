@@ -7,3 +7,6 @@ export const ANSWER_MODEL_CONTEXT_TOKENS = 32768;
 export const ANSWER_MODEL_MAX_OUTPUT_TOKENS = 4096;
 
 export const ANSWER_MODEL_TIMEOUT_MS = 30000;
+// Initial answer + repair, one rewrite, second answer + repair, one shared recovery.
+export const ANSWER_MAX_MODEL_CALLS = 6;
+export const ANSWER_MAX_RESERVED_TOKENS = 100000;
