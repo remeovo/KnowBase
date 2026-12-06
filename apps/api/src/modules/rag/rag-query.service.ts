@@ -56,24 +56,26 @@ export class RagQueryService {
   async search(
     query: SemanticSearchDto,
     user?: AuthUser,
+    signal?: AbortSignal,
   ): Promise<SemanticSearchResult> {
     const {
       query: text,
       topK,
       items,
-    } = await this.recall(query, 'semantic', user);
+    } = await this.recall(query, 'semantic', user, signal);
     return { query: text, topK, items };
   }
 
   async searchKeywordChunks(
     query: SemanticSearchDto,
     user?: AuthUser,
+    signal?: AbortSignal,
   ): Promise<SemanticSearchResult> {
     const {
       query: text,
       topK,
       items,
-    } = await this.recall(query, 'keyword', user);
+    } = await this.recall(query, 'keyword', user, signal);
     return { query: text, topK, items };
   }
 
@@ -82,7 +84,9 @@ export class RagQueryService {
     query: SemanticSearchDto,
     route: RecallRoute,
     user?: AuthUser,
+    signal?: AbortSignal,
   ): Promise<RecallTrace> {
+    signal?.throwIfAborted();
     const started = performance.now();
     const normalizedQuery = query.query.trim();
     if (
@@ -102,6 +106,7 @@ export class RagQueryService {
           this.documentQuery.findVisiblePublishedIds(user),
         )
       : undefined;
+    signal?.throwIfAborted();
     const timings = {
       visibilityMs: performance.now() - visibilityStarted,
       embeddingMs: 0,
@@ -141,13 +146,17 @@ export class RagQueryService {
         'recall.semantic.embedding',
         () =>
           RecallUnavailable.fromDependency(async () => {
-            const vector = await this.embedding.embedQuery(normalizedQuery);
+            const vector = await this.embedding.embedQuery(
+              normalizedQuery,
+              signal,
+            );
             if (!vector?.length)
               throw new Error('Embedding provider returned no query vector');
             return vector;
           }),
       );
       timings.embeddingMs = performance.now() - embeddingStarted;
+      signal?.throwIfAborted();
       const indexStarted = performance.now();
       candidates = await observeAsyncStage('recall.semantic.index', () =>
         RecallUnavailable.fromDependency(() =>
@@ -158,11 +167,13 @@ export class RagQueryService {
     } else {
       throw new BadRequestException('unsupported recall route');
     }
+    signal?.throwIfAborted();
     const metadataStarted = performance.now();
     const eligibleCandidates = await observeAsyncStage(
       `recall.${route}.metadata`,
       () => this.keepPublishedCandidates(candidates, user),
     );
+    signal?.throwIfAborted();
     timings.metadataMs = performance.now() - metadataStarted;
     return {
       query: normalizedQuery,
