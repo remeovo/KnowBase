@@ -12,6 +12,7 @@ import {
 } from './hybrid-candidates';
 import { HybridSearchDto } from './dto/hybrid-search.dto';
 import { AuthUser } from '../auth/auth.types';
+import { withRecallDeadline } from './recall-deadline';
 
 import type { SourceReference } from '../rag/source-reference';
 
@@ -67,10 +68,14 @@ export class HybridSearchService {
     };
     const [keywordResult, semanticResult] = await Promise.all([
       observeAsyncStage('recall.keyword', () =>
-        this.ragQuery.searchKeywordChunks(input, user),
+        withRecallDeadline((signal) =>
+          this.ragQuery.searchKeywordChunks(input, user, signal),
+        ),
       ).catch(ignoreUnavailableRoute),
       observeAsyncStage('recall.semantic', () =>
-        this.ragQuery.search(input, user),
+        withRecallDeadline((signal) =>
+          this.ragQuery.search(input, user, signal),
+        ),
       ).catch(ignoreUnavailableRoute),
     ]);
     let candidates = observeSyncStage('recall.merge', () =>

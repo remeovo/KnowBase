@@ -90,7 +90,6 @@ class DeliveryTestEnvironment {
     this.databaseUrl = `postgresql://delivery_test:delivery_test@127.0.0.1:${pgPort}/delivery_test`;
     this.brokerUrl = `amqp://delivery_test:delivery_test@127.0.0.1:${mqPort}`;
     await this.waitForBroker();
-    // Exercise the documented psql migration entry point, including its relative include.
     await this.compose(
       'exec',
       '-T',
@@ -104,36 +103,17 @@ class DeliveryTestEnvironment {
       'ON_ERROR_STOP=1',
       '-f',
       '/schema/init/001_document_schema.sql',
-      '-f',
-      '/schema/migrations/004_pipeline_delivery.sql',
-      '-f',
-      '/schema/migrations/005_index_generations.sql',
-      '-f',
-      '/schema/migrations/006_document_parse_tasks.sql',
-      '-f',
-      '/schema/migrations/007_generation_retention.sql',
-      '-f',
-      '/schema/migrations/008_parse_checkpoints.sql',
-      '-f',
-      '/schema/migrations/009_index_build_progress.sql',
-      '-f',
-      '/schema/migrations/010_index_upgrades.sql',
-      '-f',
-      '/schema/migrations/012_vector_backend.sql',
-      '-f',
-      '/schema/migrations/007_generation_retention.sql',
-      '-f',
-      '/schema/migrations/008_parse_checkpoints.sql',
-      '-f',
-      '/schema/migrations/009_index_build_progress.sql',
-      '-f',
-      '/schema/migrations/010_index_upgrades.sql',
-      '-f',
-      '/schema/migrations/006_document_parse_tasks.sql',
-      '-f',
-      '/schema/migrations/005_index_generations.sql',
-      '-f',
-      '/schema/migrations/004_pipeline_delivery.sql',
+    );
+    await this.compose(
+      'exec',
+      '-T',
+      '-e',
+      'PGUSER=delivery_test',
+      '-e',
+      'PGDATABASE=delivery_test',
+      'postgres',
+      'sh',
+      '/schema/migrate.sh',
     );
     this.source = await openSource(this.databaseUrl);
     await this.source.query(`CREATE TABLE delivery_test_effect (

@@ -44,7 +44,11 @@ describe('HybridSearchService', () => {
       sources: ['keyword', 'semantic'],
     });
     for (const route of [ragQuery.search, ragQuery.searchKeywordChunks]) {
-      expect(route).toHaveBeenCalledWith({ query: '证据', topK: 6 }, user);
+      expect(route).toHaveBeenCalledWith(
+        { query: '证据', topK: 6 },
+        user,
+        expect.any(AbortSignal),
+      );
     }
   });
 
@@ -77,6 +81,7 @@ describe('HybridSearchService', () => {
       expect(route).toHaveBeenCalledWith(
         { query: '证据', topK: 60 },
         undefined,
+        expect.any(AbortSignal),
       );
     }
   });
@@ -199,4 +204,42 @@ describe('HybridSearchService', () => {
       failure,
     );
   });
+
+  it.each(['keyword', 'semantic', 'neither'] as const)(
+    'finishes after five seconds with %s evidence when a route stalls',
+    async (available) => {
+      vi.useFakeTimers();
+      try {
+        const stalled: AbortSignal[] = [];
+        const hang = vi.fn((_input, _user, signal: AbortSignal) => {
+          stalled.push(signal);
+          return new Promise<never>(() => {});
+        });
+        const ready = vi.fn().mockResolvedValue({ items: [chunk('a', 1)] });
+        const service = new HybridSearchService(
+          {
+            searchKeywordChunks: available === 'keyword' ? ready : hang,
+            search: available === 'semantic' ? ready : hang,
+          } as any,
+          reranker(),
+        );
+        const result = service.search({ query: '证据', topK: 1 });
+        const assertion =
+          available === 'neither'
+            ? expect(result).rejects.toMatchObject({ status: 503 })
+            : expect(result).resolves.toMatchObject({
+                items: [{ chunkId: 'a', sources: [available] }],
+              });
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(stalled).toHaveLength(available === 'neither' ? 2 : 1);
+        expect(stalled.every((signal) => !signal.aborted)).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        await assertion;
+        expect(stalled.every((signal) => signal.aborted)).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });

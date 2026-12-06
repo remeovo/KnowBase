@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AsyncCaller } from '@langchain/core/utils/async_caller';
 import { OpenAIEmbeddings } from '@langchain/openai';
 import { OllamaEmbeddings } from '@langchain/ollama';
 import { createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { integerOption } from '../../ingestion/numeric-option';
 import {
   EmbeddingBatcher,
@@ -13,10 +15,21 @@ import {
 import { EmbeddingInputBudget } from './embedding-input-budget';
 export type { EmbeddingProvider } from './embedding-batcher';
 
+class EmbeddingCaller extends AsyncCaller {
+  override call<A extends any[], T extends (...args: A) => Promise<any>>(
+    callable: T,
+    ...args: Parameters<T>
+  ): Promise<Awaited<ReturnType<T>>> {
+    // The SDK queue can start a request in the preceding request's context.
+    return super.call(AsyncLocalStorage.bind(callable), ...args);
+  }
+}
+
 @Injectable()
 export class EmbeddingService implements EmbeddingProvider {
   private readonly embeddings: EmbeddingProvider;
   private readonly inputBudget: EmbeddingInputBudget;
+  private readonly queryCancellation = new AsyncLocalStorage<AbortSignal>();
   private readonly queryProvider: {
     embedQuery(text: string): Promise<number[]>;
   };
@@ -40,9 +53,11 @@ export class EmbeddingService implements EmbeddingProvider {
     this.dimensions = integerOption(config, 'RAG_EMBEDDING_DIMENSIONS', 768);
     const batchSize = integerOption(config, 'RAG_EMBEDDING_BATCH_SIZE', 32);
     const concurrency = integerOption(config, 'RAG_EMBEDDING_CONCURRENCY', 2);
+    const callerOptions = { maxConcurrency: concurrency, maxRetries: 0 };
     const timeout = integerOption(config, 'RAG_EMBEDDING_TIMEOUT_MS', 60000);
     let adapter: EmbeddingProvider & {
       embedQuery(text: string): Promise<number[]>;
+      caller: AsyncCaller;
     };
     let model: string;
     let endpoint: string;
@@ -60,10 +75,9 @@ export class EmbeddingService implements EmbeddingProvider {
         ...(model.startsWith('text-embedding-3-')
           ? { dimensions: this.dimensions }
           : {}),
-        configuration: { baseURL: endpoint },
+        configuration: { baseURL: endpoint, fetch: this.fetchEmbedding },
         batchSize,
-        maxConcurrency: concurrency,
-        maxRetries: 0,
+        ...callerOptions,
         timeout,
         stripNewLines: false,
       });
@@ -76,10 +90,9 @@ export class EmbeddingService implements EmbeddingProvider {
         baseUrl: endpoint,
         model,
         truncate: false,
-        maxRetries: 0,
-        maxConcurrency: concurrency,
+        ...callerOptions,
         fetch: (input, init) =>
-          fetch(input, {
+          this.fetchEmbedding(input, {
             ...init,
             signal: AbortSignal.any([
               AbortSignal.timeout(timeout),
@@ -92,6 +105,7 @@ export class EmbeddingService implements EmbeddingProvider {
           }),
       });
     } else throw new Error(`unsupported embedding provider: ${provider}`);
+    adapter.caller = new EmbeddingCaller(callerOptions);
     const maxTokens = config.get<string>('RAG_EMBEDDING_MAX_TOKENS')?.trim();
     this.inputBudget = new EmbeddingInputBudget(
       provider,
@@ -145,18 +159,38 @@ export class EmbeddingService implements EmbeddingProvider {
     );
   }
 
-  async embedQuery(text: string): Promise<number[]> {
+  async embedQuery(text: string, signal?: AbortSignal): Promise<number[]> {
+    signal?.throwIfAborted();
     const input = this.queryPrefix + text;
     this.inputBudget.validate([input]);
     if (!text.trim() || input.length > this.maxCharacters)
       throw new Error(
         'Embedding query is empty or exceeds RAG_EMBEDDING_BATCH_CHARACTERS.',
       );
-    const vector = await this.queryProvider.embedQuery(input);
+    const vector = await (signal
+      ? this.queryCancellation.run(signal, () =>
+          this.queryProvider.embedQuery(input),
+        )
+      : this.queryProvider.embedQuery(input));
+    signal?.throwIfAborted();
     if (!validVector(vector, this.dimensions))
       throw new Error('Invalid query embedding vector');
     return vector;
   }
+
+  // The embedding SDKs expose cancellation at fetch, rather than embedQuery.
+  private readonly fetchEmbedding: typeof fetch = (input, init) => {
+    const querySignal = this.queryCancellation.getStore();
+    if (!querySignal) return fetch(input, init);
+    const transportSignal =
+      init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    return fetch(input, {
+      ...init,
+      signal: transportSignal
+        ? AbortSignal.any([querySignal, transportSignal])
+        : querySignal,
+    });
+  };
 
   validateInputs(texts: string[]): void {
     this.inputBudget.validate(texts.map((text) => this.documentPrefix + text));

@@ -84,7 +84,7 @@ describe('RagQueryService', () => {
       content: 'body first',
       document: { title: 'Title' },
     });
-    expect(embedding.embedQuery).toHaveBeenCalledWith('question');
+    expect(embedding.embedQuery).toHaveBeenCalledWith('question', undefined);
     expect(index.searchChunks).toHaveBeenCalledWith({
       topK: 6,
       allowedDocumentIds: ['doc'],

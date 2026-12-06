@@ -17,18 +17,29 @@ afterEach(async () => {
     ),
   );
 });
-async function fixture(provider: string, status = 200) {
+async function fixture(provider: string, status = 200, stallFirst = false) {
   const requests: Array<{ path: string; body: any }> = [];
+  let onStalledRequest: () => void = () => {};
+  let onDisconnect: () => void = () => {};
+  const stalledRequest = new Promise<void>((resolve) => {
+    onStalledRequest = resolve;
+  });
+  const disconnected = new Promise<void>((resolve) => {
+    onDisconnect = resolve;
+  });
   const server = createServer(async (req, res) => {
     let text = '';
     for await (const part of req) text += part;
     const body = JSON.parse(text);
     requests.push({ path: req.url!, body });
+    if (stallFirst && requests.length === 1) {
+      res.once('close', onDisconnect);
+      onStalledRequest();
+      return;
+    }
     res.writeHead(status, { 'content-type': 'application/json' });
     if (status !== 200) {
-      res.end(
-        JSON.stringify({ error: { message: 'fixture unavailable' } }),
-      );
+      res.end(JSON.stringify({ error: { message: 'fixture unavailable' } }));
       return;
     }
     const input = Array.isArray(body.input) ? body.input : [body.input];
@@ -55,6 +66,7 @@ async function fixture(provider: string, status = 200) {
   const config = new ConfigService({
     EMBEDDING_PROVIDER: provider,
     RAG_EMBEDDING_DIMENSIONS: 2,
+    RAG_EMBEDDING_CONCURRENCY: 1,
     OPENAI_API_KEY: 'fixture-key',
     OPENAI_BASE_URL: endpoint + '/v1',
     OLLAMA_BASE_URL: endpoint,
@@ -63,7 +75,13 @@ async function fixture(provider: string, status = 200) {
     EMBEDDING_DOCUMENT_PREFIX: 'document: ',
     EMBEDDING_QUERY_PREFIX: 'query: ',
   });
-  return { requests, service: new EmbeddingService(config), endpoint };
+  return {
+    requests,
+    service: new EmbeddingService(config),
+    endpoint,
+    stalledRequest,
+    disconnected,
+  };
 }
 describe('upgraded embedding adapters over actual local HTTP', () => {
   it.each(['openai', 'ollama'])(
@@ -88,17 +106,14 @@ describe('upgraded embedding adapters over actual local HTTP', () => {
       expect(requests[1].body.input).toEqual(
         provider === 'openai' ? 'query: 问题' : ['query: 问题'],
       );
-      if (provider === 'openai')
-        expect(requests[0].body.dimensions).toBe(2);
+      if (provider === 'openai') expect(requests[0].body.dimensions).toBe(2);
       else expect(requests[0].body.truncate).toBe(false);
       const expected = createHash('sha256')
         .update(
           JSON.stringify([
             provider,
             endpoint + (provider === 'openai' ? '/v1' : ''),
-            provider === 'openai'
-              ? 'text-embedding-3-small'
-              : 'fixture',
+            provider === 'openai' ? 'text-embedding-3-small' : 'fixture',
             'fixed-revision',
             2,
             'task-prefix-v2',
@@ -116,6 +131,27 @@ describe('upgraded embedding adapters over actual local HTTP', () => {
       const { service, requests } = await fixture(provider, 500);
       await expect(service.embedQuery('q')).rejects.toThrow();
       expect(requests).toHaveLength(1);
+    },
+  );
+
+  it.each(['openai', 'ollama'])(
+    'cancels an in-flight %s query while a queued query succeeds',
+    async (provider) => {
+      const { service, stalledRequest, disconnected } = await fixture(
+        provider,
+        200,
+        true,
+      );
+      const controller = new AbortController();
+      const cancelled = expect(
+        service.embedQuery('stalled', controller.signal),
+      ).rejects.toThrow();
+      await stalledRequest;
+      const next = expect(
+        service.embedQuery('next', new AbortController().signal),
+      ).resolves.toEqual([1, 0]);
+      controller.abort();
+      await Promise.all([cancelled, disconnected, next]);
     },
   );
 });

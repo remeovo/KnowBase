@@ -17,6 +17,10 @@ import { AnswerCitationService } from './answer-citation.service';
 import { ChatModelService } from './chat-model.service';
 import { answerOutput, source, refusalOutput } from './answer.fixture';
 import { RecallUnavailable } from '../rag/recall-unavailable';
+import { HybridSearchService } from '../search/hybrid-search.service';
+import { HybridRerankService } from '../retrieval/rerank/hybrid-rerank.service';
+import { AnswerRetrievalService } from './answer-retrieval.service';
+import { GraphIntentService } from './graph-intent.service';
 
 const apps: INestApplication[] = [];
 const servers: Server[] = [];
@@ -45,7 +49,10 @@ type Reply = {
 
 async function fixture(
   replies: Reply[],
-  retrieve = async () => ({ items: facts, graphUsed: false }),
+  retrieve: AnswerRetrievalService['retrieve'] = async () => ({
+    items: facts,
+    graphUsed: false,
+  }),
 ) {
   let calls = 0;
   let abortedCalls = 0;
@@ -429,4 +436,50 @@ describe('answer fault injection over actual Nest HTTP and model SDK', () => {
     });
     expect(f.calls()).toBe(0);
   });
+
+  it('generates an answer from keyword evidence after semantic recall stalls', async () => {
+    const search = new HybridSearchService(
+      {
+        searchKeywordChunks: async () => ({
+          items: [
+            {
+              chunkId: 'chunk-a',
+              documentId: 'doc-a',
+              documentVersion: 1,
+              chunkIndex: 0,
+              content: '申请需要主管审批。',
+              score: 1,
+              document: {
+                title: '审批流程',
+                category: null,
+                team: null,
+                tags: [],
+              },
+            },
+          ],
+        }),
+        search: () => new Promise<never>(() => {}),
+      } as any,
+      {
+        rerank: async (_query, candidates) => candidates,
+      } as HybridRerankService,
+    );
+    const retrieval = new AnswerRetrievalService(
+      search,
+      { search: async () => ({ items: [] }) } as any,
+      new GraphIntentService(),
+    );
+    const f = await fixture(
+      [{ content: answerOutput('需主管审批。', '申请需要主管审批。') }],
+      retrieval.retrieve.bind(retrieval),
+    );
+    expect(await ask(f)).toMatchObject({
+      status: 201,
+      body: {
+        status: 'answered',
+        contexts: [{ documentId: 'doc-a', sourceType: 'keyword' }],
+      },
+    });
+    expect(f.calls()).toBe(1);
+  }, 10000);
 });
