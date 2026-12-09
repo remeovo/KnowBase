@@ -291,6 +291,12 @@ async function fixture(hold) {
   const module = await Test.createTestingModule({
     controllers: [get('answer/answer.controller.js', 'AnswerController')],
     providers: [
+      { provide: DataSource, useValue: db },
+      { provide: ConfigService, useValue: new ConfigService({}) },
+      get(
+        'answer/answer-request-budget.service.js',
+        'AnswerRequestBudgetService',
+      ),
       {
         provide: get('answer/answer.service.js', 'AnswerService'),
         useValue: service,

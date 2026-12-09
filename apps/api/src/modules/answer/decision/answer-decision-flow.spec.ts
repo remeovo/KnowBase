@@ -177,6 +177,22 @@ describe('controlled decision RAG', () => {
     });
     expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
   });
+  it('publishes supported facts when the only refinement yields no query', async () => {
+    const f = fixture([
+      plan,
+      evidence(['supported', 'missing']),
+      { query: null },
+      answerOutput('须交申请表。', '须交申请表。'),
+      review([2]),
+    ]);
+    expect(await f.run()).toMatchObject({
+      status: 'partial',
+      decision: { missing: ['额度'], retrievalRounds: 1 },
+      citations: [{ quotes: ['须交申请表。'] }],
+    });
+    expect(f.model.generate).toHaveBeenCalledTimes(5);
+    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+  });
   it('refines only the missing requirement before generating and retains original source identities', async () => {
     const f = fixture(
       [

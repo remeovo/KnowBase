@@ -61,10 +61,13 @@ describe('decision graph hard transitions', () => {
   it('goes directly to a partial generation when no useful query exists', async () => {
     const { actions } = fixture();
     (actions.assess as any).mockResolvedValue('refine');
-    (actions.refine as any).mockResolvedValue('generate');
+    vi.mocked(actions.refine).mockResolvedValue('generate');
+    vi.mocked(actions.review).mockResolvedValue('refine');
     await runDecisionWorkflow(actions);
     expect(actions.retrieve).toHaveBeenCalledOnce();
+    expect(actions.refine).toHaveBeenCalledOnce();
     expect(actions.generate).toHaveBeenCalledOnce();
+    expect(actions.publish).toHaveBeenCalledOnce();
   });
   it.each([
     'analyze',
@@ -84,8 +87,7 @@ describe('decision graph hard transitions', () => {
       (actions[step] as any).mockRejectedValue(error);
       await expect(runDecisionWorkflow(actions)).rejects.toBe(error);
       expect(actions[step]).toHaveBeenCalledOnce();
-      if (step !== 'publish')
-        expect(actions.publish).not.toHaveBeenCalled();
+      if (step !== 'publish') expect(actions.publish).not.toHaveBeenCalled();
     },
   );
   it('uses the original whole-answer deadline during evidence assessment', async () => {

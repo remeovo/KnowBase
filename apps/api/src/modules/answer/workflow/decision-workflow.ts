@@ -40,6 +40,10 @@ export async function runDecisionWorkflow(
       reducer: (a, b) => a + b,
       default: () => 0,
     }),
+    refinementAttempted: Annotation<boolean>({
+      reducer: (attempted, next) => attempted || next,
+      default: () => false,
+    }),
     completions: Annotation<number>({
       reducer: (a, b) => a + b,
       default: () => 0,
@@ -100,8 +104,8 @@ export async function runDecisionWorkflow(
     .addNode('refine', async () => {
       const next = await step('refine', () => actions.refine());
       return {
-        route:
-          next === 'generate' ? 'generate' : next ? 'retrieve' : 'finish',
+        refinementAttempted: true,
+        route: next === 'generate' ? 'generate' : next ? 'retrieve' : 'finish',
       };
     })
     .addNode('complete', async () => {
@@ -130,7 +134,7 @@ export async function runDecisionWorkflow(
       (s) =>
         s.route === 'generate'
           ? 'generate'
-          : s.route === 'refine' && s.rounds < 2
+          : s.route === 'refine' && !s.refinementAttempted && s.rounds < 2
             ? 'refine'
             : 'cite',
       ['generate', 'refine', 'cite'],
@@ -141,7 +145,7 @@ export async function runDecisionWorkflow(
       (s) =>
         s.route === 'complete' && s.completions < 1
           ? 'complete'
-          : s.route === 'refine' && s.rounds < 2
+          : s.route === 'refine' && !s.refinementAttempted && s.rounds < 2
             ? 'refine'
             : 'cite',
       ['complete', 'refine', 'cite'],
