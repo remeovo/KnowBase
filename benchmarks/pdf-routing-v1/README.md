@@ -199,21 +199,6 @@ python benchmarks/pdf-routing-v1/render-missing-ocr-pages.py \
   "$base/stage5-live-input/irs-iw9-mixed.pdf"
 ```
 
-## 双路 OCR 路由回放
-
-使用第 5 批逐项视觉复核计划、与该计划对应的原件补图 JPEG，以及保存的两路 OCR。每个原件目录含 `original.pdf`、按页记录 MinerU 块的 `ocr.json`，以及本地 OCR 输出 `<原始页码>.json`。本地 OCR 数据由 `apps/api/test/vision/local-ocr.swift` 读取 PDFium 渲染的原页图生成。保存的补图映射位于 `jpeg-plan.json`，包含 PDF 和 JPEG 摘要。回放会核对原件、候选图及主 OCR 文本的摘要，并验证原样本上的抽查计划与已冻结计划一致。
-
-```sh
-pnpm --filter @knowbase/api build
-node --test benchmarks/pdf-routing-v1/*.test.cjs
-base=reports/modernization-m7/cross-format-baseline-2026-12-07
-node benchmarks/pdf-routing-v1/replay-ocr-disagreement.cjs \
-  "$base/stage5-pdf-vision-v2-plan/plan.json" \
-  "$base/stage5-independent-ocr" \
-  "$base/stage5-pdf-missing-crop-render" \
-  "$base/stage5-independent-ocr/route-replay-rerun.private.json"
-```
-
 ## Flash 与 Standard 局部分档实测
 
 使用开放到 Standard 且已准备本地模型的 MinerU 4.2.3 服务。`inventory.py` 为同一批原件生成页码、文字层与位图清单。脚本读取冻结计划和清单，校验原件摘要，输出每个阶段的原始 ZIP、页级结果与复核状态。
