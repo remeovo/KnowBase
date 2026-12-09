@@ -49,6 +49,7 @@ function fixture() {
       })),
     ),
   };
+  const worksheets = { forContent: vi.fn().mockResolvedValue([]) };
   const service = new RagPipelineService(
     content as any,
     chunker as any,
@@ -57,6 +58,7 @@ function fixture() {
     generations as any,
     new IndexBuildService(generations as any, progress as any),
     chunkText as any,
+    worksheets as any,
   );
   return {
     service,
@@ -67,9 +69,43 @@ function fixture() {
     index,
     progress,
     chunkText,
+    worksheets,
   };
 }
 describe('RagPipelineService generations', () => {
+  it('indexes native worksheet evidence with its origin and maintains ordinary chunk numbering', async () => {
+    const { service, worksheets, index, generations, embedding } = fixture();
+    generations.capture.mockResolvedValueOnce({
+      id: 'doc',
+      version: 3,
+      title: 'Budget',
+      contentId: 'body',
+      fileName: 'budget.xlsx',
+    });
+    worksheets.forContent.mockResolvedValueOnce([
+      {
+        content: '预算!B2 公式 =SUM(B1)，无缓存结果',
+        ranges: [],
+        headingPath: [],
+        worksheet: { sheet: '预算', cellRange: 'B2' },
+      },
+    ]);
+    embedding.embed.mockResolvedValueOnce([[0.1], [0.2], [0.3]]);
+    await service.rebuildDocument('doc', 3);
+    expect(worksheets.forContent).toHaveBeenCalledWith(
+      'doc',
+      'body',
+      'budget.xlsx',
+    );
+    expect(index.stageChunks.mock.calls[0][2][2]).toMatchObject({
+      id: 'doc:v3:c2',
+      metadata: {
+        ranges: [],
+        worksheet: { sheet: '预算', cellRange: 'B2' },
+      },
+    });
+  });
+
   it('persists a versioned parent layout with unchanged child text and cached embedding inputs', async () => {
     const { service, content, chunker, index, embedding } = fixture();
     content.findByContentId.mockResolvedValueOnce({

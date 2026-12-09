@@ -1,4 +1,7 @@
-import type { ChunkRange } from '../chunk/chunk.types';
+import type {
+  ChunkRange,
+  WorksheetChunkSource,
+} from '../chunk/chunk.types';
 import type { Client, estypes } from '@elastic/elasticsearch';
 import type { IndexGenerationStore } from '../../indexing/index-generation.store';
 import type { ElasticsearchSchema } from './elasticsearch-schema';
@@ -92,23 +95,35 @@ export class ElasticsearchChunkReader {
     version: number,
     generation: string,
     chunkIndex: number,
-  ): Promise<{ ranges: ChunkRange[]; content: string } | undefined> {
+  ): Promise<
+    | {
+        ranges: ChunkRange[];
+        content: string;
+        worksheet?: WorksheetChunkSource;
+      }
+    | undefined
+  > {
     const id = `${documentId}:v${version}:c${chunkIndex}:${generation}`;
     const response = await this.client.search<{
       content?: string;
-      ingestion?: { ranges?: ChunkRange[] };
+      ingestion?: {
+        ranges?: ChunkRange[];
+        worksheet?: WorksheetChunkSource;
+      };
     }>({
       index: this.index,
       size: 1,
-      _source: ['content', 'ingestion.ranges'],
+      _source: ['content', 'ingestion.ranges', 'ingestion.worksheet'],
       query: { ids: { values: [id] } },
     });
     const hit = response.hits.hits[0];
     if (hit) {
       const ranges = hit._source?.ingestion?.ranges;
+      const worksheet = hit._source?.ingestion?.worksheet;
       return {
         ranges: Array.isArray(ranges) ? ranges : [],
         content: hit._source?.content ?? '',
+        ...(worksheet ? { worksheet } : {}),
       };
     }
   }

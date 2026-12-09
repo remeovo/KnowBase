@@ -135,7 +135,9 @@ describe('parse review and evidence', () => {
         onRefresh={vi.fn()}
       />,
     );
-    expect(screen.queryByRole('button', { name: '核对解析草稿' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: '核对解析草稿' }),
+    ).toBeNull();
   });
   it('requires fresh review when the candidate task changes', async () => {
     vi.mocked(documentsApi.draft).mockResolvedValue({
@@ -213,7 +215,9 @@ describe('parse review and evidence', () => {
       />,
     );
     complete({ markdown: '过期的响应', ready: false });
-    await waitFor(() => expect(screen.queryByText('过期的响应')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('过期的响应')).toBeNull(),
+    );
     expect(
       screen.getByRole('button', { name: '核对解析草稿' }),
     ).toBeDefined();
@@ -244,6 +248,14 @@ describe('parse review and evidence', () => {
             ],
           },
         },
+        {
+          id: 'pdf-standard-2',
+          kind: 'pdf_parse_candidate',
+          source: { page: 2 },
+          text: 'Standard 读数待核对',
+          objectKeys: [],
+          data: { review: 'needs_review' },
+        },
       ],
     } as any);
     render(<DocumentEvidencePanel document={doc()} taskId="task" />);
@@ -252,6 +264,10 @@ describe('parse review and evidence', () => {
       screen.getByRole('button', { name: '查看原件与解析证据' }),
     );
     await screen.findByText('研发 0');
+    expect(
+      screen.getByText('MinerU Standard 核对候选 · 第 2 页'),
+    ).toBeDefined();
+    expect(screen.getByText('Standard 读数待核对')).toBeDefined();
     expect(documentsApi.evidence).toHaveBeenCalledWith(doc().id, 0, 'task');
     expect(screen.getByText('B2')).toBeDefined();
     expect(screen.getByText('1-1')).toBeDefined();

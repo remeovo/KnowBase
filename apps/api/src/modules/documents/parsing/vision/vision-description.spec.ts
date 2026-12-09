@@ -60,9 +60,9 @@ describe('image semantic evidence', () => {
       ]),
     );
     expect(adapter.describe).toHaveBeenCalledTimes(1);
-    expect(result.evidence.slice(2).map((unit) => unit.source.page)).toEqual([
-      2, 3,
-    ]);
+    expect(
+      result.evidence.slice(2).map((unit) => unit.source.page),
+    ).toEqual([2, 3]);
     expect(result.evidence[2].data.inputSha256).toBe(
       result.evidence[3].data.inputSha256,
     );
@@ -94,7 +94,10 @@ describe('image semantic evidence', () => {
     await new ImageSemanticEnricher(adapter as any).enrich(
       result,
       new Map([
-        ['assets/doc/img', { bytes: Buffer.from('same'), mime: 'image/png' }],
+        [
+          'assets/doc/img',
+          { bytes: Buffer.from('same'), mime: 'image/png' },
+        ],
       ]),
     );
     expect(adapter.describe).toHaveBeenCalledTimes(1);
@@ -150,7 +153,10 @@ describe('image semantic evidence', () => {
     await new ImageSemanticEnricher(adapter as any).enrich(
       result,
       new Map([
-        ['assets/doc/img', { bytes: Buffer.from('image'), mime: 'image/png' }],
+        [
+          'assets/doc/img',
+          { bytes: Buffer.from('image'), mime: 'image/png' },
+        ],
       ]),
     );
     expect(result.evidence[0]).toEqual(original);
@@ -166,6 +172,35 @@ describe('image semantic evidence', () => {
     expect(result.markdown).toContain('审核 → 发布: 通过后');
     expect(result.ready).toBe(false);
   });
+  it('stops the remaining image batch after a provider failure, rather than making more potentially billable requests', async () => {
+    const result = fixture();
+    result.evidence.push({
+      ...structuredClone(result.evidence[0]),
+      id: 'other',
+      objectKeys: ['assets/doc/other'],
+    });
+    const adapter = {
+      requested: true,
+      revision: 'fixed',
+      describe: vi.fn().mockRejectedValue(new Error('usage unknown')),
+    };
+    await new ImageSemanticEnricher(adapter as any).enrich(
+      result,
+      new Map([
+        [
+          'assets/doc/img',
+          { bytes: Buffer.from('one'), mime: 'image/png' },
+        ],
+        [
+          'assets/doc/other',
+          { bytes: Buffer.from('two'), mime: 'image/png' },
+        ],
+      ]),
+    );
+    expect(adapter.describe).toHaveBeenCalledTimes(1);
+    expect(result.quality.status).toBe('needs_review');
+    expect(result.markdown).toBe('原始OCR');
+  });
   it('retains original evidence after provider failures and enforces response structure', async () => {
     const result = fixture();
     await new ImageSemanticEnricher({
@@ -176,7 +211,10 @@ describe('image semantic evidence', () => {
     } as any).enrich(
       result,
       new Map([
-        ['assets/doc/img', { bytes: Buffer.from('image'), mime: 'image/png' }],
+        [
+          'assets/doc/img',
+          { bytes: Buffer.from('image'), mime: 'image/png' },
+        ],
       ]),
     );
     expect(result.markdown).toBe('原始OCR');
@@ -196,22 +234,37 @@ describe('image semantic evidence', () => {
   it('uses the image input on the configured provider and stores no credentials in the result', async () => {
     const fetcher = vi.fn(async () =>
       Response.json({
-        choices: [{ message: { content: JSON.stringify(description) } }],
+        model: 'visual-model',
+        choices: [
+          {
+            message: { content: JSON.stringify(description) },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: {
+          prompt_tokens: 10,
+          completion_tokens: 5,
+          total_tokens: 15,
+        },
       }),
     );
     vi.stubGlobal('fetch', fetcher);
     const adapter = new VisionDescriptionAdapter(
       new ConfigService({
         IMAGE_ANALYSIS_MODE: 'describe',
-        VISION_BASE_URL: 'http://vision/v1',
+        LITELLM_BASE_URL: 'http://vision/v1',
         VISION_MODEL: 'visual-model',
         VISION_MODEL_REVISION: 'sha256:revision',
-        VISION_API_KEY: 'provider-secret',
+        LITELLM_API_KEY: 'gateway-secret',
       }),
     );
-    expect(await adapter.describe(Buffer.from('pixels'), 'image/png')).toEqual(
-      description,
-    );
+    expect(
+      await adapter.describe(Buffer.from('pixels'), 'image/png'),
+    ).toEqual({
+      ...description,
+      model: { requested: 'visual-model', returned: 'visual-model' },
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    });
     const body = JSON.parse(fetcher.mock.calls[0][1].body);
     expect(body.messages[1].content[0].image_url.url).toBe(
       'data:image/png;base64,cGl4ZWxz',
@@ -223,5 +276,34 @@ describe('image semantic evidence', () => {
         'image/png',
       ),
     ).rejects.toThrow('fixed revision');
+  });
+  it('keeps the legacy vision provider available in explicit describe mode', async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(description) } }],
+      }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const adapter = new VisionDescriptionAdapter(
+      new ConfigService({
+        IMAGE_ANALYSIS_MODE: 'describe',
+        VISION_BASE_URL: 'http://vision/v1',
+        VISION_MODEL: 'visual-model',
+        VISION_MODEL_REVISION: 'sha256:revision',
+        VISION_API_KEY: 'vision-fixture',
+      }),
+    );
+    expect(adapter.configured).toBe(true);
+    expect(
+      await adapter.describe(Buffer.from('pixels'), 'image/png'),
+    ).toEqual(description);
+    expect(fetcher).toHaveBeenCalledWith(
+      new URL('http://vision/v1/chat/completions'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer vision-fixture',
+        }),
+      }),
+    );
   });
 });

@@ -14,6 +14,12 @@ export interface StructuredChunk {
   ranges: ChunkRange[];
   contentHash: string;
   strategy: string;
+  worksheet?: WorksheetChunkSource;
+}
+
+export interface WorksheetChunkSource {
+  sheet: string;
+  cellRange: string;
 }
 
 export interface ChunkOptions {

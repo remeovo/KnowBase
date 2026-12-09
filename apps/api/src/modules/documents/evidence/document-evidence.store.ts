@@ -95,6 +95,57 @@ export class DocumentEvidenceStore {
       .lean<EvidenceUnit[]>()
       .exec();
   }
+  async sourceImages(
+    documentId: string,
+    contentId: string,
+    scope: {
+      objectKeys: string[];
+      spans: Array<{ start: number; end: number }>;
+      blocks?: Array<Record<string, string | number>>;
+    },
+  ): Promise<EvidenceUnit[]> {
+    const alternatives: Record<string, unknown>[] = [
+      ...(scope.objectKeys.length
+        ? [{ objectKeys: { $in: scope.objectKeys } }]
+        : []),
+      ...(scope.blocks ?? []).map((block) =>
+        Object.fromEntries(
+          Object.entries(block).map(([key, value]) => [
+            `source.${key}`,
+            value,
+          ]),
+        ),
+      ),
+      ...scope.spans.map(({ start, end }) => ({
+        'data.markdownStart': { $lt: end, $gte: 0 },
+        'data.markdownEnd': { $gt: start },
+      })),
+    ];
+    if (!alternatives.length) return [];
+    return this.model
+      .find({
+        documentId,
+        contentId,
+        kind: 'image',
+        'data.representation': { $ne: 'visual_description' },
+        $or: alternatives,
+      })
+      .sort({ ordinal: 1 })
+      .limit(24)
+      .select('-_id -documentId -contentId -digest -ordinal')
+      .lean<EvidenceUnit[]>()
+      .exec();
+  }
+
+  async worksheetRows(documentId: string, contentId: string) {
+    return this.model
+      .find({ documentId, contentId, kind: 'worksheet_row' })
+      .sort({ ordinal: 1 })
+      .select('-_id -documentId -contentId -digest -ordinal')
+      .lean<EvidenceUnit[]>()
+      .exec();
+  }
+
   async deleteContent(contentId: string) {
     await this.model.deleteMany({ contentId });
   }

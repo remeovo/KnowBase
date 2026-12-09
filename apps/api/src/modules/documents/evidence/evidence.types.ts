@@ -5,6 +5,7 @@ export interface EvidenceUnit {
   id: string;
   kind:
     | 'image'
+    | 'pdf_parse_candidate'
     | 'table'
     | 'worksheet_row'
     | 'footnote'

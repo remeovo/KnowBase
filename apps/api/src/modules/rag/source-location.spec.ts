@@ -2,6 +2,39 @@ import { describe, expect, it } from 'vitest';
 import { locateSource } from './source-location';
 
 describe('locateSource', () => {
+  it('resolves the native worksheet without deriving an address from Markdown', () => {
+    const sheet = { sheet: '预算执行', cellRange: 'E7:F7' };
+    expect(locateSource('application/vnd.ms-excel', [], sheet)).toEqual({
+      kind: 'sheet',
+      ...sheet,
+    });
+    expect(locateSource('application/pdf', [], sheet)).toEqual({
+      kind: 'original',
+    });
+    expect(
+      locateSource('application/vnd.ms-excel', [], {
+        ...sheet,
+        cellRange: 'invalid',
+      }),
+    ).toEqual({ kind: 'original' });
+  });
+  it('resolves a single verified snapshot anchor and falls back for legacy or mixed evidence', () => {
+    const range = { start: 0, end: 20, source: { webAnchor: 'terms' } };
+    expect(locateSource('application/json', [range])).toEqual({
+      kind: 'web-snapshot',
+      anchor: 'terms',
+    });
+    for (const other of [{}, { webAnchor: 'other' }])
+      expect(
+        locateSource('application/json', [
+          range,
+          { start: 20, end: 30, source: other },
+        ]),
+      ).toEqual({ kind: 'original' });
+    expect(locateSource('text/plain', [range])).toEqual({
+      kind: 'original',
+    });
+  });
   it('uses physical pages only when all indexed ranges agree', () => {
     const range = { start: 0, end: 20, source: { page: 2 } };
     expect(locateSource('application/pdf', [range])).toEqual({
@@ -16,7 +49,11 @@ describe('locateSource', () => {
     ).toEqual({ kind: 'original' });
     expect(
       locateSource('application/pdf', [
-        { start: 10, end: 20, source: { partition: 2, bbox: [0, 0, 1, 1] } },
+        {
+          start: 10,
+          end: 20,
+          source: { partition: 2, bbox: [0, 0, 1, 1] },
+        },
       ]),
     ).toEqual({ kind: 'original' });
   });

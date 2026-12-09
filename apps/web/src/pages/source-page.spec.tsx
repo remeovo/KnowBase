@@ -38,6 +38,23 @@ function openSource() {
 }
 
 describe('source links', () => {
+  it('shows the captured anchor with the excerpt of the cited version', async () => {
+    vi.spyOn(documentsApi, 'resolveSource').mockResolvedValue({
+      ...source,
+      storageKey: 'original/returns.websnapshot',
+      mimeType: 'application/json',
+      location: { kind: 'web-snapshot', anchor: 'terms' },
+      excerpt: '签收后 7 天内可以提交申请。',
+    });
+    vi.spyOn(documentsApi, 'resourceAccess').mockResolvedValue({
+      url: '/snapshot-ticket',
+      expiresInSeconds: 60,
+    });
+    openSource();
+    await screen.findByText('v2 · 网页快照 · #terms');
+    await screen.findByText('签收后 7 天内可以提交申请。');
+  });
+
   it('uses the authorized reference and opens the indicated PDF page', async () => {
     const resolve = vi
       .spyOn(documentsApi, 'resolveSource')

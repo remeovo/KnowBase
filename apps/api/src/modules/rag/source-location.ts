@@ -1,16 +1,29 @@
-import type { ChunkRange } from '../pipeline/chunk/chunk.types';
+import type {
+  ChunkRange,
+  WorksheetChunkSource,
+} from '../pipeline/chunk/chunk.types';
+import { isWebAnchor } from '../ingestion/web-anchor';
 
 export type SourceLocation =
   | { kind: 'pdf'; page: number; continuationPages?: number[] }
   | { kind: 'slide'; slide: number }
   | { kind: 'sheet'; sheet: string; cellRange?: string }
+  | { kind: 'web-snapshot'; anchor: string }
   | { kind: 'original' };
 
 export function locateSource(
   mimeType: string,
   ranges: ChunkRange[],
+  worksheet?: WorksheetChunkSource,
 ): SourceLocation {
   const mime = mimeType.toLowerCase();
+  const anchor = ranges[0]?.source?.webAnchor;
+  if (
+    mime === 'application/json' &&
+    isWebAnchor(anchor) &&
+    ranges.every((range) => range.source?.webAnchor === anchor)
+  )
+    return { kind: 'web-snapshot', anchor };
   if (mime === 'application/pdf') {
     const page = ranges[0]?.source?.page;
     if (
@@ -56,6 +69,16 @@ export function locateSource(
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
     mime === 'application/vnd.ms-excel'
   ) {
+    if (
+      !ranges.length &&
+      typeof worksheet?.sheet === 'string' &&
+      worksheet.sheet.trim() &&
+      typeof worksheet.cellRange === 'string' &&
+      /^[A-Z]{1,3}[1-9]\d{0,6}(?::[A-Z]{1,3}[1-9]\d{0,6})?$/.test(
+        worksheet.cellRange,
+      )
+    )
+      return { kind: 'sheet', ...worksheet };
     const sheet = ranges[0]?.source?.sheet;
     if (
       sheet?.trim() &&
@@ -70,14 +93,20 @@ export function locateSource(
 }
 
 function worksheetCellRange({ source }: ChunkRange): string | undefined {
-  if (!source?.worksheetColumns || !source.tableId || source.rowStart !== 1)
+  if (
+    !source?.worksheetColumns ||
+    !source.tableId ||
+    source.rowStart !== 1
+  )
     return;
   const first = source.tableRowStart;
   const last = source.tableRowEnd;
   const left = source.tableColumn ?? 1;
   const right = source.tableColumn ?? source.worksheetColumns;
   if (
-    ![first, last, left, right, source.rowEnd].every(Number.isSafeInteger) ||
+    ![first, last, left, right, source.rowEnd].every(
+      Number.isSafeInteger,
+    ) ||
     !first ||
     !last ||
     !source.rowEnd ||

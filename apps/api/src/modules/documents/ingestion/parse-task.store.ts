@@ -16,6 +16,8 @@ import { ParseTask, ParseTaskSuperseded } from './parse-task.types';
 import { HTML_SOURCE_STRATEGY } from '../parsing/html/html-source-structure';
 import { PDF_FOOTER_STRATEGY } from '../parsing/pdf/pdf-footer';
 import { PDF_TABLE_STRATEGY } from '../parsing/pdf/pdf-table-normalizer';
+import { IMAGE_ANALYSIS_POLICY } from '../parsing/vision/image-analysis-policy';
+import { VISUAL_DESCRIPTION_STRATEGY } from '../parsing/vision/visual-description-prompt';
 
 @Injectable()
 export class ParseTaskStore {
@@ -30,17 +32,27 @@ export class ParseTaskStore {
     this.fingerprint = createHash('sha256')
       .update(
         JSON.stringify([
-          `evidence-pipeline-v6:xlsx-native-v1:html-native-v1:${HTML_SOURCE_STRATEGY}:${PDF_FOOTER_STRATEGY}:${PDF_TABLE_STRATEGY}:documents-only`,
+          `evidence-pipeline-v8:xlsx-native-v1:html-native-v1:${HTML_SOURCE_STRATEGY}:${PDF_FOOTER_STRATEGY}:${PDF_TABLE_STRATEGY}:documents-only:${IMAGE_ANALYSIS_POLICY}`,
+          ...(config.get('IMAGE_ANALYSIS_MODE', 'ocr') === 'ocr'
+            ? []
+            : [VISUAL_DESCRIPTION_STRATEGY]),
           ...[
             'XLS_EVIDENCE_PYTHON',
             'IMAGE_ANALYSIS_MODE',
             'VISION_BASE_URL',
+            'LITELLM_BASE_URL',
             'VISION_MODEL',
             'VISION_MODEL_REVISION',
           ].map((key) => config.get(key, '')),
           config.get('DOCUMENT_PARSER', DEFAULT_DOCUMENT_PARSER),
           config.get('MINERU_BASE_URL', DEFAULT_MINERU_BASE_URL),
           config.get('MINERU_TIER', DEFAULT_MINERU_TIER),
+          ...(config.get('MINERU_PDF_PAGE_ROUTING', 'off') === 'off'
+            ? []
+            : [
+                'pdf-page-routing-v1',
+                config.get('MINERU_PDF_PAGE_ROUTING'),
+              ]),
         ]),
       )
       .digest('hex');

@@ -17,8 +17,12 @@ export const evidenceDigest = (value: unknown) =>
     .update(JSON.stringify(canonical(value)))
     .digest('hex');
 
-export function evidenceManifest(units: EvidenceUnit[], assetKeys: string[]) {
-  if (units.length > 100000) throw new Error('Evidence count exceeds budget');
+export function evidenceManifest(
+  units: EvidenceUnit[],
+  assetKeys: string[],
+) {
+  if (units.length > 100000)
+    throw new Error('Evidence count exceeds budget');
   const ids = new Set<string>();
   const assets = new Set(assetKeys);
   let bytes = 0;
@@ -27,6 +31,7 @@ export function evidenceManifest(units: EvidenceUnit[], assetKeys: string[]) {
       !unit ||
       ![
         'image',
+        'pdf_parse_candidate',
         'table',
         'worksheet_row',
         'footnote',

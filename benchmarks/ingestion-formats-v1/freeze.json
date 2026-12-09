@@ -1,0 +1,176 @@
+{
+  "schema": "cross-format-inputs-v1",
+  "annotationSha256": "acafb19b0736fbe14ed1d687d903250af173c84ae6c4967f25458380a703c2a7",
+  "fontSha256": "876af2cd4854644e7f3e7feb2f688997fdb3343c6df6693611209c9dfb47ccec",
+  "converterVersion": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
+  "originals": [
+    {
+      "id": "pdf-scan",
+      "file": "scanned-table-development.pdf",
+      "sha256": "cc05602ec623191f60f730b606d07bb47bf764a318336bc6578360988f21abc2",
+      "bytes": 117211
+    },
+    {
+      "id": "pdf-continuation",
+      "file": "cross-page-table-development.pdf",
+      "sha256": "1efc17440ef9a92a1699ce6275a865a42586dc17be9a2e20efcdf910049e899d",
+      "bytes": 57772
+    },
+    {
+      "id": "pdf-columns",
+      "file": "multicolumn-development.pdf",
+      "sha256": "c7b8bb5a55a7a2fef1646fa1ffa17d91cf1ceed286e50c9486220602922da9be",
+      "bytes": 60476
+    },
+    {
+      "id": "pdf-service",
+      "file": "service.pdf",
+      "sha256": "0db65932b53f39e2672c9ef6d4cb56f7100e8c19003364e980a5d60f9bc7d992",
+      "bytes": 2088
+    },
+    {
+      "id": "word-modern",
+      "file": "review.docx",
+      "sha256": "f9d42cd25ac642c821c03789ff0080b1e56d18521172b1e07f5697c4e8d21ff7",
+      "bytes": 1461
+    },
+    {
+      "id": "word-legacy",
+      "file": "review.doc",
+      "sha256": "6d4ef98c4384e0d4a9e3ff4a110cb85fd010c0824c85dcbc3b5cb65166cb5f08",
+      "bytes": 10240
+    },
+    {
+      "id": "word-footnote",
+      "file": "inspection.docx",
+      "sha256": "32286fed24f4dcebdc9afd44936fbc8daf43c8d5dacb279094f4c06f635d0360",
+      "bytes": 37008
+    },
+    {
+      "id": "word-warranty",
+      "file": "warranty.docx",
+      "sha256": "275a10acfda8ae37c8bcfee09e22d604a9c1defe8388b5c221359b501670e454",
+      "bytes": 36700
+    },
+    {
+      "id": "excel-modern",
+      "file": "costs.xlsx",
+      "sha256": "2f77f95d1c2136d78de4a2d823208fd2c3bd4b9e6ca2c2a570bd2aedec349d79",
+      "bytes": 17239
+    },
+    {
+      "id": "excel-legacy",
+      "file": "costs.xls",
+      "sha256": "3a7ec35a2df201cc56d72a260520def49941ee97dab8f114e9c569740275c6e7",
+      "bytes": 5632
+    },
+    {
+      "id": "excel-budget",
+      "file": "budget.xlsx",
+      "sha256": "8bf321788926b27b6f1054c95d2910d2b37190ff8b22d1f15da27392dc535bf6",
+      "bytes": 7688
+    },
+    {
+      "id": "excel-charge",
+      "file": "charge.xlsx",
+      "sha256": "b233561f75d1b2bdc811dbf9eb6dbb8a61f67a3bac99012da5aa0ea98bdeee87",
+      "bytes": 5494
+    },
+    {
+      "id": "ppt-modern",
+      "file": "slides.pptx",
+      "sha256": "12aca6af3c9d17ceb055a3644fcd3599a4fdee56ae810c8b0f0d0ba02052425c",
+      "bytes": 3803
+    },
+    {
+      "id": "ppt-legacy",
+      "file": "slides.ppt",
+      "sha256": "fcb6b98db31679f05fca8375c4450041e4629a0138bf1fc3b9134dbc659e8704",
+      "bytes": 608256
+    },
+    {
+      "id": "ppt-charts",
+      "file": "metrics.pptx",
+      "sha256": "36f556c9e95af405d2a8fb6ab9422415d33bff3ce24b921720fc4a05ea5e8d2e",
+      "bytes": 40926
+    },
+    {
+      "id": "ppt-warehouse",
+      "file": "warehouse-review.pptx",
+      "sha256": "1293ad82753bb66dc5a791189c75235ebb8b147e5fb72f7f5beafc7d7a08f5d5",
+      "bytes": 29195
+    },
+    {
+      "id": "image-flow",
+      "file": "flowchart-development.png",
+      "sha256": "30e827782871972e36666271e15fa2cb3530f0d95c87fe81f8fe56973a4e2d7e",
+      "bytes": 97336
+    },
+    {
+      "id": "image-chart",
+      "file": "chart-development.png",
+      "sha256": "f5acfdeda71c29b4be7daa75811b706dab54c90f233861e9c8f16749d613b226",
+      "bytes": 85073
+    },
+    {
+      "id": "image-screen",
+      "file": "screenshot-development.png",
+      "sha256": "8d9978372a936ba5ee95321a2cc7e189e65022bf387eacd7b3ba5d73bc45edff",
+      "bytes": 96954
+    },
+    {
+      "id": "image-review",
+      "file": "review-mode.png",
+      "sha256": "3b66aa95524ab1c4090ef8512d0ef08be24f11175e28906cc76c6b70153fbb44",
+      "bytes": 15271
+    },
+    {
+      "id": "html-contract",
+      "file": "contract.html",
+      "sha256": "f3f4a34722fc15e4e6feb94822ff0c8e5d8e3026660f0d03098e4d93cb0e6a6a",
+      "bytes": 1124
+    },
+    {
+      "id": "html-warehouse",
+      "file": "warehouse.html",
+      "sha256": "28b2ea920a7f9963763ca7462dd9d869991dbf4227d2d12c026cbfd9a6e11da1",
+      "bytes": 671
+    },
+    {
+      "id": "html-snapshot",
+      "file": "returns.websnapshot",
+      "sha256": "d28f97adda356415eee5937a8451a92a3d5310eff029514bc40dae05b25b8047",
+      "bytes": 498
+    },
+    {
+      "id": "html-renewal",
+      "file": "renewal.html",
+      "sha256": "4a8355ce5bab74726a38025c336a8a1000291ffa87f3614bdd8a37632eb1d107",
+      "bytes": 256
+    },
+    {
+      "id": "text-guide",
+      "file": "guide.md",
+      "sha256": "b0b1ed0c1f5683bec3b3df40095d6aecb13cd1ea8edfebaaf35d5b027815812d",
+      "bytes": 5431
+    },
+    {
+      "id": "text-notes",
+      "file": "notes.txt",
+      "sha256": "c92e478e19de622c552305f3681ee09094c9f7c4b7d9025c436c439e59ec7bd0",
+      "bytes": 56
+    },
+    {
+      "id": "text-runbook",
+      "file": "runbook.md",
+      "sha256": "342ab57078cb21ffb0b03fe0a3244d8650ec71db43ec69da2c327fc7420aef0a",
+      "bytes": 1107
+    },
+    {
+      "id": "text-turnover",
+      "file": "turnover.txt",
+      "sha256": "4cb3245927dbf90311a06d6ba0f0e8338ee8129e5599dfd89fa7a6329fb4bf52",
+      "bytes": 111
+    }
+  ]
+}

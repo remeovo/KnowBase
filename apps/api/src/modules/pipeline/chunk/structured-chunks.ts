@@ -54,6 +54,7 @@ export async function structuredChunks(
             source.sheet,
             source.partition,
             source.pdfFooter,
+            source.webAnchor,
           ]
         : null,
     ]);
@@ -69,6 +70,10 @@ export async function structuredChunks(
     let prefix = titles.join('\n');
     if (prefix) prefix += '\n\n';
     const budget = options.size - prefix.length;
+    const chartLabel =
+      block.table && source?.slideChart
+        ? `图表 ${source.slideChart}\n\n`
+        : '';
     const fragments: Array<Partial<TableFragment> & { text: string }> =
       block.table
         ? structuredTableFragments(block.table, budget)
@@ -80,7 +85,11 @@ export async function structuredChunks(
             }),
           );
     for (const fragment of fragments) {
-      const body = fragment.text;
+      // Keep the complete table fragment when the derived label would exceed the budget.
+      const body =
+        chartLabel.length + fragment.text.length <= budget
+          ? chartLabel + fragment.text
+          : fragment.text;
       const range = {
         start: block.start,
         end: block.end,

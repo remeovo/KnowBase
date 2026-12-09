@@ -23,7 +23,10 @@ function EvidenceItem({
   return (
     <article className="my-3 rounded border p-3 text-sm">
       <p>
-        {unit.kind} ·{' '}
+        {unit.kind === 'pdf_parse_candidate'
+          ? 'MinerU Standard 核对候选'
+          : unit.kind}
+        {' · '}
         {source.sheet ??
           (source.page
             ? `第 ${source.page} 页`
@@ -177,7 +180,11 @@ export function DocumentEvidencePanel({
   }, [document.id, document.contentId, opened, offset, taskId]);
   return (
     <section className="my-4 rounded border p-4">
-      <Button variant="outline" size="sm" onClick={() => setOpened(!opened)}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setOpened(!opened)}
+      >
         {opened ? '收起解析核对' : '查看原件与解析证据'}
       </Button>
       {opened && (
@@ -194,7 +201,8 @@ export function DocumentEvidencePanel({
                   : selected?.unit.source.startMs === undefined
                     ? undefined
                     : selected.unit.source.startMs +
-                      (typeof selected.unit.data.originalStartMs === 'number'
+                      (typeof selected.unit.data.originalStartMs ===
+                      'number'
                         ? selected.unit.data.originalStartMs
                         : 0)
               }

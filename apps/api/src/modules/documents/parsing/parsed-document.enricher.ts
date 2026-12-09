@@ -58,6 +58,8 @@ export class ParsedDocumentEnricher {
         },
       });
     }
-    await this.semantics.enrich(result, imageInputs, context.execution?.signal);
+    await this.semantics.enrich(
+      result, imageInputs, context.execution?.signal, extension,
+    );
   }
 }

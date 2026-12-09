@@ -6,6 +6,7 @@ import { DocumentContentStore } from '../../documents/document-content.store';
 import { DocumentEmbeddingService } from '../embedding/document-embedding.service';
 import { RagChunkTextService } from '../chunk/rag-chunk-text.service';
 import { DocumentChunksService } from '../chunk/document-chunks.service';
+import { WorksheetChunksService } from '../chunk/worksheet-chunks.service';
 import { ingestionStage } from '../../ingestion/ingestion-stage';
 import { VectorChunkInput } from '../vector-index/vector-index.service';
 import { IndexGenerationStore } from '../../indexing/index-generation.store';
@@ -21,6 +22,7 @@ export class RagPipelineService {
     private readonly generations: IndexGenerationStore,
     private readonly builds: IndexBuildService,
     private readonly chunkText: RagChunkTextService,
+    private readonly worksheets: WorksheetChunksService,
   ) {}
 
   async rebuildDocument(
@@ -49,11 +51,19 @@ export class RagPipelineService {
         }
 
         await report('chunk');
-        const chunks = await this.chunker.forContent(
+        const bodyChunks = await this.chunker.forContent(
           document.id,
           document.contentId,
           content,
         );
+        const chunks = [
+          ...bodyChunks,
+          ...(await this.worksheets.forContent(
+            document.id,
+            document.contentId,
+            document.fileName,
+          )),
+        ];
         const parents = parentSections(
           document.id,
           document.contentId,
@@ -90,6 +100,7 @@ export class RagPipelineService {
               contentHash: chunk.contentHash,
               headingPath: chunk.headingPath,
               ranges: chunk.ranges,
+              ...(chunk.worksheet ? { worksheet: chunk.worksheet } : {}),
               ...(parents[index] ? { parentSection: parents[index] } : {}),
               parseStrategy: content.parseStrategy,
               embeddingFingerprint: this.embedding.fingerprint,
@@ -117,7 +128,8 @@ export class RagPipelineService {
         );
         await report('index_write', vectorChunks.length, vectorChunks.length);
       },
-      (generation) => this.vectorIndex.discardGeneration('rag', generation),
+      (generation) =>
+        this.vectorIndex.discardGeneration('rag', generation),
       options,
     );
     return activated ? { chunks: count } : { chunks: 0, skipped: true };

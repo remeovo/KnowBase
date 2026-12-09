@@ -48,8 +48,8 @@ export class SourceQueryService {
       if (!evidence) throw new NotFoundException('Indexed source not found');
       await this.current(id, version, user, contentId);
       await this.assertActive(id, version, generation);
-      location = locateSource(document.mimeType, evidence.ranges);
-      if (location.kind === 'pdf') excerpt = evidence.content.slice(0, 4000);
+      location = locateSource(document.mimeType, evidence.ranges, evidence.worksheet);
+      excerpt = evidence.content.slice(0, 4000);
     }
     return {
       title: document.title,

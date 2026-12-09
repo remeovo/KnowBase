@@ -15,7 +15,8 @@ describe('MarkdownChunkerService', () => {
       '# 季度\n\n<table><tr><th rowspan="2">部门</th><th colspan="2">预算</th></tr><tr><th>Q1</th><th>Q2</th></tr>' +
       Array.from(
         { length: 12 },
-        (_, i) => `<tr><td>部门${i}</td><td>${i}</td><td>${i + 1}</td></tr>`,
+        (_, i) =>
+          `<tr><td>部门${i}</td><td>${i}</td><td>${i + 1}</td></tr>`,
       ).join('') +
       '</table>';
     const chunks = await service.splitStructured(markdown, [
@@ -67,6 +68,56 @@ describe('MarkdownChunkerService', () => {
             : fallback,
     } as any);
 
+  it('keeps each chart label with its own table and preserves data at a tight chunk budget', async () => {
+    const chart = '| X | Y |\n| --- | --- |\n| Q2 | 20 |';
+    const boundary = chart.length + 2;
+    const markdown = chart + '\n\n' + chart;
+    const sections = [
+      { start: 0, end: boundary, source: { slide: 1, slideChart: 1 } },
+      {
+        start: boundary,
+        end: markdown.length,
+        source: { slide: 1, slideChart: 2 },
+      },
+    ];
+    const chunks = await create().splitStructured(markdown, sections);
+    expect(chunks.map((chunk) => chunk.content)).toEqual([
+      '图表 1\n\n' + chart,
+      '图表 2\n\n' + chart,
+    ]);
+    expect(
+      chunks.map((chunk) => chunk.ranges[0].source?.slideChart),
+    ).toEqual([1, 2]);
+    const tight = await create(chart.length, 0).splitStructured(
+      markdown,
+      sections,
+    );
+    expect(tight.map((chunk) => chunk.content)).toEqual([chart, chart]);
+    expect(
+      tight.map((chunk) => chunk.ranges[0].source?.slideChart),
+    ).toEqual([1, 2]);
+  });
+
+  it('does not combine paragraphs from different snapshot anchors', async () => {
+    const markdown = '条款一。\n\n条款二。';
+    const split = markdown.indexOf('条款二。');
+    const chunks = await create().splitStructured(markdown, [
+      {
+        start: 0,
+        end: split,
+        source: { partition: 1, webAnchor: 'terms' },
+      },
+      {
+        start: split,
+        end: markdown.length,
+        source: { partition: 1, webAnchor: 'other' },
+      },
+    ]);
+    expect(
+      chunks.map((chunk) => chunk.ranges[0].source?.webAnchor),
+    ).toEqual(['terms', 'other']);
+  });
+
   it('keeps Chinese sentence punctuation with each sentence and repairs an open code fence', async () => {
     const sentences = [
       '第一句话说明发布。',
@@ -91,7 +142,9 @@ describe('MarkdownChunkerService', () => {
       );
     const code =
       '```ts\n' +
-      Array.from({ length: 20 }, (_, i) => `const v${i} = ${i};`).join('\n') +
+      Array.from({ length: 20 }, (_, i) => `const v${i} = ${i};`).join(
+        '\n',
+      ) +
       '\n```';
     const result = await create().splitStructured(
       '# Guide\n\n## Table\n\n' + table + '\n\n## Code\n\n' + code,
@@ -105,11 +158,14 @@ describe('MarkdownChunkerService', () => {
         chunk.content.includes('| Key | Value |\n| --- | --- |'),
       ),
     ).toBe(true);
-    const codes = result.filter((chunk) => chunk.headingPath.at(-1) === 'Code');
+    const codes = result.filter(
+      (chunk) => chunk.headingPath.at(-1) === 'Code',
+    );
     expect(
       codes.every(
         (chunk) =>
-          chunk.content.includes('```ts\n') && chunk.content.endsWith('\n```'),
+          chunk.content.includes('```ts\n') &&
+          chunk.content.endsWith('\n```'),
       ),
     ).toBe(true);
     for (let i = 0; i < 20; i++) {
@@ -119,10 +175,14 @@ describe('MarkdownChunkerService', () => {
         ),
       ).toBe(true);
       expect(
-        codes.some((chunk) => chunk.content.includes(`const v${i} = ${i};`)),
+        codes.some((chunk) =>
+          chunk.content.includes(`const v${i} = ${i};`),
+        ),
       ).toBe(true);
     }
-    expect(result.every((chunk) => chunk.content.length <= 120)).toBe(true);
+    expect(result.every((chunk) => chunk.content.length <= 120)).toBe(
+      true,
+    );
   });
 
   it('keeps content deterministic, carries source ranges and isolates neighboring chapters', async () => {
@@ -135,9 +195,9 @@ describe('MarkdownChunkerService', () => {
     expect(result.at(-1)?.headingPath).toEqual(['B']);
     for (const chunk of result) {
       expect(chunk.contentHash).toMatch(/^[a-f0-9]{64}$/);
-      expect(chunk.ranges.every((range) => range.end <= markdown.length)).toBe(
-        true,
-      );
+      expect(
+        chunk.ranges.every((range) => range.end <= markdown.length),
+      ).toBe(true);
     }
     expect(await service.split('  ')).toEqual([]);
   });

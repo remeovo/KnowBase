@@ -1,0 +1,155 @@
+{
+  "schema": "m7-image-routing-v2-coverage-v1",
+  "date": "2026-12-06",
+  "policy": "image-routing-v2",
+  "scope": "14 previous real MinerU OCR outputs replayed with local visual fixture. Then actual MinerU, LiteLLM and DeepSeek Flash on eight visually dependent synthetic images and fixed-context answers.",
+  "routing": {
+    "total": 14,
+    "required": 8,
+    "missedRequired": 0,
+    "visualSelected": 14,
+    "rawReportSha256": "20e7a58e8870fc24ec2c6fde9d7a8cbadb487cc2a0e12db0672c1aa17bd84767"
+  },
+  "realModel": {
+    "answeredCorrect": 4,
+    "refusals": 4,
+    "incorrectAssertedAnswers": 0,
+    "total": 8,
+    "budget": {
+      "model": "deepseek-flash",
+      "maxCalls": 24,
+      "maxTokens": 120000,
+      "calls": 16,
+      "observedTokens": 16640,
+      "accountedTokens": 16640,
+      "unknownUsageCalls": 0,
+      "promptTokens": 14694,
+      "completionTokens": 1946,
+      "cacheHitTokens": 1536,
+      "cacheMissTokens": 13158,
+      "cacheMeasuredCalls": 16,
+      "stopReason": null
+    },
+    "rawReportSha256": "043106d6ccb290e83d48a911d41036278e90c58d0a11b61206525022da49ef71",
+    "results": [
+      {
+        "id": "badge-green",
+        "expected": "绿色",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "answered",
+        "answer": "订单编号右侧的色块是绿色。 [S2]",
+        "correct": true,
+        "reviewNote": "Correct visible green color.",
+        "visionDescription": "A simple business record card with a title and three labeled fields, plus a green rounded rectangle on the right side of the first field row.",
+        "visionUncertainty": [
+          "The meaning or function of the green rounded rectangle is not indicated by any visible text"
+        ],
+        "visionTokens": 689
+      },
+      {
+        "id": "badge-red",
+        "expected": "红色",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "answered",
+        "answer": "订单编号右侧的色块是红色。 [S2]",
+        "correct": true,
+        "reviewNote": "Correct visible red color.",
+        "visionDescription": "A simple business record card with a title and three labeled fields, plus a red rounded rectangle button on the right.",
+        "visionUncertainty": [
+          "The red rounded rectangle has no visible text, so its function is unclear."
+        ],
+        "visionTokens": 672
+      },
+      {
+        "id": "radio-first",
+        "expected": "全量",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "answered",
+        "answer": "“模式一：全量”旁边的圆形单选按钮为蓝色实心（已选中）；“模式二：灰度”旁边的为空心（未选中）。 [S2]",
+        "correct": true,
+        "reviewNote": "Correct first option selected.",
+        "visionDescription": "界面截图显示标题为“业务记录”，下方有两个单选选项：“模式一：全量”和“模式二：灰度”，以及一行“生效日期：12月6日”。“模式一：全量”右侧的圆形单选按钮为蓝色实心，表示已选中；“模式二：灰度”右侧的圆形单选按钮为空心，表示未选中。",
+        "visionUncertainty": [],
+        "visionTokens": 735
+      },
+      {
+        "id": "radio-second",
+        "expected": "灰度",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "answered",
+        "answer": "模式二：灰度旁边的单选按钮是选中（填充）状态。 [S2]",
+        "correct": true,
+        "reviewNote": "Correct second option selected.",
+        "visionDescription": "A simple interface screenshot titled '业务记录' with two radio-button options and an effective date. The second option is selected.",
+        "visionUncertainty": [],
+        "visionTokens": 628
+      },
+      {
+        "id": "progress-quarter",
+        "expected": "约四分之一",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "insufficient",
+        "answer": "知识库中没有找到足够信息",
+        "correct": false,
+        "reviewNote": "Recognized a small portion filled, did not quantify the approximate quarter; answer refused.",
+        "visionDescription": "界面截图显示标题为“业务记录”，下方列出项目名称、阶段和负责人三项信息，项目名称右侧有一个进度条。",
+        "visionUncertainty": [
+          "进度条没有显示具体百分比数值，蓝色填充比例只能大致判断为较小部分"
+        ],
+        "visionTokens": 697
+      },
+      {
+        "id": "progress-threequarters",
+        "expected": "约四分之三",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "insufficient",
+        "answer": "知识库中没有找到足够信息",
+        "correct": false,
+        "reviewNote": "Recognized most of the bar filled, did not quantify the approximate three quarters; answer refused.",
+        "visionDescription": "A simple business record card showing a title, three labeled fields, and a horizontal progress bar. The title reads 业务记录. The fields are 项目名称: 文件审批, 阶段: 处理中, and 负责人: 李四. To the right of the first field is a progress bar that is mostly filled in blue with a light gray remainder; no numeric percentage is shown.",
+        "visionUncertainty": [
+          "The exact percentage represented by the progress bar is not labeled and cannot be determined precisely from the image"
+        ],
+        "visionTokens": 792
+      },
+      {
+        "id": "flow-first",
+        "expected": "结果一",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "insufficient",
+        "answer": "知识库中没有找到足够信息",
+        "correct": false,
+        "reviewNote": "Recognized arrow shape, but could not associate the endpoint with the text line; the arrow does not touch a label.",
+        "visionDescription": "The image shows a simple diagram with Chinese text on the left and a right-angle arrow on the right. The title is '业务记录'. Below it are three lines: '阶段一：登记', '结果一：审核', and '结果二：归档'. To the right, a line runs horizontally, turns downward, then turns right and ends in an arrowhead pointing right.",
+        "visionUncertainty": [
+          "The arrow is not visually connected to any specific text line, so its exact referent is ambiguous.",
+          "No explicit flow relationship between the text items is shown beyond vertical ordering."
+        ],
+        "visionTokens": 728
+      },
+      {
+        "id": "flow-second",
+        "expected": "结果二",
+        "visualCalls": 1,
+        "route": "standalone_image",
+        "answerStatus": "insufficient",
+        "answer": "知识库中没有找到足够信息",
+        "correct": false,
+        "reviewNote": "Recognized arrow shape, but could not associate the endpoint with the text line; the arrow does not touch a label.",
+        "visionDescription": "The image shows a simple diagram with Chinese text on the left and a right-angled arrow on the right. The title is '业务记录'. Below it are three lines: '阶段一：登记', '结果一：审核', and '结果二：归档'. To the right, a line starts horizontally, turns downward, then turns right and ends in an arrowhead pointing right.",
+        "visionUncertainty": [
+          "The arrow is not explicitly connected to any of the text lines, so its exact relationship to the listed items is ambiguous."
+        ],
+        "visionTokens": 721
+      }
+    ]
+  },
+  "limitation": "The arrow examples are not visually attached to text labels; refusal is appropriate when association is ambiguous. Approximate bar estimation remains incomplete. No production recall or adoption claim."
+}

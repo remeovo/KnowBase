@@ -14,6 +14,7 @@ slots = 0
 sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
 for index in range(book.nsheets):
     sheet = book.sheet_by_index(index)
+    sheet_state = {0: 'visible', 1: 'hidden', 2: 'veryHidden'}.get(sheet.visibility)
     slots += sheet.nrows * sheet.ncols
     if slots > 100000 or sheet.nrows > 10000 or sheet.ncols > 256:
         raise ValueError('Workbook exceeds cell budget')
@@ -37,6 +38,6 @@ for index in range(book.nsheets):
             cells.append(item)
         if not any(cell['value'] not in ('', None) for cell in cells):
             continue
-        evidence.append({'schema': 'evidence-v1', 'id': f'xls-{index}-{row + 1}', 'kind': 'worksheet_row', 'source': {'sheet': sheet.name, 'rowStart': row + 1, 'rowEnd': row + 1, 'cellRange': f'A{row + 1}:{xlrd.formula.colname(sheet.ncols - 1)}{row + 1}'}, 'objectKeys': [], 'text': ' | '.join(cell['text'] for cell in cells), 'producer': 'xlrd-2.0.2-native-v1', 'data': {'sheetIndex': index, 'date1904': bool(book.datemode), 'cells': cells, 'merges': sheet.merged_cells if row == 0 else [], 'mergeCoordinates': 'zero_based_half_open', 'formulaExpressionsAvailable': False, 'originalSha256': sha256}})
+        evidence.append({'schema': 'evidence-v1', 'id': f'xls-{index}-{row + 1}', 'kind': 'worksheet_row', 'source': {'sheet': sheet.name, 'rowStart': row + 1, 'rowEnd': row + 1, 'cellRange': f'A{row + 1}:{xlrd.formula.colname(sheet.ncols - 1)}{row + 1}'}, 'objectKeys': [], 'text': ' | '.join(cell['text'] for cell in cells), 'producer': 'xlrd-2.0.2-native-v1', 'data': {'sheetIndex': index, 'sheetState': sheet_state, 'date1904': bool(book.datemode), 'cells': cells, 'merges': sheet.merged_cells if row == 0 else [], 'mergeCoordinates': 'zero_based_half_open', 'formulaExpressionsAvailable': False, 'originalSha256': sha256}})
     book.unload_sheet(index)
 output.write_text(json.dumps(evidence, ensure_ascii=False, allow_nan=False), encoding='utf-8')

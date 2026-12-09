@@ -97,7 +97,7 @@ describe('MinerU scanned table candidate delivery', () => {
           page: 1,
         }),
       );
-      expect(result.parseStrategy).toContain('pdf-tables-v3');
+      expect(result.parseStrategy).toContain('pdf-tables-v4');
       expect(result.evidence?.[0].text).toContain(text);
       const raw = uploadAsset.mock.calls.find(
         ([input]) => input.fileName === 'mineru-structure.json',
@@ -147,6 +147,8 @@ describe('MinerU scanned table candidate delivery', () => {
     expect(result.blocks?.some((x) => x.table)).toBe(false);
     expect(result.markdown).toContain(text);
     expect(result.ready).toBe(false);
-    expect(result.quality?.issues[0].code).toBe('PDF_TABLE_STRUCTURE_REVIEW');
+    expect(result.quality?.issues[0].code).toBe(
+      'PDF_TABLE_STRUCTURE_REVIEW',
+    );
   });
 });

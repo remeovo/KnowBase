@@ -16,9 +16,21 @@ export function mineruOptions(config: ConfigService) {
       'mineru' &&
     !base
   )
-    throw new Error('MINERU_BASE_URL is required when DOCUMENT_PARSER=mineru');
+    throw new Error(
+      'MINERU_BASE_URL is required when DOCUMENT_PARSER=mineru',
+    );
   if (!['flash', 'basic', 'standard', 'advanced'].includes(tier))
     throw new Error('Invalid MINERU_TIER');
+  const pdfPageRouting = config.get<string>(
+    'MINERU_PDF_PAGE_ROUTING',
+    'off',
+  );
+  if (
+    pdfPageRouting !== 'off' &&
+    pdfPageRouting !== 'ocr' &&
+    pdfPageRouting !== 'standard'
+  )
+    throw new Error('Invalid MINERU_PDF_PAGE_ROUTING');
   if (base) {
     const url = new URL(base);
     if (
@@ -33,6 +45,7 @@ export function mineruOptions(config: ConfigService) {
   return {
     base: base.replace(/\/$/, ''),
     tier,
+    pdfPageRouting: pdfPageRouting as 'off' | 'ocr' | 'standard',
     key: config.get<string>('MINERU_API_KEY', ''),
     timeout: integerOption(config, 'MINERU_TIMEOUT_MS', 600000),
     pollMs: integerOption(config, 'MINERU_POLL_MS', 1000),

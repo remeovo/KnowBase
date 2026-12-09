@@ -5,6 +5,7 @@ import { FileParserContext, FormatParser } from '../file-parser.types';
 import { MineruParser } from '../mineru/mineru.parser';
 import { webUrl } from './web-url-policy';
 import { WebSnapshot } from './web-snapshot.fetcher';
+import { restoreWebSnapshotAnchors } from './web-snapshot-anchors';
 
 @Injectable()
 export class WebSnapshotParser implements FormatParser {
@@ -29,6 +30,7 @@ export class WebSnapshotParser implements FormatParser {
       'snapshot.html',
       context,
     );
+    restoreWebSnapshotAnchors(result, body.html);
     result.evidence = [
       ...(result.evidence ?? []),
       {

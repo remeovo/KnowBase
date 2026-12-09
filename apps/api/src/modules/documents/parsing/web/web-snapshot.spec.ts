@@ -3,7 +3,55 @@ import { createHash } from 'node:crypto';
 import { publicAddress, webUrl } from './web-url-policy';
 import { WebSnapshotParser } from './web-snapshot.parser';
 import { WebImportService } from '../../web-import.service';
+import { restoreWebSnapshotAnchors } from './web-snapshot-anchors';
+import { staticWebBody } from './static-web-body';
+import type { ParsedDocument } from '../file-parser.types';
 describe('web snapshot ingestion', () => {
+  it('keeps a heading anchor on its verified body paragraph and excludes the menu', async () => {
+    const markdown = '# 退货条件\n\n商品签收后 7 天内可以提交申请。\n\n';
+    const boundary = markdown.indexOf('商品');
+    const mineru = {
+      parse: vi.fn(async () => ({
+        markdown,
+        sections: [
+          {
+            start: 0,
+            end: boundary,
+            source: { partition: 1, blockIndex: 0 },
+          },
+          {
+            start: boundary,
+            end: markdown.length,
+            source: { partition: 1, blockIndex: 1 },
+          },
+        ],
+        ready: true,
+        assets: [],
+        warnings: [],
+      })),
+    };
+    const html =
+      '<nav><a href="#terms">退货条件</a></nav><main><h1 id="terms">退货条件</h1><p>商品签收后 7 天内可以提交申请。</p></main>';
+    const snapshot = {
+      schema: 'web-snapshot-v1',
+      html,
+      sha256: createHash('sha256').update(html).digest('hex'),
+      capturedAt: '2026-11-18T08:30:00Z',
+      requestedUrl: 'https://example.com/returns',
+      finalUrl: 'https://example.com/returns',
+    };
+    const result = await new WebSnapshotParser(mineru as any).parse(
+      Buffer.from(JSON.stringify(snapshot)),
+      'returns.websnapshot',
+      {} as any,
+    );
+    expect(result.markdown).toBe(markdown);
+    expect(result.sections?.map(({ source }) => source)).toEqual([
+      { partition: 1, blockIndex: 0, webAnchor: 'terms' },
+      { partition: 1, blockIndex: 1, webAnchor: 'terms' },
+    ]);
+    expect(result.ready).toBe(false);
+  });
   it('rejects private, link-local and transition networks and non-HTTP targets', () => {
     for (const address of [
       '127.0.0.1',
@@ -104,7 +152,6 @@ describe('web snapshot ingestion', () => {
 });
 
 it('selects main article content and preserves table structure without script or navigation noise', async () => {
-  const { staticWebBody } = await import('./static-web-body');
   const result = staticWebBody(
     '<html><body><nav>Menu</nav><main><h1>Budget</h1><script>privateScript()</script><table><tr><td rowspan="2">Research</td><td>100</td></tr></table><a href="https://example.com/detail" onclick="evil()">Details</a></main><footer>Ads</footer></body></html>',
   );
@@ -113,4 +160,45 @@ it('selects main article content and preserves table structure without script or
   expect(result.html).toContain('https://example.com/detail');
   for (const noise of ['Menu', 'privateScript', 'Ads', 'onclick'])
     expect(result.html).not.toContain(noise);
+});
+
+describe('matching original snapshot anchors', () => {
+  function attach(html: string, markdown: string) {
+    const result: ParsedDocument = {
+      parser: 'mineru',
+      ready: true,
+      warnings: [],
+      assets: [],
+      markdown,
+    };
+    restoreWebSnapshotAnchors(result, staticWebBody(html).html);
+    return result;
+  }
+
+  it('uses original container and paragraph ids and stops at an unrelated heading', () => {
+    const result = attach(
+      '<main><section id="policy"><p>Section text.</p><p id="特例">Exception.</p></section><h2 id="terms">Terms</h2><p>Term text.</p><h2>Other</h2><p>Outside.</p></main>',
+      'Section text.\n\nException.\n\n## Terms\n\nTerm text.\n\n## Other\n\nOutside.',
+    );
+    expect(result.sections?.map(({ source }) => source.webAnchor)).toEqual(
+      ['policy', '特例', 'terms', 'terms', undefined, undefined],
+    );
+  });
+
+  it.each([
+    [
+      '<nav id="dup">Menu</nav><main><p id="dup">Text.</p></main>',
+      'Text.',
+    ],
+    ['<main><p id="a">Text.</p><p id="b">Text.</p></main>', 'Text.'],
+    ['<main><p id="a">Text.</p></main>', 'Text.\n\nText.'],
+    ['<main><p id="a">Text.</p></main>', 'Edited text.'],
+    ['<main><a href="#fake">Menu</a><p>Text.</p></main>', 'Text.'],
+    ['<main><p id="a" hidden>Text.</p></main>', 'Text.'],
+  ])(
+    'omits anchors for ambiguous or unverifiable text (%s)',
+    (html, markdown) => {
+      expect(attach(html, markdown).sections).toBeUndefined();
+    },
+  );
 });

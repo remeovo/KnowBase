@@ -18,6 +18,7 @@ import { UpgradeController } from './upgrades/upgrade.controller';
 import { DeliveryModule } from '../delivery/delivery.module';
 import { IngestionArtifactsModule } from '../ingestion/artifacts/ingestion-artifacts.module';
 import { DocumentChunksService } from './chunk/document-chunks.service';
+import { WorksheetChunksService } from './chunk/worksheet-chunks.service';
 import { DocumentEmbeddingService } from './embedding/document-embedding.service';
 import { Module } from '@nestjs/common';
 import { DocumentsModule } from '../documents/documents.module';
@@ -61,6 +62,7 @@ import { GenerationCleanupService } from './generation-cleanup.service';
     UpgradeManagementService,
     MarkdownChunkerService,
     DocumentChunksService,
+    WorksheetChunksService,
     DocumentEmbeddingService,
     RagChunkTextService,
     EmbeddingService,

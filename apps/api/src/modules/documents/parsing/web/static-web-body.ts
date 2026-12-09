@@ -1,12 +1,13 @@
 import { parseDocument } from 'htmlparser2';
+import { isWebAnchor } from '../../../ingestion/web-anchor';
 type Node = ReturnType<typeof parseDocument>['children'][number];
-const isElement = (
-  node: Node,
-): node is Node & {
+type Element = Node & {
   name: string;
   children: Node[];
   attribs: Record<string, string>;
-} => 'name' in node && 'children' in node && 'attribs' in node;
+};
+const isElement = (node: Node): node is Element =>
+  'name' in node && 'children' in node && 'attribs' in node;
 const escape = (text: string) =>
   text
     .replaceAll('&', '&amp;')
@@ -60,21 +61,33 @@ const allowed = new Set([
   'strong',
   'span',
 ]);
+
+const excluded = (node: Element) =>
+  omitted.has(node.name) ||
+  'hidden' in node.attribs ||
+  node.attribs['aria-hidden'] === 'true';
+
 export function staticWebBody(html: string) {
   const root = parseDocument(html);
   const stack = root.children.map((node) => ({ node, depth: 0 }));
+  const idCounts = new Map<string, number>();
   let visited = 0;
   while (stack.length) {
     const { node, depth } = stack.pop()!;
     if (++visited > 100000 || depth > 100 || stack.length > 100000)
       throw new Error('Web document exceeds DOM budget');
+    if (isElement(node) && isWebAnchor(node.attribs.id))
+      idCounts.set(
+        node.attribs.id,
+        (idCounts.get(node.attribs.id) ?? 0) + 1,
+      );
     if ('children' in node)
       for (const child of node.children)
         stack.push({ node: child, depth: depth + 1 });
   }
   const collect = (nodes: Node[], name: string): Node[] =>
     nodes.flatMap((node) =>
-      isElement(node)
+      isElement(node) && !excluded(node)
         ? node.name === name
           ? [node]
           : collect(node.children, name)
@@ -92,22 +105,18 @@ export function staticWebBody(html: string) {
     if (++count > 100000 || depth > 100)
       throw new Error('Web document exceeds DOM budget');
     if (node.type === 'text') return escape(node.data);
-    if (
-      !isElement(node) ||
-      omitted.has(node.name) ||
-      node.attribs?.['aria-hidden'] === 'true' ||
-      (node.attribs && 'hidden' in node.attribs)
-    )
-      return '';
+    if (!isElement(node) || excluded(node)) return '';
     const children = node.children
       .map((child) => render(child, depth + 1))
       .join('');
     if (!allowed.has(node.name)) return children;
     const attributes = Object.entries(node.attribs)
-      .filter(
-        ([key, value]) =>
-          ['colspan', 'rowspan', 'href', 'src', 'alt', 'title'].includes(key) &&
-          !/^(javascript|file|vbscript):/i.test(value),
+      .filter(([key, value]) =>
+        key === 'id'
+          ? idCounts.get(value) === 1
+          : ['colspan', 'rowspan', 'href', 'src', 'alt', 'title'].includes(
+              key,
+            ) && !/^(javascript|file|vbscript):/i.test(value),
       )
       .map(([key, value]) => ` ${key}="${escape(value)}"`)
       .join('');
@@ -119,7 +128,10 @@ export function staticWebBody(html: string) {
       : 'children' in node
         ? node.children.map(titleText).join('')
         : '';
-  const title = collect(root.children, 'title').map(titleText).join(' ').trim();
+  const title = collect(root.children, 'title')
+    .map(titleText)
+    .join(' ')
+    .trim();
   const body = (selected.length ? selected : root.children)
     .map((node) => render(node))
     .join('\n');

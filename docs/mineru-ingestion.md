@@ -4,9 +4,31 @@
 
 当前适配器面向 MinerU **4.2.3 的 V1 Tasks API**：创建 JSON 任务、按返回地址 PUT 上传、查询逐文件状态、下载 `default` ZIP。旧 `/file_parse`、2.x 后端名称和 Doclib 的截断阅读响应不属于此协议。依赖固定版本；升级时运行协议及真实语料对比，不能只修改版本字符串。
 
-默认 `DOCUMENT_PARSER=mineru`，将 PDF、DOC/DOCX、PPT/PPTX、XLS/XLSX、HTML/HTM 和 PNG/JPG/JPEG/WebP 输入交给 MinerU，TXT/MD 继续本地读取；网页上传入口已开放这些格式。默认服务为 `http://127.0.0.1:8000`、档位 Flash；Office 和静态 HTML 请求始终使用 Flash，PDF/图片使用 `MINERU_TIER`。旧 Office 由 MinerU 原生解析，生产不依赖 LibreOffice 转换。显式设置 `DOCUMENT_PARSER=native` 可回到原生六格式解析，新增格式会被 API 拒绝。MinerU 不可用或输出不符合契约时明确失败，不静默退回不同引擎掩盖 OCR 或结构问题。受控 URL 快照、原生表格证据及核对闭环见 [多模态入库](multimodal-ingestion.md)。
+默认 `DOCUMENT_PARSER=mineru`，将 PDF、DOC/DOCX、PPT/PPTX、XLS/XLSX、HTML/HTM 和 PNG/JPG/JPEG/WebP 输入交给 MinerU，TXT/MD 继续本地读取；网页上传入口已开放这些格式。默认服务为 `http://127.0.0.1:8000`、档位 Flash；Office 和静态 HTML 请求始终使用 Flash，图片使用 `MINERU_TIER`，PDF 在关闭页级路由时也使用该档位。旧 Office 由 MinerU 原生解析，生产不依赖 LibreOffice 转换。显式设置 `DOCUMENT_PARSER=native` 可回到原生六格式解析，新增格式会被 API 拒绝。MinerU 不可用或输出不符合契约时明确失败，不静默退回不同引擎掩盖 OCR 或结构问题。受控 URL 快照、原生表格证据及核对闭环见 [多模态入库](multimodal-ingestion.md)。
 
 应用通过 HTTP 连接 Python/模型运行环境；其独立部署源于运行时和资源差异，主应用仍为模块化单体。不会自动上传至 MinerU 官网。生产建议自部署并配置认证，明确服务端产物保留规则。
+
+## PDF 混合解析
+
+已接入 RAGFlow 采用的 MinerU 混合解析路径。需要混合解析的环境将 MinerU 服务开放到 `--tier standard`，并给 KnowBase 配置 `MINERU_TIER=standard`。现有 Tasks API 传入该档位与 `ocr_mode=auto`。MinerU 自己判断使用原生文字还是扫描识别。Standard 先用小模型识别版面，再让内置 VLM 从需要识别的区域提取内容。可用的原生文字与通过其结构校验的原生表格可直接参与结果。VLM 是解析的一部分，适用范围也包括扫描正文。 [RAGFlow 档位映射](https://github.com/infiniflow/ragflow/blob/3aa3c73ce1ecb5cb231e2c90340d4838fb2df103/internal/entity/models/mineru_config.go#L47) · [MinerU 档位](https://opendatalab.github.io/MinerU/zh/usage/tiers/)
+
+Standard 和 Advanced 的 PDF 在 `IMAGE_ANALYSIS_MODE=auto` 时采用 MinerU 产物，应用侧照常执行解析质量校验并生成待人工候选。`describe` 可显式追加 KnowBase 的独立复核。`ocr` 控制 KnowBase 的视觉增强，若需要只使用小模型 OCR，在服务端选 Flash 或 Basic 档位。Office 和静态 HTML 继续固定走 Flash。
+
+Standard 的本地模型按所用后端准备。可用 `mineru-kit models download --tier standard` 下载、`mineru-kit models verify --tier standard` 校验，先用样本预热，再用 `/v1/tiers` 核对服务是否开放 Standard。`--disable-image-analysis` 控制额外图像分析，Standard 的混合提取仍会使用内置 VLM。
+
+### PDF 页级回退与核对
+
+| `MINERU_PDF_PAGE_ROUTING` | PDF 处理方式 |
+| --- | --- |
+| `off`（默认） | 以 `MINERU_TIER` 执行整份 Auto。 |
+| `ocr` | 整份 Flash Auto。Flash 走文字模式且某页缺正文时，代码检查 MinerU 是否返回该页图像、原件该页是否没有原生文字。两项成立才按原页码补跑 Flash OCR。只合并通过页码、协议和正文校验的页。 |
+| `standard` | 先执行 `ocr` 流程。补跑后仍缺正文的扫描页，以及带表格或 OCR 表单结构问题的页，按原页码提交 MinerU Standard。已有文字层的异常页使用 `txt`，扫描页使用 `ocr`。 |
+
+开启页级路由时，应用用原件核验整份解析的页数，包括引擎标为完整却漏掉末页的情况。页数不符或无法核验时，保留已有草稿进入人工核对。批量 OCR 补跑逐页记录成功和失败，未恢复的页保留原草稿、关联资源和页码。
+
+隔离试点使用 `standard`，MinerU 服务须开放 Flash 与 Standard。有可读正文的候选文字和 ZIP 随草稿保存。Standard 返回空正文、页码不符或请求失败时，相关页显示复核结果不可用，保留 Flash/OCR 草稿供人工核对。核对人员从「查看原件与解析证据」定位原页，采用的是当前 Flash/OCR 草稿及已确认的表格修正。`IMAGE_ANALYSIS_MODE=auto` 时该流程由 MinerU 完成 PDF 复核，`describe` 可显式追加 KnowBase 的独立视觉复核。
+
+切换模式前排空或取消旧配置的在途任务。回退时将 `MINERU_PDF_PAGE_ROUTING` 设回 `off` 并重启应用，已发布修订可继续读取。试点数据见 [文档解析路线](modernization/document-parsing-roadmap.md#隔离入库接入验收)。
 
 ## 正文、结构与资源
 
@@ -16,6 +38,9 @@
 - PDF 页码从 `page_idx+1` 转换；PPTX 对应幻灯片。Word/Excel 的内部 partition 不冒充原文件页码或工作表名称。未知的来源只保留引擎分区和块编号；bbox 是引擎原值，未承诺跨格式统一坐标单位。
 - 同一页相邻块保留标题上下文；跨页、幻灯片、工作表重置上下文。当前分块策略为 `structure-v4`（含 [复杂表格](table-ingestion.md)），缓存键会失效重算。
 - `pdf-tables-v3` 保留 MinerU HTML 表格中可通过结构校验的显式行列跨度，并要求按原件核对边界。对齐的 OCR 代码块仍按列锚点恢复候选单元格，保留单独标题与有完整行佐证的空值。OCR 仅提供标题文字时，以 caption 保存并明确提示核对标题是否跨列。规则和历史对照见 [OCR 表格报告](ocr-table-quality-report.md)。
+- `pdf-tables-v4` 识别 OCR 输出中被标记为表格的部分编号表单。左右重复的步骤号可以用来划分填写说明。只在前后子步骤和正文明确的行号同时印证时恢复一个缺字的左侧标记。归一化输出保留原页位置，原始解析包和表单页图供人工核对，候选标为 `PDF_OCR_FORM_REVIEW`。
+- PDF 启用 KnowBase 的独立视觉复核后，已确认走 OCR 的页中，有可用裁图和可定位文字的区域可进入复核。结构异常优先。用页码、区域标识和 OCR 文本的稳定哈希排序普通区域，每份 PDF 最多抽取一个普通区域、最多调用四次。只有普通候选时只调用一次。区域没有可用裁图时，离线评测可从原件取页图。
+- 视觉按指定项目返回一致、冲突或无法读清。每区最多六项，Markdown 表格优先核对数值单元格，其余内容按 OCR 行定位。代码验证编号与读数，漏回项目记为未报告。冲突、无法读清、未报告或具有位置的漏识别发现会转人工，原有结构问题也继续待核对。正文与分块使用 OCR 归一化结果，复核证据独立保存并关联原图。抽查通过只覆盖实际核对的项目。使用 `IMAGE_ANALYSIS_MODE=ocr` 可只运行文字提取及 OCR。
 - 在「核对解析草稿」中，核对人可按原件确认将 OCR 单独标题恢复为跨整表的标题单元格。两相邻页各有一张匹配表格、带续表标题、重复表头一致，且下一页首条数据为可对齐的无首列片段时，可确认把该片段归回上一页最后一条数据。确认时可逐项查看页码和前后值。证据不足的内容继续待核对。
 - 无续表标题的 PDF 若相邻页表头一致，上一页末尾有整行对齐的游离文字，且下一页首行缺少行首字段，可提示核对并提供合并候选。两页原始片段和坐标随解析草稿保留。
 - 提交修正会生成一个独立正文版本，保留机器草稿、原始结构附件与裁图。跨页数据仍按逻辑行分块，涉及断行的分块及表格证据可定位原件两页。引用提供页级定位。

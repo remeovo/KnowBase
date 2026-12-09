@@ -1,0 +1,32 @@
+[
+  {
+    "id": "return-rate",
+    "split": "baseline",
+    "sha256": "f5acfdeda71c29b4be7daa75811b706dab54c90f233861e9c8f16749d613b226"
+  },
+  {
+    "id": "monthly",
+    "split": "development",
+    "sha256": "947777cb7438b698f009bdce68bcfb37d12a86497b5c5ae4abef495f9cc5f5ce"
+  },
+  {
+    "id": "legend",
+    "split": "development",
+    "sha256": "daea59759f5e75e40c356251cd59d2044959e318017bb5869eabfebf2e0a20e4"
+  },
+  {
+    "id": "signed",
+    "split": "holdout",
+    "sha256": "5d050e825b1a93e5fb02ccce73d5c0e01329783c5ee4b19fb19230fb31f2f069"
+  },
+  {
+    "id": "unknown",
+    "split": "holdout",
+    "sha256": "bd940cb7029d8661054ca5d2facdc7a80d91b40010d2cb5dd19447971ac88a0a"
+  },
+  {
+    "id": "nonchart",
+    "split": "control",
+    "sha256": "3b66aa95524ab1c4090ef8512d0ef08be24f11175e28906cc76c6b70153fbb44"
+  }
+]

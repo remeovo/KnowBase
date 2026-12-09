@@ -1,0 +1,593 @@
+{
+  "schema": "cross-format-baseline-v1",
+  "cases": [
+    {
+      "id": "pdf-scan",
+      "format": "pdf",
+      "split": "development",
+      "family": "pdf-scan",
+      "source": "complex",
+      "file": "scanned-table-development.pdf",
+      "anchor": "第 1 页校准复核表",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "探头甲的偏差是多少？",
+          "expected": "-1.25 mm"
+        },
+        {
+          "kind": "structure",
+          "question": "探头丙的偏差是否能当成零？",
+          "expected": "偏差单元格为空，不能当成零。"
+        }
+      ]
+    },
+    {
+      "id": "pdf-continuation",
+      "format": "pdf",
+      "split": "development",
+      "family": "pdf-continuation",
+      "source": "complex",
+      "file": "cross-page-table-development.pdf",
+      "anchor": "第 1 页付款台账预付行，第 2 页续表留置行",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "预付金额是多少？",
+          "expected": "36.50 万元"
+        },
+        {
+          "kind": "structure",
+          "question": "第 2 页续表中，留置的状态是什么？",
+          "expected": "待复核。第 1 页同名行的状态为未批准。"
+        }
+      ]
+    },
+    {
+      "id": "pdf-columns",
+      "format": "pdf",
+      "split": "development",
+      "family": "pdf-columns",
+      "source": "complex",
+      "file": "multicolumn-development.pdf",
+      "anchor": "第 1 页左栏审批结论、右栏后续措施",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "北区是否获批？",
+          "expected": "北区尚未批准。"
+        },
+        {
+          "kind": "structure",
+          "question": "先执行哪项后续措施？",
+          "expected": "先完成阀门复核。"
+        }
+      ]
+    },
+    {
+      "id": "pdf-service",
+      "format": "pdf",
+      "split": "holdout",
+      "family": "pdf-service",
+      "source": "authored",
+      "file": "service.pdf",
+      "anchor": "第 1 页服务条款、第 2 页例外范围",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "普通服务响应时限是多少？",
+          "expected": "18 分钟。"
+        },
+        {
+          "kind": "structure",
+          "question": "远程站是否适用 18 分钟？",
+          "expected": "否，远程站的时限为 45 分钟。"
+        }
+      ]
+    },
+    {
+      "id": "word-modern",
+      "format": "word",
+      "split": "development",
+      "family": "word-review",
+      "source": "core",
+      "file": "review.docx",
+      "anchor": "开头段落及索引状态表",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "什么时候建立索引？",
+          "expected": "审核通过后。"
+        },
+        {
+          "kind": "structure",
+          "question": "索引状态在哪类内容中？",
+          "expected": "表格中，索引一行的状态为就绪。"
+        }
+      ]
+    },
+    {
+      "id": "word-legacy",
+      "format": "word",
+      "split": "development",
+      "family": "word-review",
+      "source": "legacy",
+      "file": "review.doc",
+      "anchor": "开头段落及索引状态表",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "什么时候建立索引？",
+          "expected": "审核通过后。"
+        },
+        {
+          "kind": "structure",
+          "question": "索引状态是什么？",
+          "expected": "就绪，来自索引行的状态列。"
+        }
+      ]
+    },
+    {
+      "id": "word-footnote",
+      "format": "word",
+      "split": "development",
+      "family": "word-footnote",
+      "source": "authored",
+      "file": "inspection.docx",
+      "anchor": "巡检规则第 1 段，脚注 1",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "常规记录何时提交？",
+          "expected": "当日提交。"
+        },
+        {
+          "kind": "structure",
+          "question": "断网时的例外来自哪里？",
+          "expected": "脚注 1 允许次日上午补交。"
+        }
+      ]
+    },
+    {
+      "id": "word-warranty",
+      "format": "word",
+      "split": "holdout",
+      "family": "word-warranty",
+      "source": "authored",
+      "file": "warranty.docx",
+      "anchor": "返修审批与例行复检两个小节",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "返修审批需要哪个部门确认？",
+          "expected": "质量部。"
+        },
+        {
+          "kind": "structure",
+          "question": "例行复检需要哪个部门确认？",
+          "expected": "维修部。"
+        }
+      ]
+    },
+    {
+      "id": "excel-modern",
+      "format": "excel",
+      "split": "development",
+      "family": "excel-costs",
+      "source": "core",
+      "file": "costs.xlsx",
+      "anchor": "费用!A2:B3",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "存储金额是多少？",
+          "expected": "100。"
+        },
+        {
+          "kind": "structure",
+          "question": "模型金额在哪个单元格？",
+          "expected": "费用!B3，值为 200。"
+        }
+      ]
+    },
+    {
+      "id": "excel-legacy",
+      "format": "excel",
+      "split": "development",
+      "family": "excel-costs",
+      "source": "legacy",
+      "file": "costs.xls",
+      "anchor": "费用!A2:B3",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "模型金额是多少？",
+          "expected": "200。"
+        },
+        {
+          "kind": "structure",
+          "question": "存储金额属于哪个单元格？",
+          "expected": "费用!B2，值为 100。"
+        }
+      ]
+    },
+    {
+      "id": "excel-budget",
+      "format": "excel",
+      "split": "development",
+      "family": "excel-budget",
+      "source": "business",
+      "file": "budget.xlsx",
+      "anchor": "预算执行!D4、F5、D6、F7",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "离线缓存第一季度实际和校准第二季度实际分别是多少？",
+          "expected": "D4 为 0，F5 为空。"
+        },
+        {
+          "kind": "structure",
+          "question": "F7 的公式能提供已保存的计算结果吗？",
+          "expected": "不能。F7 有公式但无缓存结果。"
+        }
+      ]
+    },
+    {
+      "id": "excel-charge",
+      "format": "excel",
+      "split": "holdout",
+      "family": "excel-charge",
+      "source": "authored",
+      "file": "charge.xlsx",
+      "anchor": "区域甲!B2、区域乙!B2",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "区域甲的返款调整值是多少？",
+          "expected": "-18.50 元。"
+        },
+        {
+          "kind": "structure",
+          "question": "区域乙的返款调整是否能当成零？",
+          "expected": "不能，区域乙 B2 为空，与区域甲分开。"
+        }
+      ]
+    },
+    {
+      "id": "ppt-modern",
+      "format": "ppt",
+      "split": "development",
+      "family": "ppt-slides",
+      "source": "core",
+      "file": "slides.pptx",
+      "anchor": "第 1、2 张幻灯片",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "第 1 张写了什么发布条件？",
+          "expected": "审核后发布。"
+        },
+        {
+          "kind": "structure",
+          "question": "标注“第2页”的文本位于哪张幻灯片？",
+          "expected": "第 2 张。"
+        }
+      ]
+    },
+    {
+      "id": "ppt-legacy",
+      "format": "ppt",
+      "split": "development",
+      "family": "ppt-slides",
+      "source": "legacy",
+      "file": "slides.ppt",
+      "anchor": "第 1、2 张幻灯片",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "第 2 张写了什么发布条件？",
+          "expected": "审核后发布。"
+        },
+        {
+          "kind": "structure",
+          "question": "标注“第1页”的文本位于哪张幻灯片？",
+          "expected": "第 1 张。"
+        }
+      ]
+    },
+    {
+      "id": "ppt-charts",
+      "format": "ppt",
+      "split": "development",
+      "family": "ppt-charts",
+      "source": "authored",
+      "file": "metrics.pptx",
+      "anchor": "第 1 张，收入图及成本图",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "第二季度收入是多少？",
+          "expected": "35。"
+        },
+        {
+          "kind": "structure",
+          "question": "第二季度成本是哪张图、是多少？",
+          "expected": "成本图，20；与收入图分开。"
+        }
+      ]
+    },
+    {
+      "id": "ppt-warehouse",
+      "format": "ppt",
+      "split": "holdout",
+      "family": "ppt-warehouse",
+      "source": "authored",
+      "file": "warehouse-review.pptx",
+      "anchor": "第 1、2 张同题幻灯片",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "北仓复核时限是多少？",
+          "expected": "48 小时。"
+        },
+        {
+          "kind": "structure",
+          "question": "南仓复核时限引用哪张幻灯片？",
+          "expected": "第 2 张，72 小时。"
+        }
+      ]
+    },
+    {
+      "id": "image-flow",
+      "format": "image",
+      "split": "development",
+      "family": "image-flow",
+      "source": "complex",
+      "file": "flowchart-development.png",
+      "anchor": "温度复核向左下方的分支",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "温度上限是多少？",
+          "expected": "4.5°C。"
+        },
+        {
+          "kind": "structure",
+          "question": "不合格箭头指向哪里？",
+          "expected": "隔离复验。"
+        }
+      ]
+    },
+    {
+      "id": "image-chart",
+      "format": "image",
+      "split": "development",
+      "family": "image-chart",
+      "source": "complex",
+      "file": "chart-development.png",
+      "anchor": "返工率图，A线和 C线柱",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "A 线的返工率是多少？",
+          "expected": "2.5%。"
+        },
+        {
+          "kind": "structure",
+          "question": "C 线的返工率来源是哪个类别？",
+          "expected": "C 线，0.0%。"
+        }
+      ]
+    },
+    {
+      "id": "image-screen",
+      "format": "image",
+      "split": "development",
+      "family": "image-screen",
+      "source": "complex",
+      "file": "screenshot-development.png",
+      "anchor": "退款申请截图的金额和状态字段",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "退款冲减金额是多少？",
+          "expected": "-1.25 万元。"
+        },
+        {
+          "kind": "structure",
+          "question": "审批状态是什么？",
+          "expected": "未批准。"
+        }
+      ]
+    },
+    {
+      "id": "image-review",
+      "format": "image",
+      "split": "holdout",
+      "family": "image-review",
+      "source": "authored",
+      "file": "review-mode.png",
+      "anchor": "界面的两行选项与单选圆点",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "哪一项是选中状态？",
+          "expected": "Manual review。"
+        },
+        {
+          "kind": "structure",
+          "question": "另一项旁的圆点是什么状态？",
+          "expected": "Automatic review 旁是空心圆，未选中。"
+        }
+      ]
+    },
+    {
+      "id": "html-contract",
+      "format": "html",
+      "split": "development",
+      "family": "html-contract",
+      "source": "business",
+      "file": "contract.html",
+      "anchor": "金额与范围章节，付款表试运行验收行",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "含税合同总额是多少？",
+          "expected": "120 万元。"
+        },
+        {
+          "kind": "structure",
+          "question": "试运行验收金额归属哪一行、是多少？",
+          "expected": "试运行验收行，48 万元。"
+        }
+      ]
+    },
+    {
+      "id": "html-warehouse",
+      "format": "html",
+      "split": "development",
+      "family": "html-warehouse",
+      "source": "business",
+      "file": "warehouse.html",
+      "anchor": "杭州和苏州两个 tbody 行组",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "苏州校准结果是什么？",
+          "expected": "待复检。"
+        },
+        {
+          "kind": "structure",
+          "question": "缓存检查归属哪一仓库？",
+          "expected": "杭州行组。"
+        }
+      ]
+    },
+    {
+      "id": "html-snapshot",
+      "format": "html",
+      "split": "development",
+      "family": "html-snapshot",
+      "source": "authored",
+      "file": "returns.websnapshot",
+      "anchor": "2026-11-18 快照，主内容 #terms",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "快照正文的申请期限是多少？",
+          "expected": "签收后 7 天。"
+        },
+        {
+          "kind": "structure",
+          "question": "期限应从哪里核对？",
+          "expected": "该日期快照的正文 #terms；菜单仅是入口。"
+        }
+      ]
+    },
+    {
+      "id": "html-renewal",
+      "format": "html",
+      "split": "holdout",
+      "family": "html-renewal",
+      "source": "authored",
+      "file": "renewal.html",
+      "anchor": "main 中的 #renewal 区域",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "续期须提前几天申请？",
+          "expected": "12 天。"
+        },
+        {
+          "kind": "refusal",
+          "question": "页面是否写出了自动续期？",
+          "expected": "正文没有提供，不能据此判断。"
+        }
+      ]
+    },
+    {
+      "id": "text-guide",
+      "format": "text",
+      "split": "development",
+      "family": "text-guide",
+      "source": "core",
+      "file": "guide.md",
+      "anchor": "费用表项目 29 行及配置代码块",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "项目 29 的金额是多少？",
+          "expected": "290。"
+        },
+        {
+          "kind": "structure",
+          "question": "变量 value29 的定义位于哪个小节？",
+          "expected": "配置小节的代码块，值为 29。"
+        }
+      ]
+    },
+    {
+      "id": "text-notes",
+      "format": "text",
+      "split": "development",
+      "family": "text-notes",
+      "source": "core",
+      "file": "notes.txt",
+      "anchor": "第 1 段索引，第 2 段重试",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "什么时候建立索引？",
+          "expected": "审核通过后。"
+        },
+        {
+          "kind": "structure",
+          "question": "重试依据应引用哪一段？",
+          "expected": "第 2 段，失败后允许重试。"
+        }
+      ]
+    },
+    {
+      "id": "text-runbook",
+      "format": "text",
+      "split": "development",
+      "family": "text-runbook",
+      "source": "business",
+      "file": "runbook.md",
+      "anchor": "故障分级与恢复步骤小节",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "P1 的响应目标是什么？",
+          "expected": "15 分钟。"
+        },
+        {
+          "kind": "structure",
+          "question": "谁决定批次放行？",
+          "expected": "质量部，出处是恢复步骤小节。"
+        }
+      ]
+    },
+    {
+      "id": "text-turnover",
+      "format": "text",
+      "split": "holdout",
+      "family": "text-turnover",
+      "source": "authored",
+      "file": "turnover.txt",
+      "anchor": "第 1 段日班与第 2 段夜班",
+      "checks": [
+        {
+          "kind": "fact",
+          "question": "日班交接截止时间是什么？",
+          "expected": "18:10。"
+        },
+        {
+          "kind": "refusal",
+          "question": "夜班是否写明同一个截止时间？",
+          "expected": "夜班正文未给出截止时间。"
+        }
+      ]
+    }
+  ]
+}

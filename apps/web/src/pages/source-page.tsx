@@ -15,6 +15,8 @@ function locationLabel(location: ResolvedSource['location']): string {
       return location.cellRange
         ? `工作表 ${location.sheet} · ${location.cellRange}`
         : `工作表 ${location.sheet}`;
+    case 'web-snapshot':
+      return `网页快照 · #${location.anchor}`;
     case 'original':
       return '页码或位置未知，请在原件中核对。';
   }
@@ -94,10 +96,21 @@ function SourceDetail({ id, search }: { id: string; search: string }) {
           ))}
         </div>
       ) : null}
+      {source.location.kind === 'web-snapshot' && source.excerpt && (
+        <section
+          className="mb-4 rounded border p-3"
+          aria-label="引用原文片段"
+        >
+          <h2 className="font-medium">引用原文片段</h2>
+          <p className="whitespace-pre-wrap text-sm">{source.excerpt}</p>
+        </section>
+      )}
       <DocumentResource
         objectKey={source.storageKey}
         mimeType={source.mimeType}
-        excerpt={pdf?.continuationPages?.length ? undefined : source.excerpt}
+        excerpt={
+          pdf?.continuationPages?.length ? undefined : source.excerpt
+        }
         page={selectedPage ?? pdf?.page}
       />
     </section>

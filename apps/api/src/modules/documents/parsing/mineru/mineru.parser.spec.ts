@@ -64,6 +64,66 @@ function context() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('MinerU v4 adapter', () => {
+  it.each(['metrics.pptx', 'metrics.ppt'])(
+    'keeps separate chart identities and an ordinary table in %s',
+    async (fileName) => {
+      const table = '| 季度 | 金额 |\n| --- | --- |\n| 第二季度 | 20 |';
+      const blocks = [
+        { type: 'chart', content: table },
+        { type: 'table', content: table },
+        { type: 'chart', content: '' },
+        { type: 'chart', content: table },
+      ];
+      const result = await mineruResult(
+        payload({
+          pages: [
+            { page_idx: 0, blocks },
+            { page_idx: 1, blocks: [blocks[0]] },
+          ],
+        }),
+        fileName,
+        context(),
+        10,
+      );
+      expect(result.parseStrategy).toContain('slide-chart-source-v1');
+      expect(result.ready).toBe(true);
+      expect(result.blocks?.map((block) => block.source?.slideChart)).toEqual([
+        1,
+        undefined,
+        3,
+        1,
+      ]);
+      expect(result.blocks?.map((block) => block.source?.slide)).toEqual([
+        1, 1, 1, 2,
+      ]);
+      expect(result.blocks?.every((block) => block.text === table)).toBe(true);
+      expect(new Set(result.blocks?.map((block) => block.table?.id)).size).toBe(
+        4,
+      );
+    },
+  );
+
+  it('does not label a non-presentation chart as a slide chart', async () => {
+    const result = await mineruResult(
+      payload({
+        pages: [
+          {
+            page_idx: 0,
+            blocks: [{ type: 'chart', content: '| x |\n| --- |\n| 1 |' }],
+          },
+        ],
+      }),
+      'chart.pdf',
+      context(),
+      10,
+    );
+    expect(result.sections?.[0].source).toEqual({
+      page: 1,
+      partition: 1,
+      blockIndex: 0,
+    });
+  });
+
   it('uses an immediately preceding numbered table title for continuation without relabeling the source page', async () => {
     const result = await mineruResult(
       payload({
@@ -114,6 +174,34 @@ describe('MinerU v4 adapter', () => {
       ),
     ).toBe(true);
   });
+  it.each(['sample.pdf', 'scan.png'])(
+    'delegates %s to MinerU Standard with automatic OCR selection',
+    async (fileName) => {
+      const bytes = await archive();
+      const fetcher = vi.fn(async (url: string, _init: RequestInit) =>
+        String(url).endsWith('/content')
+          ? new Response(new Uint8Array(bytes))
+          : Response.json({
+              task_id: 'task',
+              files: [
+                { status: 'completed', result_url: 'http://mineru/content' },
+              ],
+            }),
+      );
+      vi.stubGlobal('fetch', fetcher);
+      await new MineruParser(
+        new ConfigService({
+          MINERU_BASE_URL: 'http://mineru',
+          MINERU_TIER: 'standard',
+        }),
+      ).parse(Buffer.from('fixture'), fileName, context());
+      expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({
+        tier: 'standard',
+        ocr_mode: 'auto',
+      });
+    },
+  );
+
   it.each(['old.doc', 'old.xls', 'old.ppt', 'page.html', 'page.htm'])(
     'uses Flash for %s even when PDF tier is advanced',
     async (fileName) => {

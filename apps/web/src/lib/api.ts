@@ -220,6 +220,7 @@ export interface ResolvedSource {
     | { kind: 'pdf'; page: number; continuationPages?: number[] }
     | { kind: 'slide'; slide: number }
     | { kind: 'sheet'; sheet: string; cellRange?: string }
+    | { kind: 'web-snapshot'; anchor: string }
     | { kind: 'original' };
 }
 

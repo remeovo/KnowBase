@@ -1,0 +1,22 @@
+{
+  "scanned-table-development.pdf": {
+    "sha256": "cc05602ec623191f60f730b606d07bb47bf764a318336bc6578360988f21abc2",
+    "pageCount": 1
+  },
+  "cross-page-table-development.pdf": {
+    "sha256": "1efc17440ef9a92a1699ce6275a865a42586dc17be9a2e20efcdf910049e899d",
+    "pageCount": 2
+  },
+  "multicolumn-development.pdf": {
+    "sha256": "c7b8bb5a55a7a2fef1646fa1ffa17d91cf1ceed286e50c9486220602922da9be",
+    "pageCount": 1
+  },
+  "service.pdf": {
+    "sha256": "0db65932b53f39e2672c9ef6d4cb56f7100e8c19003364e980a5d60f9bc7d992",
+    "pageCount": 2
+  },
+  "mixed.pdf": {
+    "sha256": "c671bbd29e861ca21038d557f18b70aceb679aaf525d0e5f43c891fca676eee8",
+    "pageCount": 4
+  }
+}

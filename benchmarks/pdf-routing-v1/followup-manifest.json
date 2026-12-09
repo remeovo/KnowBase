@@ -1,0 +1,10 @@
+{
+  "scanned-continuation.pdf": {
+    "sha256": "0ecf009208a82366eeec7c54e4fad0175d9cd8d29fa6bc4db959d3d68e4e35bc",
+    "pageCount": 3
+  },
+  "inspection-slips.pdf": {
+    "sha256": "3b0ca4d8f5e22b2b6a88865dda1d9092987715af61a655274d4763b682422cad",
+    "pageCount": 2
+  }
+}

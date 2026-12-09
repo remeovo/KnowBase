@@ -7,6 +7,10 @@ export interface SourceLocation {
   pdfFooter?: true;
   slide?: number;
   slideOrderVerified?: boolean;
+  // Chart ordinal within the parser's slide output, independent of other blocks.
+  slideChart?: number;
+  // Unique original HTML id that identifies the enclosing text in a frozen snapshot.
+  webAnchor?: string;
   sheet?: string;
   worksheetColumns?: number;
   rowStart?: number;

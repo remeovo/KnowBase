@@ -5,7 +5,7 @@ import type {
   ShadowSnapshot,
   ShadowHit,
 } from '../../retrieval/milvus/vector-contract';
-import { ChunkRange } from '../chunk/chunk.types';
+import type { ChunkRange, WorksheetChunkSource } from '../chunk/chunk.types';
 import { integerOption } from '../../ingestion/numeric-option';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -82,6 +82,7 @@ export interface VectorChunkInput {
     contentHash: string;
     headingPath: string[];
     ranges: ChunkRange[];
+    worksheet?: WorksheetChunkSource;
     parentSection?: ParentSection;
     parseStrategy?: string;
     embeddingFingerprint?: string;

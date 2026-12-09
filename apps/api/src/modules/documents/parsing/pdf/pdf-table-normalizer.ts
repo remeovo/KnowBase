@@ -1,4 +1,5 @@
 import { alignedOcrGrid } from './aligned-ocr-grid';
+import { pdfOcrForm } from './pdf-ocr-form';
 import { parseTable } from '../../../ingestion/tables/parse-table';
 
 export interface NormalizedPdfTable {
@@ -6,7 +7,7 @@ export interface NormalizedPdfTable {
   headerPage?: number;
   issues: Array<{ code: string; message: string }>;
 }
-export const PDF_TABLE_STRATEGY = 'pdf-tables-v3';
+export const PDF_TABLE_STRATEGY = 'pdf-tables-v4';
 
 interface Grid {
   rows: string[][];
@@ -68,7 +69,9 @@ export function pdfTableGrid(
     );
     if (occupied !== table.rowCount * table.columnCount) return;
     if (
-      table.cells.some((cell) => cell.rowSpan !== 1 || cell.columnSpan !== 1)
+      table.cells.some(
+        (cell) => cell.rowSpan !== 1 || cell.columnSpan !== 1,
+      )
     )
       return 'explicit-spans';
     if (
@@ -101,6 +104,8 @@ export class PdfTableNormalizer {
     headerPage: number;
   };
 
+  constructor(private readonly recoverOcrForms = false) {}
+
   normalize(
     content: string,
     captions: string[],
@@ -113,6 +118,19 @@ export class PdfTableNormalizer {
     const previous = this.previous;
     this.previous = undefined;
     if (!parsed) {
+      const form =
+        this.recoverOcrForms && !captions.length && pdfOcrForm(content);
+      if (form)
+        return {
+          content: form,
+          issues: [
+            {
+              code: 'PDF_OCR_FORM_REVIEW',
+              message:
+                'OCR form instructions were grouped by printed step labels. Verify the steps and fields against the original.',
+            },
+          ],
+        };
       result.issues.push({
         code: 'PDF_TABLE_STRUCTURE_REVIEW',
         message:

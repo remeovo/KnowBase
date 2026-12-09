@@ -44,6 +44,13 @@ export async function mineruResult(
       message: 'Parser did not return the complete document.',
     });
   const extension = extname(fileName).toLowerCase();
+  const metadata = structure.extensions?.mineru;
+  const ocr = metadata?.parse_mode === 'ocr';
+  const mixedOcr = metadata?.parse_mode === 'auto-with-local-ocr';
+  const ocrPages = Array.isArray(metadata?.ocr_pages)
+    ? new Set(metadata.ocr_pages)
+    : undefined;
+  const presentation = extension === '.ppt' || extension === '.pptx';
   const images = await mineruImages(
     files,
     context,
@@ -53,7 +60,7 @@ export async function mineruResult(
   let markdown = '';
   const sections: SourceSection[] = [];
   const evidence: EvidenceUnit[] = [];
-  const pdfTables = new PdfTableNormalizer();
+  const pdfTables = new PdfTableNormalizer(ocr || mixedOcr);
   const seen = new Set<number>();
   const known = new Set([
     'text',
@@ -82,6 +89,7 @@ export async function mineruResult(
     seen.add(page.page_idx);
     const pageNumber = page.page_idx + 1;
     let pageText = '';
+    let chartCount = 0;
     for (const [blockIndex, block] of page.blocks.entries()) {
       if (
         !block ||
@@ -90,6 +98,8 @@ export async function mineruResult(
       )
         throw new Error('Unsupported MinerU block structure');
       const isPdfFooter = extension === '.pdf' && block.type === 'footer';
+      const slideChart =
+        presentation && block.type === 'chart' ? ++chartCount : undefined;
       if (
         !isPdfFooter &&
         ['header', 'footer', 'page_number'].includes(block.type)
@@ -176,8 +186,8 @@ export async function mineruResult(
       if (!body) continue;
       const start = markdown.length;
       markdown += body + '\n\n';
-      const source = ['.ppt', '.pptx'].includes(extension)
-        ? { slide: pageNumber }
+      const source = presentation
+        ? { slide: pageNumber, ...(slideChart ? { slideChart } : {}) }
         : extension === '.pdf' ||
             ['.png', '.jpg', '.jpeg', '.webp'].includes(extension)
           ? { page: pageNumber }
@@ -203,15 +213,30 @@ export async function mineruResult(
       });
       if (block.image_source) {
         const asset = images.asset(block.image_source);
+        const pdfOcrRegion =
+          extension === '.pdf' &&
+          (ocr ||
+            (mixedOcr &&
+              (ocrPages?.has(pageNumber) ??
+                normalizedTable?.issues.some(
+                  ({ code }) => code === 'PDF_OCR_FORM_REVIEW',
+                ))));
+        const pdfOcrReview = pdfOcrRegion && normalizedTable?.issues.length
+          ? 'structure'
+          : pdfOcrRegion && /[\p{L}\p{N}]/u.test(block.content ?? '')
+            ? 'sample'
+            : undefined;
         evidence.push({
           schema: 'evidence-v1',
           id: `image-${page.page_idx}-${blockIndex}`,
           kind: 'image',
           source: { ...sections.at(-1)!.source },
           objectKeys: asset ? [asset.objectKey] : [],
-          text: [rewrite(block.content ?? ''), ...captions]
-            .filter(Boolean)
-            .join('\n'),
+          text: pdfOcrReview
+            ? (block.content ?? '')
+            : [rewrite(block.content ?? ''), ...captions]
+                .filter(Boolean)
+                .join('\n'),
           producer: 'mineru-v4',
           data: {
             blockType: block.type,
@@ -221,6 +246,7 @@ export async function mineruResult(
             markdownEnd: markdown.length,
             imageAvailable: Boolean(asset),
             semanticAnalysis: 'not_requested',
+            ...(pdfOcrReview ? { pdfOcrReview } : {}),
             coordinateSpace: 'mineru_original_unspecified',
           },
         });
@@ -267,7 +293,6 @@ export async function mineruResult(
   });
   assets.push(raw);
   const producer = structure.metadata?.producer;
-  const metadata = structure.extensions?.mineru;
   return {
     markdown,
     sections,
@@ -287,6 +312,16 @@ export async function mineruResult(
       tier: String(metadata?.tier ?? 'unknown'),
       mode: String(metadata?.parse_mode ?? 'unknown'),
     },
-    parseStrategy: `mineru-v4-adapter-v2:${producer?.version ?? 'unknown'}:${metadata?.tier ?? 'unknown'}${extension === '.pdf' ? ':' + PDF_FOOTER_STRATEGY + ':' + PDF_TABLE_STRATEGY : ''}`,
+    parseStrategy: [
+      'mineru-v4-adapter-v2',
+      producer?.version ?? 'unknown',
+      metadata?.tier ?? 'unknown',
+      ...(extension === '.pdf'
+        ? [PDF_FOOTER_STRATEGY, PDF_TABLE_STRATEGY]
+        : []),
+      ...(sections.some(({ source }) => source.slideChart)
+        ? ['slide-chart-source-v1']
+        : []),
+    ].join(':'),
   };
 }
