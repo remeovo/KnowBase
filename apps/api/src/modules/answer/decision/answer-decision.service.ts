@@ -6,6 +6,7 @@ import { checkAnswerDeadline } from '../answer-execution';
 import { AnswerFailure } from '../answer-failure';
 import { HybridSearchItem } from '../../search/hybrid-search.service';
 import { AnswerClaim } from '../answer-output';
+import { resolveAnswerQuote, unescapeMarkdownCurrency } from '../answer-quote';
 import { withModelPurpose } from '../../observability/model-call-telemetry';
 import {
   questionPlanSchema,
@@ -74,20 +75,26 @@ export class AnswerDecisionService {
           : item.evidence.length < (item.status === 'conflict' ? 2 : 1)
       )
         throw this.invalid();
-      if (
-        item.status === 'conflict' &&
-        new Set(item.evidence.map(({ quote }) => quote.replace(/\s+/g, '')))
-          .size < 2
-      )
-        throw this.invalid();
       for (const e of item.evidence) {
         const source = items[Number(e.sourceId.slice(1)) - 1];
         if (
-          !source?.content?.includes(e.quote) ||
+          !source ||
           (item.status === 'conflict' && source.sources.includes('graph'))
         )
           throw this.invalid();
+        const quote = resolveAnswerQuote(source.content, e.quote);
+        if (!quote) throw this.invalid();
+        e.quote = quote;
       }
+      if (
+        item.status === 'conflict' &&
+        new Set(
+          item.evidence.map(({ quote }) =>
+            unescapeMarkdownCurrency(quote).replace(/\s+/g, ''),
+          ),
+        ).size < 2
+      )
+        throw this.invalid();
     }
     return assessment;
   }

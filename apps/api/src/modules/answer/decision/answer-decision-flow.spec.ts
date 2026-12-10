@@ -132,6 +132,51 @@ describe('controlled decision RAG', () => {
     expect(f.model.generate).toHaveBeenCalledTimes(4);
     expect(f.publish).toHaveBeenCalledOnce();
   });
+  it('publishes an exact indexed quote when the model omits a W-4 currency escape', async () => {
+    const displayed =
+      'If more than one job has annual wages of more than $120,000 or there are more than three jobs, see Pub. 505 for additional tables';
+    const indexed = displayed.replace('$120,000', String.raw`\$120,000`);
+    const w4Plan = {
+      ...plan,
+      requirements: ['双周发薪次数', '补充表格的出版物'],
+    };
+    const count = {
+      sourceId: 'S1',
+      quote: 'if it pays every other week, enter 26',
+    };
+    const publication = { sourceId: 'S2', quote: displayed };
+    const f = fixture(
+      [
+        w4Plan,
+        {
+          items: [count, publication].map((evidence, index) => ({
+            requirement: index + 1,
+            status: 'supported',
+            evidence: [evidence],
+          })),
+        },
+        {
+          status: 'answered',
+          claims: [
+            { text: 'Enter 26.', evidence: [count] },
+            { text: 'See Pub. 505.', evidence: [publication] },
+          ],
+        },
+        review(),
+      ],
+      [[source('a', count.quote), source('b', '**Note:** ' + indexed + '.')]],
+    );
+    expect(await f.run()).toMatchObject({
+      status: 'answered',
+      citations: [{ quotes: [count.quote] }, { quotes: [indexed] }],
+    });
+    expect(f.publish).toHaveBeenCalledOnce();
+    const reviewData = JSON.parse(
+      f.model.generate.mock.calls[3][0].split('\n').at(-1),
+    );
+    expect(reviewData.assessment.items[1].evidence[0].quote).toBe(indexed);
+    expect(reviewData.claims[1].evidence[0].quote).toBe(indexed);
+  });
   it('asks for missing subject without retrieving and treats the next submission as a new authorized request', async () => {
     const f = fixture([
       {

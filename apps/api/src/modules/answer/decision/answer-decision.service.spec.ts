@@ -62,6 +62,31 @@ describe('structured workflow contracts', () => {
       service.assess('材料', plan, [source('a', '申请表')]),
     ).rejects.toMatchObject({ code: 'MODEL_INVALID_RESPONSE' });
   });
+  it('rejects a conflict based only on different currency escaping', async () => {
+    const quote = '应缴 $120,000。';
+    const indexed = String.raw`应缴 \$120,000。`;
+    const model = {
+      generate: async () =>
+        JSON.stringify({
+          items: [
+            {
+              requirement: 1,
+              status: 'conflict',
+              evidence: [
+                { sourceId: 'S1', quote },
+                { sourceId: 'S2', quote: indexed },
+              ],
+            },
+          ],
+        }),
+    };
+    await expect(
+      new AnswerDecisionService(model).assess('金额', plan, [
+        source('a', quote),
+        source('b', indexed),
+      ]),
+    ).rejects.toMatchObject({ code: 'MODEL_INVALID_RESPONSE' });
+  });
   it('does not accept a graph summary as either original conflict quote', async () => {
     const service = new AnswerDecisionService({
       generate: async () =>

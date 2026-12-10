@@ -1,5 +1,6 @@
 import { HybridSearchItem } from '../search/hybrid-search.service';
 import { ANSWER_REFUSAL } from './answer-citation-validation';
+import { resolveAnswerQuote } from './answer-quote';
 
 export type AnswerStatus = 'answered' | 'insufficient' | 'conflict';
 
@@ -74,8 +75,8 @@ export function parseAnswerOutput(
       )
         return null;
       const item = items[Number(reference.sourceId.slice(1)) - 1];
-      const quote = reference.quote.trim();
-      if (!item?.content?.includes(quote)) return null;
+      const quote = resolveAnswerQuote(item?.content, reference.quote.trim());
+      if (!quote) return null;
       const key = JSON.stringify([reference.sourceId, quote]);
       if (seen.has(key)) return null;
       seen.add(key);
