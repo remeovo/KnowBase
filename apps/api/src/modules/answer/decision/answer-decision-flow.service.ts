@@ -21,11 +21,11 @@ import {
   AnswerSourceLease,
 } from '../answer-source-access.service';
 import { AnswerExecution, checkAnswerDeadline } from '../answer-execution';
+import { ANSWER_PROMPT_MAX_BYTES } from '../answer-budget';
 import {
   ANSWER_DECISION_MAX_MODEL_CALLS,
   ANSWER_DECISION_MAX_RESERVED_TOKENS,
-  ANSWER_PROMPT_MAX_BYTES,
-} from '../answer-budget';
+} from '../answer-workflow-budget';
 import { AnswerFailure } from '../answer-failure';
 import { supplementAnswerClaims } from '../answer-output';
 import { AnswerQuestionDto } from '../dto/answer-question.dto';

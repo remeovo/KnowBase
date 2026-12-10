@@ -1,10 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   ANSWER_MODEL_TIMEOUT_MS,
-  ANSWER_MAX_MODEL_CALLS,
-  ANSWER_MAX_RESERVED_TOKENS,
   ANSWER_MODEL_MAX_OUTPUT_TOKENS,
 } from './answer-budget';
+import {
+  ANSWER_MAX_MODEL_CALLS,
+  ANSWER_MAX_RESERVED_TOKENS,
+} from './answer-workflow-budget';
 import {
   checkAnswerDeadline,
   currentAnswerExecution,
@@ -115,17 +117,13 @@ async function invokeOnce<T>(
     onAbort = () => stop(parent!.reason);
     parent?.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(
-      () =>
-        stop(new AnswerFailure('MODEL_TIMEOUT', 'Chat model timed out')),
+      () => stop(new AnswerFailure('MODEL_TIMEOUT', 'Chat model timed out')),
       ANSWER_MODEL_TIMEOUT_MS,
     );
   });
   try {
     controller.signal.throwIfAborted();
-    const result = await Promise.race([
-      invoke(controller.signal),
-      deadline,
-    ]);
+    const result = await Promise.race([invoke(controller.signal), deadline]);
     controller.signal.throwIfAborted();
     return result;
   } catch (error) {
