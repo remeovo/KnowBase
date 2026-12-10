@@ -162,6 +162,41 @@ describe('controlled decision RAG', () => {
     expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
     expect(f.model.generate).toHaveBeenCalledTimes(6);
   });
+  it('merges a missing conclusion with the previously reviewed conclusion and references', async () => {
+    const f = fixture([
+      plan,
+      evidence(['supported', 'supported']),
+      answerOutput('须交申请表。', '须交申请表。'),
+      review([2]),
+      answerOutput('额度五千元。', '额度五千元。', 'S2'),
+      review(),
+    ]);
+    expect(await f.run()).toMatchObject({
+      status: 'answered',
+      answer: '须交申请表。 [S1]\n额度五千元。 [S2]',
+      citations: [{ sourceId: 'S1' }, { sourceId: 'S2' }],
+    });
+    expect(f.model.generate.mock.calls[4][0]).toContain(
+      '"answerOnly":["额度"]',
+    );
+    expect(f.publish).toHaveBeenCalledOnce();
+  });
+  it('falls back to the reviewed partial answer when the supplement is unsupported', async () => {
+    const f = fixture([
+      plan,
+      evidence(['supported', 'supported']),
+      answerOutput('须交申请表。', '须交申请表。'),
+      review([2]),
+      answerOutput('额度五万元。', '额度五千元。', 'S2'),
+      review([], false),
+    ]);
+    expect(await f.run()).toMatchObject({
+      status: 'partial',
+      answer: '须交申请表。 [S1]',
+      decision: { missing: ['额度'] },
+      citations: [{ sourceId: 'S1' }],
+    });
+  });
   it('returns supported partial output with explicit missing items after one unsuccessful completion', async () => {
     const f = fixture([
       plan,
@@ -216,11 +251,7 @@ describe('controlled decision RAG', () => {
   });
   it('stops duplicate normalized queries before a second retrieval', async () => {
     const f = fixture(
-      [
-        plan,
-        evidence(['missing', 'missing']),
-        { query: '差旅材料和额度？' },
-      ],
+      [plan, evidence(['missing', 'missing']), { query: '差旅材料和额度？' }],
       [[source('a', '须交申请表。')]],
     );
     expect(await f.run()).toMatchObject({
@@ -242,9 +273,40 @@ describe('controlled decision RAG', () => {
     expect(f.model.generate).toHaveBeenCalledTimes(3);
   });
   it('does not mistake a global index backlog for the reason no evidence was found', async () => {
-    const f = fixture([plan], [[]]);
+    const f = fixture([plan, { query: null }], [[]]);
     expect((await f.run()).status).toBe('insufficient');
     expect(f.readiness.pending).toHaveBeenCalledOnce();
+  });
+  it('rephrases an empty first retrieval once and answers with the subsequent evidence', async () => {
+    const f = fixture(
+      [
+        plan,
+        { query: '差旅报销凭证与限额' },
+        evidence(['supported', 'supported']),
+        full,
+        review(),
+      ],
+      [[], [source('a', '须交申请表。'), source('b', '额度五千元。')]],
+    );
+    expect(await f.run()).toMatchObject({
+      status: 'answered',
+      decision: { retrievalRounds: 2 },
+      citations: [{ sourceId: 'S1' }, { sourceId: 'S2' }],
+    });
+    expect(f.model.generate.mock.calls[1][0]).toContain('"evidence":[]');
+    expect(f.retrieval.retrieve).toHaveBeenLastCalledWith(
+      '差旅报销凭证与限额',
+      5,
+      expect.any(Object),
+    );
+  });
+  it('reports all missing requirements when the second retrieval is also empty', async () => {
+    const f = fixture([plan, { query: '差旅报销凭证与限额' }], [[], []]);
+    expect(await f.run()).toMatchObject({
+      status: 'insufficient',
+      decision: { missing: plan.requirements, retrievalRounds: 2 },
+    });
+    expect(f.model.generate).toHaveBeenCalledTimes(2);
   });
   it('returns updating only when a relevant authorized source is explicitly confirmed not ready', async () => {
     const f = fixture([plan], [[]]);
@@ -276,6 +338,132 @@ describe('controlled decision RAG', () => {
     });
     expect(f.model.generate).toHaveBeenCalledTimes(2);
   });
+  it('does not publish a conflict label solely on the answer generator’s report', async () => {
+    const f = fixture([
+      plan,
+      evidence(['supported', 'supported']),
+      { status: 'conflict', claims: [] },
+      evidence(['supported', 'supported']),
+    ]);
+    const result = await f.run();
+    expect(result.status).toBe('insufficient');
+    expect(result.conflicts).toBeUndefined();
+    expect(f.model.generate.mock.calls[3][0]).toContain('重新核对');
+  });
+  it.each(['assessment', 'generation'])(
+    'retains independently supported answers and conflict references from %s',
+    async (stage) => {
+      const quoteA = '额度五千元。',
+        quoteB = '额度三千元。';
+      const original = {
+        version: 1,
+        generation: 'active',
+        contentId: 'content-a',
+        chunkIndex: 0,
+      };
+      const conflict = {
+        items: [
+          {
+            requirement: 1,
+            status: 'supported',
+            evidence: [{ sourceId: 'S1', quote: '须交申请表。' }],
+          },
+          {
+            requirement: 2,
+            status: 'conflict',
+            evidence: [
+              { sourceId: 'S2', quote: quoteA },
+              { sourceId: 'S3', quote: quoteB },
+            ],
+          },
+        ],
+      };
+      const f = fixture(
+        [
+          plan,
+          ...(stage === 'generation'
+            ? [
+                evidence(['supported', 'supported']),
+                { status: 'conflict', claims: [] },
+              ]
+            : []),
+          conflict,
+          answerOutput('须交申请表。', '须交申请表。'),
+          review([2]),
+        ],
+        [
+          [
+            source('a', '须交申请表。'),
+            source('b', quoteA, { sourceReference: original }),
+            source('c', quoteB, {
+              sourceReference: { ...original, contentId: 'content-b' },
+            }),
+          ],
+        ],
+      );
+      expect(await f.run()).toMatchObject({
+        status: 'partial',
+        answer: '须交申请表。 [S1]',
+        decision: { missing: [] },
+        citations: [{ sourceId: 'S1' }],
+        conflicts: [
+          { requirement: '额度', quote: quoteA, sourceReference: original },
+          {
+            requirement: '额度',
+            quote: quoteB,
+            sourceReference: { contentId: 'content-b' },
+          },
+        ],
+      });
+      expect(
+        f.model.generate.mock.calls.some(([prompt]) =>
+          prompt.includes('"answerOnly":["申请材料"]'),
+        ),
+      ).toBe(true);
+      expect(f.model.generate.mock.calls.at(-1)?.[0]).toContain(
+        '正文裁定冲突项',
+      );
+      expect(f.publish).toHaveBeenCalledOnce();
+    },
+  );
+  it('reports conflict without choosing a side when generation fails review twice', async () => {
+    const item = {
+      requirement: 2,
+      status: 'conflict',
+      evidence: [
+        { sourceId: 'S2', quote: '额度五千元。' },
+        { sourceId: 'S3', quote: '额度三千元。' },
+      ],
+    };
+    const assessment = {
+      items: [
+        {
+          requirement: 1,
+          status: 'supported',
+          evidence: [{ sourceId: 'S1', quote: '须交申请表。' }],
+        },
+        item,
+      ],
+    };
+    const f = fixture(
+      [plan, assessment, full, review([], false), full, review([], false)],
+      [
+        [
+          source('a', '须交申请表。'),
+          source('b', '额度五千元。'),
+          source('c', '额度三千元。'),
+        ],
+      ],
+    );
+    expect(await f.run()).toMatchObject({
+      status: 'conflict',
+      citations: [],
+      contexts: [],
+      conflicts: item.evidence.map(({ quote }) => ({ quote })),
+    });
+    expect(f.model.generate).toHaveBeenCalledTimes(6);
+    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+  });
   it('unsupported conclusions get at most one correction then are withheld', async () => {
     const f = fixture([
       plan,
@@ -294,9 +482,7 @@ describe('controlled decision RAG', () => {
     expect(f.model.generate).toHaveBeenCalledTimes(6);
   });
   it('propagates failed model decisions without converting to knowledge insufficiency', async () => {
-    const f = fixture([
-      new AnswerFailure('MODEL_PAYMENT_REQUIRED', 'private'),
-    ]);
+    const f = fixture([new AnswerFailure('MODEL_PAYMENT_REQUIRED', 'private')]);
     await expect(f.run()).rejects.toMatchObject({
       code: 'MODEL_PAYMENT_REQUIRED',
     });
@@ -325,9 +511,9 @@ describe('controlled decision RAG', () => {
           start();
         }),
     );
-    const pending = expect(f.run(controller.signal)).rejects.toMatchObject(
-      { code: 'ANSWER_CANCELLED' },
-    );
+    const pending = expect(f.run(controller.signal)).rejects.toMatchObject({
+      code: 'ANSWER_CANCELLED',
+    });
     await started;
     controller.abort();
     await pending;
@@ -354,8 +540,6 @@ it('returns partial supported facts after no-progress supplementary retrieval', 
     status: 'partial',
     decision: { missing: ['额度'] },
   });
-  expect(f.model.generate.mock.calls[3][0]).toContain(
-    '只生成有证据的部分回答',
-  );
+  expect(f.model.generate.mock.calls[3][0]).toContain('只生成有证据的部分回答');
   expect(f.retrieval.retrieve).toHaveBeenCalledTimes(2);
 });

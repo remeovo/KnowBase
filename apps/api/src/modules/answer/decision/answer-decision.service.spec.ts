@@ -42,22 +42,52 @@ describe('structured workflow contracts', () => {
       ],
     },
     { items: [{ requirement: 2, status: 'missing', evidence: [] }] },
-  ])(
-    'rejects invented evidence or omitted requirements %j',
-    async (output) => {
-      const service = new AnswerDecisionService({
-        generate: async () => JSON.stringify(output),
-      });
-      await expect(
-        service.assess('材料', plan, [source('a', '申请表')]),
-      ).rejects.toMatchObject({ code: 'MODEL_INVALID_RESPONSE' });
+    {
+      items: [
+        {
+          requirement: 1,
+          status: 'conflict',
+          evidence: [
+            { sourceId: 'S1', quote: '申请表' },
+            { sourceId: 'S1', quote: '申请表' },
+          ],
+        },
+      ],
     },
-  );
+  ])('rejects invented evidence or omitted requirements %j', async (output) => {
+    const service = new AnswerDecisionService({
+      generate: async () => JSON.stringify(output),
+    });
+    await expect(
+      service.assess('材料', plan, [source('a', '申请表')]),
+    ).rejects.toMatchObject({ code: 'MODEL_INVALID_RESPONSE' });
+  });
+  it('does not accept a graph summary as either original conflict quote', async () => {
+    const service = new AnswerDecisionService({
+      generate: async () =>
+        JSON.stringify({
+          items: [
+            {
+              requirement: 1,
+              status: 'conflict',
+              evidence: [
+                { sourceId: 'S1', quote: '需要申请表。' },
+                { sourceId: 'S2', quote: '无需申请表。' },
+              ],
+            },
+          ],
+        }),
+    });
+    await expect(
+      service.assess('材料', plan, [
+        source('a', '需要申请表。'),
+        source('b', '无需申请表。', { sources: ['graph'] }),
+      ]),
+    ).rejects.toMatchObject({ code: 'MODEL_INVALID_RESPONSE' });
+  });
   it('rejects duplicate missing IDs and budget overflow before sending', async () => {
     const model = {
-      generate: vi
-        .fn()
-        .mockResolvedValue('{"supported":true,"missing":[1,1]}'),
+      generate: vi.fn().mockResolvedValue('{"supported":true,"missing":[1,1]}'),
     };
     const service = new AnswerDecisionService(model);
     await expect(

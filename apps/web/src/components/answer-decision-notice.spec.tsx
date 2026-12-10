@@ -1,11 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import {
-  cleanup,
-  render,
-  screen,
-  fireEvent,
-} from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AnswerDecisionNotice } from './answer-decision-notice';
 import type { AnswerResult } from '@/lib/api';
@@ -74,5 +69,42 @@ describe('workflow result presentation', () => {
     expect(screen.getByRole('link').getAttribute('href')).toContain(
       '/documents/doc',
     );
+  });
+  it('shows conflicts by requirement alongside a partial answer and unrelated missing evidence', () => {
+    render(
+      <MemoryRouter>
+        <AnswerDecisionNotice
+          result={{
+            ...result('partial'),
+            decision: {
+              requirements: ['材料', '额度', '周期'],
+              missing: ['周期'],
+              stopReason: 'incomplete_answer',
+              retrievalRounds: 1,
+            },
+            conflicts: [
+              {
+                sourceId: 'S2',
+                title: '甲版规定',
+                documentId: 'a',
+                requirement: '额度',
+                quote: '额度五千元。',
+              },
+              {
+                sourceId: 'S3',
+                title: '乙版规定',
+                documentId: 'b',
+                requirement: '额度',
+                quote: '额度三千元。',
+              },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('部分回答')).toBeDefined();
+    expect(screen.getByText('暂缺：周期')).toBeDefined();
+    expect(screen.getByText('来源冲突：额度')).toBeDefined();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });

@@ -13,6 +13,8 @@ export interface AnswerClaim {
   evidence: AnswerEvidence[];
 }
 
+export const MAX_ANSWER_CLAIMS = 12;
+
 export interface ParsedAnswer {
   status: AnswerStatus;
   answer: string;
@@ -47,7 +49,7 @@ export function parseAnswerOutput(
   if (
     status !== 'answered' ||
     !value.claims.length ||
-    value.claims.length > 12
+    value.claims.length > MAX_ANSWER_CLAIMS
   )
     return null;
   const claims: AnswerClaim[] = [];
@@ -81,6 +83,25 @@ export function parseAnswerOutput(
     }
     claims.push({ text: claim.text.trim(), evidence });
   }
+  return renderAnswerClaims(claims);
+}
+
+export function supplementAnswerClaims(
+  retained: AnswerClaim[],
+  additions: AnswerClaim[],
+): ParsedAnswer | null {
+  const claims = [...retained];
+  const seen = new Set(retained.map(({ text }) => text));
+  for (const claim of additions) {
+    if (seen.has(claim.text)) continue;
+    if (claims.length === MAX_ANSWER_CLAIMS) return null;
+    seen.add(claim.text);
+    claims.push(claim);
+  }
+  return renderAnswerClaims(claims);
+}
+
+function renderAnswerClaims(claims: AnswerClaim[]): ParsedAnswer {
   const sourceIds = [
     ...new Set(
       claims.flatMap((claim) =>
@@ -96,7 +117,7 @@ export function parseAnswerOutput(
       return `${claim.text} ${ids.map((id) => `[${id}]`).join('')}`;
     })
     .join('\n');
-  return { status, answer, sourceIds, claims };
+  return { status: 'answered', answer, sourceIds, claims };
 }
 
 function record(

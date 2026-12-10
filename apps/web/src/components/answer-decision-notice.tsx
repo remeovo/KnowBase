@@ -33,6 +33,14 @@ export function AnswerDecisionNotice({
           补充原问题
         </button>
       )}
+      {result.status === 'partial' && !!result.conflicts?.length && (
+        <p>
+          来源冲突：
+          {[...new Set(result.conflicts.map((item) => item.requirement))].join(
+            '；',
+          )}
+        </p>
+      )}
       {result.conflicts?.map((x, i) => (
         <blockquote
           className="border-l-2 border-border pl-3"

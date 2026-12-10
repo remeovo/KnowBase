@@ -81,7 +81,12 @@ before(
         });
       } else if (reviewing)
         content = JSON.stringify({ supported: true, missing: [] });
-      else if (planning) content = '{"query":"差旅额度规程"}';
+      else if (planning) {
+        const input = JSON.parse(prompt.split('\n').at(-1));
+        content = input.evidence.length
+          ? '{"query":"差旅额度规程"}'
+          : '{"query":null}';
+      }
       else if (stage === 'initial')
         content = '{"status":"insufficient","claims":[]}';
       else

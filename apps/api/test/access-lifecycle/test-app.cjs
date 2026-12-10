@@ -111,6 +111,7 @@ async function bootstrap() {
       return JSON.stringify({items:[{requirement:1,status:'supported',evidence:[{sourceId:'S1',quote:input.sources[0].content}]}]});
     }
     if(prompt.startsWith('检查回答是否有据且完整')) return JSON.stringify({supported:true,missing:[]});
+    if (prompt.startsWith('你是知识库检索查询改写器')) return '{"query":null}';
     trace.models.push({ prompt, items: trace.selected });
     return answerFixture(trace.selected);
   };

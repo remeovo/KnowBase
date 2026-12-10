@@ -38,21 +38,14 @@ export function buildDecisionResult(
     assessment,
   } = input;
   const answerable = status === 'answered' || status === 'partial';
-  if (
-    answerable &&
-    (!generated || generated.status !== 'answered' || !context)
-  )
+  if (answerable && (!generated || generated.status !== 'answered' || !context))
     throw Error('Answerable workflow requires validated claims');
   const result: AnswerResult = {
     question,
     status,
     answer: answerable ? generated!.answer : message,
     citations: answerable
-      ? citations.build(
-          generated!.answer,
-          context!.items,
-          generated!.claims,
-        )
+      ? citations.build(generated!.answer, context!.items, generated!.claims)
       : [],
     contexts: answerable
       ? context!.items.map((x, i) => ({
@@ -76,8 +69,8 @@ export function buildDecisionResult(
       retrievalRounds: round,
     },
   };
-  if (status === 'conflict')
-    result.conflicts =
+  if (status === 'conflict' || status === 'partial') {
+    const conflicts =
       assessment?.items
         .filter((x) => x.status === 'conflict')
         .flatMap((x) =>
@@ -93,5 +86,7 @@ export function buildDecisionResult(
             };
           }),
         ) ?? [];
+    if (conflicts.length || status === 'conflict') result.conflicts = conflicts;
+  }
   return result;
 }
