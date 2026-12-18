@@ -1,0 +1,8 @@
+# Explicit opt-in overlay; the standard gateway remains Flash-only.
+services:
+  litellm:
+    command: ['litellm', '--config', '/gateway/config.vision.json', '--host', '0.0.0.0', '--port', '4000', '--num_workers', '1']
+    environment:
+      VISION_UPSTREAM_MODEL: ${VISION_UPSTREAM_MODEL:?Set a fixed OpenAI-compatible vision model (openai/provider-model)}
+      VISION_UPSTREAM_BASE_URL: ${VISION_UPSTREAM_BASE_URL:?Set the vision provider base URL}
+      VISION_UPSTREAM_API_KEY: ${VISION_UPSTREAM_API_KEY:?Set the vision provider key}

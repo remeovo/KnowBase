@@ -1,0 +1,31 @@
+{
+  "schema": "vision-flash-prepared-v1",
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "screenshot-text",
+      "image": "screenshot-text.png",
+      "imageSha256": "f75a50007974bf3b2cb1d1295031f07dae48120b584dff46df81bf158e2e5548"
+    },
+    {
+      "id": "screenshot-state",
+      "image": "screenshot-state.png",
+      "imageSha256": "b6c6590d5ae7e09fae84efaea653cc8443784919c9adc3e283974b3b3b7fb973"
+    },
+    {
+      "id": "table-grid",
+      "image": "table-grid.png",
+      "imageSha256": "17e3cb42784fbfea6c299b9c7ffe4b86535d6b9108c4067c3bea15aac27875f4"
+    },
+    {
+      "id": "flow-arrows",
+      "image": "flow-arrows.png",
+      "imageSha256": "5711aaa956457f8ba516621d5648f6f40a18a32e4631c27afb10ea0a4f75dfd6"
+    },
+    {
+      "id": "chart-legend",
+      "image": "chart-legend.png",
+      "imageSha256": "daea59759f5e75e40c356251cd59d2044959e318017bb5869eabfebf2e0a20e4"
+    }
+  ]
+}

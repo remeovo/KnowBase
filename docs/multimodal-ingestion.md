@@ -89,11 +89,9 @@ python3.12 -m venv .venv-xls
 
 设置 `XLS_EVIDENCE_PYTHON` 指向该环境；部署保留 `apps/api/scripts/xls/extract_xls.py`，特殊打包可用 `XLS_EVIDENCE_SCRIPT` 指定绝对路径。不需要安装 ASR、音视频解码依赖或模型。
 
-**当前产品路线只使用 OCR，不要求额外视觉模型。** 视觉理解按用户决定暂停，下面接口保留为默认关闭的实验兼容能力；不得将图像语义理解计入当前支持承诺。
+部署默认使用 `IMAGE_ANALYSIS_MODE=ocr`。如需试用视觉增强，可叠加 `deploy/docker-compose.litellm-vision.yml` 配置独立模型，并将 API 设置为 `IMAGE_ANALYSIS_MODE=auto`、`VISION_MODEL=knowledge-vision`，填写提供方实际模型版本 `VISION_MODEL_REVISION`。网关供应方密钥在 `deploy/litellm.env.example` 中声明。原有 `describe` 模式兼容历史直连配置。
 
-可配置 `IMAGE_ANALYSIS_MODE=auto` 检查独立视觉路由，未配置时使用 OCR。PDF 页级 `standard` 复核由 MinerU 完成。 [配置与回退](mineru-ingestion.md#pdf-页级回退与核对)
-
-实验视觉增强设置 `IMAGE_ANALYSIS_MODE=describe` 及 `VISION_BASE_URL`、`VISION_MODEL`、`VISION_MODEL_REVISION`，可选独立密钥。接口使用 OpenAI 兼容图像消息和结构化 JSON；不得填入纯文本模型。失败保留 OCR 和原图，并显示待核对；模型描述单独保存，不覆盖原始值。相同图像字节只在同一文档尝试内复用一次模型调用，来源证据与权限不合并。
+`auto` 在服务不可用或输出不符合契约时保留原图和 OCR。通过校验的视觉描述以独立证据记录保存，在采用前需要对照原图核对。相同图片仅在同一文档处理过程中复用调用结果。PDF 页级 `standard` 复核沿用 MinerU。 [M7 接线与评测](modernization/m7-source-images.md#视觉模型接入与评测) · [PDF 配置与回退](mineru-ingestion.md#pdf-页级回退与核对)
 
 ## 验证记录
 

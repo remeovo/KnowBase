@@ -1,0 +1,121 @@
+{
+  "schema": "vision-flash-questions-v1",
+  "cases": [
+    {
+      "id": "screenshot-text",
+      "question": "截图中订单编号、审批状态与金额分别是什么？",
+      "status": "answered",
+      "required": [
+        [
+          "KC-481"
+        ],
+        [
+          "未批准"
+        ],
+        [
+          "-260"
+        ]
+      ],
+      "forbidden": [
+        "已批准"
+      ]
+    },
+    {
+      "id": "screenshot-state",
+      "question": "根据图例，当前选中的发布模式是哪一个？再说明生产发布是否已开启。",
+      "status": "answered",
+      "required": [
+        [
+          "灰度发布"
+        ],
+        [
+          "未开启",
+          "关闭",
+          "未打开",
+          "未启用"
+        ]
+      ],
+      "forbidden": [
+        "生产发布已开启"
+      ]
+    },
+    {
+      "id": "table-grid",
+      "question": "表格里，药品A的实发数量与药品B的实发数量分别是多少？说明空白是否可以当作零。",
+      "status": "answered",
+      "required": [
+        [
+          "药品A",
+          "药品 A"
+        ],
+        [
+          "0"
+        ],
+        [
+          "药品B",
+          "药品 B"
+        ],
+        [
+          "空白",
+          "未填写"
+        ],
+        [
+          "不能",
+          "不可",
+          "不应"
+        ]
+      ],
+      "forbidden": [
+        "药品B实发0",
+        "药品B 实发 0"
+      ]
+    },
+    {
+      "id": "flow-arrows",
+      "question": "严格按箭头方向：审核A失败走到哪里？返工C完成后回到哪里？",
+      "status": "answered",
+      "required": [
+        [
+          "返工C",
+          "返工 C"
+        ],
+        [
+          "审核A",
+          "审核 A"
+        ],
+        [
+          "失败"
+        ],
+        [
+          "回",
+          "返"
+        ]
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "chart-legend",
+      "question": "根据图例和纵轴，蓝舟组在第一季度和第二季度各完成多少件？",
+      "status": "answered",
+      "required": [
+        [
+          "第一季度",
+          "一季度",
+          "Q1"
+        ],
+        [
+          "20"
+        ],
+        [
+          "第二季度",
+          "二季度",
+          "Q2"
+        ],
+        [
+          "35"
+        ]
+      ],
+      "forbidden": []
+    }
+  ]
+}

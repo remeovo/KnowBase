@@ -52,6 +52,7 @@ jobs:
           node --test apps/api/test/langchain/*.test.cjs
           node --test apps/api/test/parent-context/*.test.cjs
           node --test apps/api/test/access-lifecycle/fixtures.test.cjs
+          node --test apps/api/test/vision/config.test.cjs apps/api/test/vision/plan.test.cjs
       - name: Validate deployment configuration
         run: |
           node --test deploy/security-config.test.cjs apps/api/test/deployment/bootstrap-admin.test.cjs
@@ -84,4 +85,4 @@ jobs:
           M3_GATEWAY_PYTHON: /tmp/knowbase-gateway/bin/python
         run: |
           pnpm --filter @knowbase/api build
-          node --test --test-concurrency=1 apps/api/test/model-gateway/contract.test.cjs
+          node --test --test-concurrency=1 apps/api/test/model-gateway/contract.test.cjs apps/api/test/vision/gateway.test.cjs
