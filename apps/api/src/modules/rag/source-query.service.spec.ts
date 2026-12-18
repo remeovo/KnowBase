@@ -41,15 +41,18 @@ function fixture() {
       content: 'Indexed evidence',
     }),
   };
+  const sourceImages = { select: vi.fn().mockResolvedValue([]) };
   return {
     service: new SourceQueryService(
       documents as any,
       generations as any,
       index as any,
+      sourceImages as any,
     ),
     documents,
     generations,
     index,
+    sourceImages,
   };
 }
 
@@ -70,6 +73,21 @@ describe('SourceQueryService', () => {
       'rag',
       ['doc'],
       [{ documentId: 'doc', version: 2 }],
+    );
+  });
+
+  it('returns images for the exact active chunk', async () => {
+    const { service, sourceImages } = fixture();
+    const image = { objectKey: 'assets/doc/cited.png' };
+    sourceImages.select.mockResolvedValue([image]);
+    await expect(
+      service.resolve('doc', reference, user),
+    ).resolves.toMatchObject({
+      images: [image],
+    });
+    expect(sourceImages.select).toHaveBeenCalledWith(
+      document,
+      expect.objectContaining({ content: 'Indexed evidence' }),
     );
   });
 
@@ -110,7 +128,10 @@ describe('SourceQueryService', () => {
   });
 
   it('fails closed when access is revoked during lookup or the document is deleted', async () => {
-    const { service, documents, index } = fixture();
+    const { service, documents, index, sourceImages } = fixture();
+    sourceImages.select.mockResolvedValue([
+      { objectKey: 'assets/doc/cited.png' },
+    ]);
     documents.findAuthorizedEntity
       .mockResolvedValueOnce(document)
       .mockRejectedValueOnce(new ForbiddenException());
@@ -124,5 +145,6 @@ describe('SourceQueryService', () => {
       service.resolve('doc', reference, user),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(index.sourceEvidence).toHaveBeenCalledTimes(1);
+    expect(sourceImages.select).toHaveBeenCalledTimes(1);
   });
 });

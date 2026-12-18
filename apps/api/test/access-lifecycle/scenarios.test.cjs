@@ -175,6 +175,7 @@ after(
 for (const suite of [
   'access-cases',
   'source-cases',
+  'source-image-cases',
   'lifecycle-cases',
   'inflight-cases',
   'parent-context-cases',

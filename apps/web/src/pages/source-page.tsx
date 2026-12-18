@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { SourceImageGallery } from '@/components/source-image-gallery';
 import { DocumentResource } from '@/components/document-resource';
 import { RequestFailure } from '@/components/request-failure';
 import { documentsApi, type ResolvedSource } from '@/lib/api';
@@ -96,7 +97,7 @@ function SourceDetail({ id, search }: { id: string; search: string }) {
           ))}
         </div>
       ) : null}
-      {source.location.kind === 'web-snapshot' && source.excerpt && (
+      {source.excerpt && (
         <section
           className="mb-4 rounded border p-3"
           aria-label="引用原文片段"
@@ -105,6 +106,11 @@ function SourceDetail({ id, search }: { id: string; search: string }) {
           <p className="whitespace-pre-wrap text-sm">{source.excerpt}</p>
         </section>
       )}
+      <SourceImageGallery
+        images={(source.images ?? []).filter(
+          (image) => image.objectKey !== source.storageKey,
+        )}
+      />
       <DocumentResource
         objectKey={source.storageKey}
         mimeType={source.mimeType}

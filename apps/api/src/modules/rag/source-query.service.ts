@@ -11,6 +11,10 @@ import { IndexGenerationStore } from '../indexing/index-generation.store';
 import { VectorIndexService } from '../pipeline/vector-index/vector-index.service';
 import { ResolveSourceDto } from './dto/resolve-source.dto';
 import { locateSource, type SourceLocation } from './source-location';
+import {
+  SourceImagesService,
+  type SourceImage,
+} from './source-images/source-images.service';
 
 @Injectable()
 export class SourceQueryService {
@@ -18,6 +22,7 @@ export class SourceQueryService {
     private readonly documents: DocumentQueryService,
     private readonly generations: IndexGenerationStore,
     private readonly index: VectorIndexService,
+    private readonly sourceImages: SourceImagesService,
   ) {}
 
   async resolve(id: string, query: ResolveSourceDto, user: AuthUser) {
@@ -37,6 +42,7 @@ export class SourceQueryService {
     const document = await this.current(id, version, user, contentId);
     let location: SourceLocation = { kind: 'original' };
     let excerpt: string | undefined;
+    let images: SourceImage[] = [];
     if (hasChunk) {
       await this.assertActive(id, version, generation);
       const evidence = await this.index.sourceEvidence(
@@ -46,9 +52,14 @@ export class SourceQueryService {
         chunkIndex,
       );
       if (!evidence) throw new NotFoundException('Indexed source not found');
+      images = await this.sourceImages.select(document, evidence);
       await this.current(id, version, user, contentId);
       await this.assertActive(id, version, generation);
-      location = locateSource(document.mimeType, evidence.ranges, evidence.worksheet);
+      location = locateSource(
+        document.mimeType,
+        evidence.ranges,
+        evidence.worksheet,
+      );
       excerpt = evidence.content.slice(0, 4000);
     }
     return {
@@ -58,6 +69,7 @@ export class SourceQueryService {
       mimeType: document.mimeType,
       location,
       ...(excerpt ? { excerpt } : {}),
+      ...(images.length ? { images } : {}),
     };
   }
 

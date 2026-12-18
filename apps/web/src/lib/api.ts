@@ -210,7 +210,18 @@ export interface SourceReference {
   chunkIndex: number;
 }
 
+export interface SourceImage {
+  evidenceId: string;
+  objectKey: string;
+  mimeType: string;
+  caption: string;
+  page?: number;
+  slide?: number;
+  representation: 'original_image';
+}
+
 export interface ResolvedSource {
+  images?: SourceImage[];
   excerpt?: string;
   title: string;
   version: number;
