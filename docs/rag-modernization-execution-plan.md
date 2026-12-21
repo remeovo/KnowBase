@@ -83,7 +83,12 @@
 - [x] 完善答案到原文、原图的位置跳转。按引用版本展示索引中的原文片段，复用 PDF 页码、幻灯片页序、工作表与单元格范围、网页锚点。缺少定位时提供原件核对入口。
 - [x] 在回答中展示相关原图，验证同页无关图片排除、撤权、换版和删除。 [实现与验证](modernization/m7-source-images.md)
 - [x] 接入可选视觉模型，完成单轮对照及 OCR 和视觉描述的独立存储回读。 [视觉评测](modernization/m7-source-images.md#视觉模型接入与评测)
-- [ ] 最新输出契约的真模型复测、代表性业务文档召回与生产启用。
+- [x] 复测最新版视觉契约，完成公开业务 PDF 的 OCR 召回验证并定位一条漏召回。 [复测结果](modernization/m7-source-images.md#新版契约复测与业务文档召回)
+- [x] 运行公开原图的真实模型 HTTP 问答验收，三题通过两题，定位折线图的月份证据缺口。 [验收结果](modernization/m7-source-images.md#真实-http-问答验收)
+- [x] 定向复测 FRED 折线图：峰值和趋势已同时召回，月份仍未读出，部分回答未通过复核。 [定向回归](modernization/m7-source-images.md#fred-原图定向回归)
+- [x] 对生产构建和优化版执行同题 HTTP A/B：完整通过从 1/4 到 2/4，未达预设门槛。 [A/B 结果](modernization/m7-source-images.md#生产方式与优化版-ab)
+- [x] 用户接受已知限制，决定在本机业务环境启用 M7；通用部署保持 OCR 默认。 [上线决定](modernization/m7-source-images.md#本机业务环境上线决定)
+- [ ] 跟踪真实图表、流程图与扫描件的召回、引用、处理时间及模型用量，持续验证稳定性。
 
 ## M8：GraphRAG 增强｜待开始
 

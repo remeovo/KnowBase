@@ -31,9 +31,10 @@ async function prepare(values) {
     caseIds: ids,
     maxCalls: Number(values['max-calls']),
     maxTokens: Number(values['max-tokens']),
-    variants: ['ocr', 'auto'],
-    scope:
-      'Synthetic images, real local MinerU and fixed parser-generated chunks. Answers generated through LiteLLM, without search or publication.',
+    variants: values['vision-only'] ? ['vision-only'] : ['ocr', 'auto'],
+    scope: values['vision-only']
+      ? 'Frozen images, real local MinerU and visual evidence only. No answers, search or publication.'
+      : 'Frozen images, real local MinerU and fixed parser-generated chunks. Answers generated through LiteLLM, without search or publication.',
   };
   requestBudget(plan);
   const fixtures = path.resolve(
@@ -147,6 +148,7 @@ async function evaluate(cases, settings, meter, report, save) {
       );
       assert.equal(preserved?.text, unit.text, 'OCR evidence changed');
     }
+    if (report.plan.variants.includes('vision-only')) continue;
     for (const [variant, parsed] of [
       ['ocr', baseline],
       ['auto', enhanced],
@@ -200,6 +202,7 @@ async function main() {
     allowPositionals: true,
     options: {
       execute: { type: 'boolean' },
+      'vision-only': { type: 'boolean' },
       model: { type: 'string' },
       fixtures: { type: 'string' },
       cases: { type: 'string' },

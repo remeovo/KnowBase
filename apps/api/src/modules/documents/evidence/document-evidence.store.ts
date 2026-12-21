@@ -4,6 +4,13 @@ import { Model } from 'mongoose';
 import { EVIDENCE_MODEL, EvidenceRecord } from './evidence.schema';
 import { EvidenceManifest, EvidenceUnit } from './evidence.types';
 import { evidenceDigest } from './evidence-manifest';
+import {
+  imageSpanFilters,
+  linkedImageKeys,
+  type ImageScope,
+} from './source-image-evidence';
+
+const sourceImageLimit = 24;
 
 @Injectable()
 export class DocumentEvidenceStore {
@@ -98,12 +105,9 @@ export class DocumentEvidenceStore {
   async sourceImages(
     documentId: string,
     contentId: string,
-    scope: {
-      objectKeys: string[];
-      spans: Array<{ start: number; end: number }>;
-      blocks?: Array<Record<string, string | number>>;
-    },
+    scope: ImageScope,
   ): Promise<EvidenceUnit[]> {
+    const spans = imageSpanFilters(scope.spans);
     const alternatives: Record<string, unknown>[] = [
       ...(scope.objectKeys.length
         ? [{ objectKeys: { $in: scope.objectKeys } }]
@@ -116,11 +120,59 @@ export class DocumentEvidenceStore {
           ]),
         ),
       ),
-      ...scope.spans.map(({ start, end }) => ({
-        'data.markdownStart': { $lt: end, $gte: 0 },
-        'data.markdownEnd': { $gt: start },
-      })),
+      ...spans,
     ];
+    const [direct, linked] = await Promise.all([
+      this.findOriginalImages(documentId, contentId, alternatives),
+      this.findLinkedImages(documentId, contentId, spans),
+    ]);
+    const linkedIds = new Set(linked.map(({ id }) => id));
+    return [
+      ...linked,
+      ...direct.filter(({ id }) => !linkedIds.has(id)),
+    ].slice(0, sourceImageLimit);
+  }
+
+  private async findLinkedImages(
+    documentId: string,
+    contentId: string,
+    spans: ReturnType<typeof imageSpanFilters>,
+  ): Promise<EvidenceUnit[]> {
+    if (!spans.length) return [];
+    const descriptions = await this.model
+      .find({
+        documentId,
+        contentId,
+        kind: 'image',
+        'data.representation': 'visual_description',
+        $or: spans,
+      })
+      .sort({ ordinal: 1 })
+      .limit(sourceImageLimit)
+      .select('data.inputEvidenceId objectKeys -_id')
+      .lean<Array<Pick<EvidenceUnit, 'data' | 'objectKeys'>>>()
+      .exec();
+    const links = linkedImageKeys(descriptions);
+    const originals = await this.findOriginalImages(
+      documentId,
+      contentId,
+      Array.from(links, ([id, keys]) => ({
+        id,
+        objectKeys: { $in: [...keys] },
+      })),
+    );
+    return originals.flatMap((unit) => {
+      const keys = links.get(unit.id);
+      const objectKeys = unit.objectKeys.filter((key) => keys?.has(key));
+      return objectKeys.length ? [{ ...unit, objectKeys }] : [];
+    });
+  }
+
+  private async findOriginalImages(
+    documentId: string,
+    contentId: string,
+    alternatives: Record<string, unknown>[],
+  ): Promise<EvidenceUnit[]> {
     if (!alternatives.length) return [];
     return this.model
       .find({
@@ -131,7 +183,7 @@ export class DocumentEvidenceStore {
         $or: alternatives,
       })
       .sort({ ordinal: 1 })
-      .limit(24)
+      .limit(sourceImageLimit)
       .select('-_id -documentId -contentId -digest -ordinal')
       .lean<EvidenceUnit[]>()
       .exec();

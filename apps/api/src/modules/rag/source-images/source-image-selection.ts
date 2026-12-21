@@ -1,10 +1,5 @@
 import type { ChunkRange } from '../../pipeline/chunk/chunk.types';
-
-export interface ImageScope {
-  objectKeys: string[];
-  spans: Array<{ start: number; end: number }>;
-  blocks?: Array<Record<string, string | number>>;
-}
+import type { ImageScope } from '../../documents/evidence/source-image-evidence';
 
 // Only an embedded image URL, an exact parser block identity, or overlapping span proves a
 // connection. A shared physical page alone does not make an image relevant.
@@ -17,7 +12,10 @@ export function sourceImageScope(
     [...content.matchAll(/!\[[^\]]*\]\(([^\s)]+)\)/g)].map((x) => x[1]),
   );
   const blocks = ranges.flatMap(({ source }) => {
-    if (!Number.isSafeInteger(source?.blockIndex) || source!.blockIndex! < 0)
+    if (
+      !Number.isSafeInteger(source?.blockIndex) ||
+      source!.blockIndex! < 0
+    )
       return [];
     const identity: Record<string, string | number> = {
       blockIndex: source!.blockIndex!,

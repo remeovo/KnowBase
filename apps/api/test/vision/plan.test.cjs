@@ -41,6 +41,15 @@ test('vision preview freezes inputs and does not need provider credentials or cr
   assert.ok(plan.images.every((image) => /^[a-f0-9]{64}$/.test(image.sha256)));
   assert.equal(existsSync(path.join(output, 'telemetry.private.jsonl')), false);
 });
+test('vision-only preview plans no answer generation', (t) => {
+  const { run, output } = fixture(t);
+  const result = run([...args, '--vision-only']);
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(readFileSync(path.join(output, 'plan.json'), 'utf8'));
+  assert.deepEqual(plan.caseIds, cases);
+  assert.deepEqual(plan.variants, ['vision-only']);
+  assert.match(plan.scope, /No answers/);
+});
 for (const [index, value] of [
   [1, 'deepseek-pro'],
   [3, 'unknown'],

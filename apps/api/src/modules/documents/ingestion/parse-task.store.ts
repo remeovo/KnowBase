@@ -18,6 +18,7 @@ import { PDF_FOOTER_STRATEGY } from '../parsing/pdf/pdf-footer';
 import { PDF_TABLE_STRATEGY } from '../parsing/pdf/pdf-table-normalizer';
 import { IMAGE_ANALYSIS_POLICY } from '../parsing/vision/image-analysis-policy';
 import { VISUAL_DESCRIPTION_STRATEGY } from '../parsing/vision/visual-description-prompt';
+import { VISUAL_EVIDENCE_PROJECTION } from '../parsing/vision/append-visual-evidence';
 
 @Injectable()
 export class ParseTaskStore {
@@ -35,7 +36,7 @@ export class ParseTaskStore {
           `evidence-pipeline-v8:xlsx-native-v1:html-native-v1:${HTML_SOURCE_STRATEGY}:${PDF_FOOTER_STRATEGY}:${PDF_TABLE_STRATEGY}:documents-only:${IMAGE_ANALYSIS_POLICY}`,
           ...(config.get('IMAGE_ANALYSIS_MODE', 'ocr') === 'ocr'
             ? []
-            : [VISUAL_DESCRIPTION_STRATEGY]),
+            : [VISUAL_DESCRIPTION_STRATEGY, VISUAL_EVIDENCE_PROJECTION]),
           ...[
             'XLS_EVIDENCE_PYTHON',
             'IMAGE_ANALYSIS_MODE',

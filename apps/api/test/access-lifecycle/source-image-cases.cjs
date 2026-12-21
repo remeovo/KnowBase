@@ -2,11 +2,16 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { PNG } = require('pngjs');
 const { fixture, upload, publish, remove } = require('./fixtures.cjs');
-const { load } = require('../../../../tools/modernization/shadow-runtime.cjs');
+const {
+  load,
+} = require('../../../../tools/modernization/shadow-runtime.cjs');
 const { evidenceDigest } = load('documents/evidence/evidence-manifest.js');
+const { appendVisualEvidence } = load(
+  'documents/parsing/vision/append-visual-evidence.js',
+);
 function register(ctx) {
   ctx.scenario(
-    'cited-image-is-bound-to-adopted-source-and-revoked-with-document',
+    'cited-visual-description-resolves-adopted-image-and-revokes-with-document',
     async () => {
       const f = fixture('source-image');
       let doc = await upload(ctx, f);
@@ -44,20 +49,36 @@ function register(ctx) {
           sha256,
         });
       }
-      await ctx.actors.owner('PUT', '/documents/' + doc.id + '/content', {
-        markdown: f.text + '\n\n![引用图](' + assets[0].url + ')',
-      });
-      doc = await ctx.actors.owner('GET', '/documents/' + doc.id);
       const units = assets.slice(0, 2).map((a, i) => ({
         schema: 'evidence-v1',
         id: 'image-' + i,
         kind: 'image',
-        source: { page: 2, blockIndex: i },
+        source: { page: 2 },
         objectKeys: [a.objectKey],
         text: i ? '同页无关图' : '引用原图',
         producer: 'm7-synthetic-fixture',
         data: { representation: 'original_image' },
       }));
+      const parsed = {
+        markdown: f.text.replace(f.secret, 'OCR only'),
+        evidence: units,
+      };
+      appendVisualEvidence(
+        parsed,
+        units[0],
+        {
+          description: `${f.secret}: 731 units.`,
+          facts: [],
+          relations: [],
+          uncertain: ['UncertainReading: 97.6 units.'],
+        },
+        'lifecycle-fixture-v1',
+        assets[0].sha256,
+      );
+      await ctx.actors.owner('PUT', '/documents/' + doc.id + '/content', {
+        markdown: parsed.markdown,
+      });
+      doc = await ctx.actors.owner('GET', '/documents/' + doc.id);
       // This test seeds parser artifacts explicitly, then runs real indexing/HTTP and stores.
       // The third asset remains an unadopted candidate and must never be returned.
       await ctx.env.db.collection('document_content').updateOne(
@@ -111,7 +132,20 @@ function register(ctx) {
       const resolved = await ctx.actors.reader('GET', route);
       assert.equal(resolved.images.length, 1);
       assert.equal(resolved.images[0].objectKey, keys[0]);
+      assert.equal(resolved.images[0].evidenceId, units[0].id);
       assert.ok(resolved.excerpt.includes(f.secret));
+      assert.ok(!resolved.excerpt.includes(assets[0].url));
+      assert.ok(!resolved.excerpt.includes('UncertainReading'));
+      const artifact = await ctx.env.db
+        .collection('document_evidence')
+        .findOne({
+          documentId: doc.id,
+          contentId: doc.contentId,
+          id: units[2].id,
+        });
+      assert.deepEqual(artifact?.data.uncertain, [
+        'UncertainReading: 97.6 units.',
+      ]);
       const ticket = await ctx.actors.reader(
         'GET',
         '/storage/access?key=' + encodeURIComponent(keys[0]),
