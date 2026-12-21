@@ -1,3 +1,4 @@
+import { AnswerSourceImages } from '@/components/answer-source-images';
 import { AnswerDecisionNotice } from '@/components/answer-decision-notice';
 import { sourceHref } from '@/lib/source-href';
 import { PageHeader } from '@/components/page-header';
@@ -217,6 +218,9 @@ export function AskPage() {
                             ))}
                           </div>
                         )}
+                      {item.role === 'assistant' && item.result && (
+                        <AnswerSourceImages citations={item.result.citations} />
+                      )}
                     </div>
                   </div>
                 ))

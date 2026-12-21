@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceUnit } from '../../evidence/evidence.types';
+import { MarkdownChunkerService } from '../../../pipeline/chunk/markdown-chunker.service';
 import { ParsedDocument } from '../file-parser.types';
 import { completeParsedDocument } from '../parsed-document.util';
 import { ImageSemanticEnricher } from './image-semantic-enricher';
@@ -109,13 +110,55 @@ describe('automatic image enrichment', () => {
       },
     });
     expect(result.markdown).toContain('原始 OCR');
-    expect(result.markdown).toContain('待核对: 检查金额');
+    expect(result.markdown).not.toContain('检查金额');
+    expect(result.evidence?.[3]).toMatchObject({
+      text: expect.stringContaining('待核对: 检查金额'),
+      data: { uncertain: ['检查金额'] },
+    });
     expect(
       completeParsedDocument(result).blocks?.some((block) =>
         block.text.includes('金额为0'),
       ),
     ).toBe(true);
     expect(result.quality?.status).toBe('needs_review');
+    expect(result.ready).toBe(false);
+  });
+  it('keeps model uncertainty available to reviewers but out of searchable chunks', async () => {
+    const adapter = new VisionDescriptionAdapter(
+      new ConfigService(configured),
+    );
+    vi.spyOn(adapter, 'describe').mockResolvedValue({
+      description: '控制面板',
+      facts: ['生产发布已关闭'],
+      relations: [{ from: '审核', to: '发布', relation: '审批通过后' }],
+      uncertain: ['右下角读数可能为 97.6'],
+    });
+    const result = parsed([image('panel', '')]);
+    await new ImageSemanticEnricher(adapter).enrich(
+      result,
+      inputs('panel'),
+    );
+    const chunks = await new MarkdownChunkerService(
+      new ConfigService(),
+    ).splitStructured(result.markdown, result.sections);
+    const descriptionChunk = chunks.find(({ content }) =>
+      content.includes('生产发布已关闭'),
+    );
+    expect(descriptionChunk?.embeddingText).toContain('审核 → 发布');
+    expect(
+      chunks.every(
+        ({ content, embeddingText }) =>
+          !content.includes('97.6') && !embeddingText.includes('97.6'),
+      ),
+    ).toBe(true);
+    const [original, visual] = result.evidence!;
+    expect(visual.text).toContain('97.6');
+    expect(visual.data.inputEvidenceId).toBe(original.id);
+    expect(descriptionChunk?.ranges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: original.source }),
+      ]),
+    );
     expect(result.ready).toBe(false);
   });
   it('retains the primary quality status and stops visual sends after a provider error', async () => {

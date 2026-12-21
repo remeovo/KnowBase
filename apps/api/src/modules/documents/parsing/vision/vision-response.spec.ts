@@ -123,6 +123,15 @@ it('requests visibly supported measurements and preserves empty cells and ambigu
   const prompt = body.messages[0].content;
   expect(prompt).toContain('Keep any numeric proportion uncertain');
   expect(prompt).toContain('aligns with a labeled tick');
+  expect(prompt).toContain(
+    'put the series, horizontal-axis position, and vertical-axis reading with units in the same fact',
+  );
+  expect(prompt).toContain(
+    'state the approximate axis value when visually supported',
+  );
+  expect(prompt).toContain('give the supported interval');
+  expect(prompt).toContain('name the approximate midpoint value or date');
+  expect(prompt).toContain('Do not apply this on a categorical axis');
   expect(prompt).toContain('empty cell from an unreadable one');
   expect(prompt).toContain('put any ambiguous connection in uncertain');
 });

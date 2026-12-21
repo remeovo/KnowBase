@@ -2,6 +2,8 @@ import { ParsedDocument } from '../file-parser.types';
 import { EvidenceUnit } from '../../evidence/evidence.types';
 import { VisualDescription } from './vision-response';
 
+export const VISUAL_EVIDENCE_PROJECTION = 'visual-evidence-projection-v2';
+
 export function appendVisualEvidence(
   result: ParsedDocument,
   image: EvidenceUnit,
@@ -9,16 +11,15 @@ export function appendVisualEvidence(
   revision: string,
   inputSha256: string,
 ) {
-  const text = [
+  const observations = [
     description.description,
     ...description.facts,
     ...description.relations.map(
       (edge) => `${edge.from} → ${edge.to}: ${edge.relation}`,
     ),
-    ...description.uncertain.map((item) => `待核对: ${item}`),
-  ].join('\n');
+  ];
   const start = result.markdown.length;
-  result.markdown += `\n\n### 图像机器描述（需核对）\n\n${text}\n\n`;
+  result.markdown += `\n\n### 图像机器描述（需核对）\n\n${observations.join('\n')}\n\n`;
   (result.sections ??= []).push({
     start,
     end: result.markdown.length,
@@ -30,7 +31,10 @@ export function appendVisualEvidence(
     kind: 'image',
     source: image.source,
     objectKeys: image.objectKeys,
-    text,
+    text: [
+      ...observations,
+      ...description.uncertain.map((item) => `待核对: ${item}`),
+    ].join('\n'),
     producer: `vision:${revision}`,
     data: {
       representation: 'visual_description',

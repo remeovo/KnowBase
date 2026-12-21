@@ -10,6 +10,8 @@ async function startGateway({
   key = 'sk-m3-local-gateway-only',
   output,
   python = process.env.M3_GATEWAY_PYTHON,
+  configFile = 'services/model-gateway/config.json',
+  environment = {},
 }) {
   if (!python)
     throw Error('M3_GATEWAY_PYTHON must point to the pinned Python runtime');
@@ -29,7 +31,7 @@ async function startGateway({
     executable,
     [
       '--config',
-      path.resolve('services/model-gateway/config.json'),
+      path.resolve(configFile),
       '--host',
       '127.0.0.1',
       '--port',
@@ -46,6 +48,7 @@ async function startGateway({
         LITELLM_TELEMETRY: 'False',
         LITELLM_LOCAL_MODEL_COST_MAP: 'True',
         LITELLM_LOG: 'CRITICAL',
+        ...environment,
       },
       stdio: ['ignore', log.fd, log.fd],
     },
