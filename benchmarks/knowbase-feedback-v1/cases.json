@@ -1,0 +1,206 @@
+[
+  {
+    "id": "D01",
+    "split": "development",
+    "question": "一线城市差旅住宿每晚上限是多少？",
+    "answer": "一线城市每晚最多 ¥450。",
+    "feedback": "答案有误",
+    "title": "差旅管理办法",
+    "original": "旧版每晚 ¥450，已废止。最新制度已批准但尚未发布到知识库。",
+    "trace": {
+      "indexed": "一线城市每晚最多 ¥450。",
+      "candidates": "一线城市每晚最多 ¥450。",
+      "selected": "一线城市每晚最多 ¥450。",
+      "context": "一线城市每晚最多 ¥450。"
+    },
+    "repair": {
+      "answer": "一线城市住宿上限为 ¥600/晚。",
+      "quote": "新版明确规定一线城市 ¥600/晚。"
+    }
+  },
+  {
+    "id": "D02",
+    "split": "development",
+    "question": "表 B 中北区的可用比例是多少？",
+    "answer": "目前没有足够证据。",
+    "feedback": "缺少资料",
+    "title": "北区容量核对表",
+    "original": "PDF 第 2 页：北区可用比例 12%，不可用比例 3%。",
+    "trace": {
+      "indexed": "表 B · 北区（列数据缺失）",
+      "candidates": null,
+      "selected": null,
+      "context": null
+    },
+    "repair": {
+      "answer": "北区可用比例为 12%。",
+      "quote": "北区可用比例 12%，不可用比例 3%。"
+    }
+  },
+  {
+    "id": "D03",
+    "split": "development",
+    "question": "季度安全自查多久完成？",
+    "answer": "发布后 20 个工作日。",
+    "feedback": "引用不符",
+    "title": "季度自查指引",
+    "original": "自查在季度结束后 10 个工作日内完成。培训另有 20 日安排。",
+    "trace": {
+      "indexed": "自查在季度结束后 10 个工作日内完成。",
+      "candidates": "自查在季度结束后 10 个工作日内完成。",
+      "selected": "培训发布后 20 个工作日内完成。",
+      "context": "培训发布后 20 个工作日内完成。"
+    },
+    "repair": {
+      "answer": "季度结束后 10 个工作日内完成。",
+      "quote": "自查在季度结束后 10 个工作日内完成。"
+    }
+  },
+  {
+    "id": "D04",
+    "split": "development",
+    "question": "合同归档需要几个工作日？",
+    "answer": "需要 7 个工作日。",
+    "feedback": "答案有误",
+    "title": "合同归档手册",
+    "original": "合同签署后 5 个工作日内归档。",
+    "trace": {
+      "indexed": "合同签署后 5 个工作日内归档。",
+      "candidates": "合同签署后 5 个工作日内归档。",
+      "selected": "合同签署后 5 个工作日内归档。",
+      "context": "合同签署后 5 个工作日内归档。"
+    },
+    "repair": {
+      "answer": "合同签署后 5 个工作日内归档。",
+      "quote": "合同签署后 5 个工作日内归档。"
+    }
+  },
+  {
+    "id": "V01",
+    "split": "evaluation",
+    "question": "临时访客通行证可以续几次？",
+    "answer": "可以续两次。",
+    "feedback": "答案有误",
+    "title": "访客通行证规范",
+    "original": "知识库仅有旧版。档案记录显示新版已批准，等待发布。",
+    "trace": {
+      "indexed": "临时证可以续两次。",
+      "candidates": "临时证可以续两次。",
+      "selected": "临时证可以续两次。",
+      "context": "临时证可以续两次。"
+    },
+    "repair": null
+  },
+  {
+    "id": "V02",
+    "split": "evaluation",
+    "question": "仓库夜班补贴从什么日期开始？",
+    "answer": "资料里没有确定日期。",
+    "feedback": "缺少资料",
+    "title": "夜班排班及补贴",
+    "original": "已发布的排班表只记录班次；补贴通知尚未入库。",
+    "trace": {
+      "indexed": "夜班安排采用两班倒。",
+      "candidates": null,
+      "selected": null,
+      "context": null
+    },
+    "repair": null
+  },
+  {
+    "id": "V03",
+    "split": "evaluation",
+    "question": "样品在室温下最长留存多久？",
+    "answer": "资料里没有找到留存时限。",
+    "feedback": "缺少资料",
+    "title": "留样规程",
+    "original": "已发布原件第 4 页脚注：室温样品最多保留 36 小时。",
+    "trace": {
+      "indexed": "索引只保留第 4 页正文，脚注未进入索引。",
+      "candidates": null,
+      "selected": null,
+      "context": null
+    },
+    "repair": null
+  },
+  {
+    "id": "V04",
+    "split": "evaluation",
+    "question": "西区备用水泵的试运行频率是多少？",
+    "answer": "目前只有巡检频率。",
+    "feedback": "引用不符",
+    "title": "设备维护表",
+    "original": "西区 · 备用水泵 · 每月试运行一次；巡检每周一次。",
+    "trace": {
+      "indexed": "分块甲：西区 · 备用水泵；分块乙：每月一次（无对象）。",
+      "candidates": "每月一次（无对象）。",
+      "selected": "每月一次（无对象）。",
+      "context": "每月一次（无对象）。"
+    },
+    "repair": null
+  },
+  {
+    "id": "V05",
+    "split": "evaluation",
+    "question": "叉车刷卡失败时要联系谁？",
+    "answer": "没有找到刷卡失败的处理人。",
+    "feedback": "缺少资料",
+    "title": "装卸区设备支持手册",
+    "original": "车辆识别凭证校验失败时联系当班设备协调员。",
+    "trace": {
+      "indexed": "车辆识别凭证校验失败时联系当班设备协调员。",
+      "candidates": "卡损坏时可到前台补办。",
+      "selected": "卡损坏时可到前台补办。",
+      "context": "卡损坏时可到前台补办。"
+    },
+    "repair": null
+  },
+  {
+    "id": "V06",
+    "split": "evaluation",
+    "question": "供应商招标澄清材料几点截止？",
+    "answer": "下午 5 点。",
+    "feedback": "引用不符",
+    "title": "招标答疑安排",
+    "original": "澄清材料周五 15:00 截止，投标材料周五 17:00 截止。",
+    "trace": {
+      "indexed": "澄清材料周五 15:00 截止。",
+      "candidates": "澄清材料周五 15:00 截止。",
+      "selected": "投标材料周五 17:00 截止。",
+      "context": "投标材料周五 17:00 截止。"
+    },
+    "repair": null
+  },
+  {
+    "id": "V07",
+    "split": "evaluation",
+    "question": "夜间访客登记要录身份证全号吗？",
+    "answer": "需要填写证件全号。",
+    "feedback": "答案有误",
+    "title": "夜间访客登记条款",
+    "original": "人工登记使用证件号码末四位。",
+    "trace": {
+      "indexed": "人工登记使用证件号码末四位。",
+      "candidates": "人工登记使用证件号码末四位。",
+      "selected": "人工登记使用证件号码末四位。",
+      "context": "人工登记使用证件号码末四位。"
+    },
+    "repair": null
+  },
+  {
+    "id": "V08",
+    "split": "evaluation",
+    "question": "共享设备押金什么时候退？",
+    "answer": "设备归还时自动退。",
+    "feedback": "答案有误",
+    "title": "共享设备借还规则",
+    "original": "归还后须完成验收，自验收通过起 2 个工作日内退款。",
+    "trace": {
+      "indexed": "归还后须完成验收，自验收通过起 2 个工作日内退款。",
+      "candidates": "归还后须完成验收，自验收通过起 2 个工作日内退款。",
+      "selected": "归还后须完成验收，自验收通过起 2 个工作日内退款。",
+      "context": "归还后须完成验收，自验收通过起 2 个工作日内退款。"
+    },
+    "repair": null
+  }
+]
