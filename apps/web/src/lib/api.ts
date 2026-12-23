@@ -261,6 +261,7 @@ export interface AnswerContext {
 }
 
 export interface AnswerResult {
+  feedbackReceipt?: string;
   question: string;
   status:
     | 'answered'
@@ -643,6 +644,83 @@ export const answerApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, topK }),
     });
+  },
+};
+
+export type FeedbackCategory =
+  'answer_wrong' | 'citation_wrong' | 'missing_material';
+export type FeedbackStatus =
+  'needs_diagnosis' | 'needs_verification' | 'verified';
+export type FeedbackCause =
+  'materials' | 'ingestion' | 'retrieval' | 'generation' | 'unknown';
+export interface FeedbackSource {
+  sourceId: string;
+  documentId: string;
+  sourceReference: SourceReference;
+}
+export interface FeedbackCase {
+  id: string;
+  requestId: string;
+  sourceId: string;
+  category: FeedbackCategory;
+  question: string;
+  topK: number;
+  note: string;
+  sources: FeedbackSource[];
+  createdAt: string;
+  revision: number;
+  cause: FeedbackCause | null;
+  repair: string | null;
+  diagnosedAt: string | null;
+  recheckRequestId: string | null;
+  recheckSources: FeedbackSource[] | null;
+  verificationNote: string | null;
+  verifiedAt: string | null;
+}
+
+function sendFeedback<T>(path: string, payload: object): Promise<T> {
+  return request(`/answer-feedback${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export const answerFeedbackApi = {
+  create(input: {
+    receipt: string;
+    question: string;
+    category: FeedbackCategory;
+    sourceId?: string;
+    note: string;
+  }) {
+    return sendFeedback<{ id: string }>('', input);
+  },
+  list(
+    query: { offset: number; status?: FeedbackStatus },
+    signal: AbortSignal,
+  ): Promise<{ items: FeedbackCase[]; hasMore: boolean }> {
+    const params = new URLSearchParams({ offset: String(query.offset) });
+    if (query.status) params.set('status', query.status);
+    return request(`/answer-feedback?${params}`, { signal });
+  },
+  diagnose(
+    id: string,
+    input: { revision: number; cause: FeedbackCause; repair: string },
+  ) {
+    return sendFeedback<FeedbackCase>(
+      `/${encodeURIComponent(id)}/diagnosis`,
+      input,
+    );
+  },
+  verify(
+    id: string,
+    input: { revision: number; receipt: string; note: string },
+  ) {
+    return sendFeedback<FeedbackCase>(
+      `/${encodeURIComponent(id)}/verification`,
+      input,
+    );
   },
 };
 

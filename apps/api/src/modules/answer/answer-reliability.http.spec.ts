@@ -1,3 +1,5 @@
+import { JwtService } from '@nestjs/jwt';
+import { AnswerFeedbackReceiptService } from '../answer-feedback/answer-feedback-receipt.service';
 import { AnswerParentContextService } from './answer-parent-context.service';
 import { AnswerSourceAccessService } from './answer-source-access.service';
 import { AnswerFailure } from './answer-failure';
@@ -134,13 +136,19 @@ async function fixture(
   // Vitest's TS transform omits decorator type metadata; Nest build emits it.
   Reflect.defineMetadata(
     'design:paramtypes',
-    [AnswerService, AnswerRequestBudgetService],
+    [AnswerService, AnswerRequestBudgetService, AnswerFeedbackReceiptService],
     AnswerController,
   );
   const module = await Test.createTestingModule({
     controllers: [AnswerController],
     providers: [
       { provide: AnswerService, useValue: service },
+      {
+        provide: AnswerFeedbackReceiptService,
+        useValue: new AnswerFeedbackReceiptService(
+          new JwtService({ secret: 'fixture-answer-reliability-only' }),
+        ),
+      },
       {
         provide: AnswerRequestBudgetService,
         useValue: { reserve: async () => {} },
