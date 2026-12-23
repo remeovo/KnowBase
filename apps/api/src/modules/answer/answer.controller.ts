@@ -1,4 +1,12 @@
-import { Body, Controller, Post, Res, UseFilters } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Optional,
+  Post,
+  Res,
+  UseFilters,
+} from '@nestjs/common';
+import { AnswerFeedbackReceiptService } from '../answer-feedback/answer-feedback-receipt.service';
 import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
 import { AnswerQuestionDto } from './dto/answer-question.dto';
@@ -14,6 +22,7 @@ export class AnswerController {
   constructor(
     private readonly answerService: AnswerService,
     private readonly requestBudget: AnswerRequestBudgetService,
+    @Optional() private readonly feedback?: AnswerFeedbackReceiptService,
   ) {}
 
   @Post('answer')
@@ -41,7 +50,15 @@ export class AnswerController {
         requestId,
         cancellation.signal,
         (result) => {
-          response.status(201).json(result);
+          const feedbackReceipt = this.feedback?.issue(
+            user.id,
+            requestId,
+            query.topK,
+            result,
+          );
+          response
+            .status(201)
+            .json(feedbackReceipt ? { ...result, feedbackReceipt } : result);
         },
       );
     } finally {

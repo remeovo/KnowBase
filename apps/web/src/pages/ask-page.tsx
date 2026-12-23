@@ -1,3 +1,4 @@
+import { AnswerFeedbackAction } from '@/components/answer-feedback-action';
 import { AnswerSourceImages } from '@/components/answer-source-images';
 import { AnswerDecisionNotice } from '@/components/answer-decision-notice';
 import { sourceHref } from '@/lib/source-href';
@@ -202,24 +203,47 @@ export function AskPage() {
                         item.result.contexts.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
                             {item.result.citations.map((citation) => (
-                              <Link
+                              <div
                                 key={citation.sourceId}
-                                to={sourceHref(citation.documentId, citation.documentVersion, citation.sourceReference)}
-                                className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] leading-4 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                                className="inline-flex items-center gap-1"
                               >
-                                <span className="font-medium text-foreground">
-                                  [{citation.sourceId}]
-                                </span>
-                                <SourceBadge type={citation.sourceType} />
-                                <span className="max-w-[180px] truncate">
-                                  {citation.title}
-                                </span>
-                              </Link>
+                                <Link
+                                  to={sourceHref(
+                                    citation.documentId,
+                                    citation.documentVersion,
+                                    citation.sourceReference,
+                                  )}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] leading-4 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                                >
+                                  <span className="font-medium text-foreground">
+                                    [{citation.sourceId}]
+                                  </span>
+                                  <SourceBadge type={citation.sourceType} />
+                                  <span className="max-w-[180px] truncate">
+                                    {citation.title}
+                                  </span>
+                                </Link>
+                                {item.result?.feedbackReceipt &&
+                                  citation.sourceReference &&
+                                  citation.sourceType !== 'graph' && (
+                                    <AnswerFeedbackAction
+                                      result={item.result}
+                                      citation={citation}
+                                    />
+                                  )}
+                              </div>
                             ))}
                           </div>
                         )}
                       {item.role === 'assistant' && item.result && (
-                        <AnswerSourceImages citations={item.result.citations} />
+                        <>
+                          <AnswerSourceImages
+                            citations={item.result.citations}
+                          />
+                          {item.result.feedbackReceipt && (
+                            <AnswerFeedbackAction result={item.result} />
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

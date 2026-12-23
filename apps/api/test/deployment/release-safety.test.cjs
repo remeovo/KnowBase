@@ -109,6 +109,7 @@ test(
       'kh_vector_generation',
       'kh_answer_request_budget',
       'kh_login_attempt_budget',
+      'kh_answer_feedback',
     ];
     const catalog = (database) =>
       psql(
@@ -198,7 +199,7 @@ test(
         );
         await rm(duplicate);
         await writeFile(
-          join(directory, 'migrations/015_invalid.sql'),
+          join(directory, 'migrations/016_invalid.sql'),
           'SELECT missing_column;\n',
         );
         await assert.rejects(

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { Response } from 'express';
+import { AnswerFeedbackReceiptService } from '../answer-feedback/answer-feedback-receipt.service';
 import { AnswerController } from './answer.controller';
 import { AnswerService } from './answer.service';
 import { AnswerRequestBudgetService } from './answer-request-budget.service';
@@ -18,6 +19,9 @@ function fixture() {
   const controller = new AnswerController(
     { answer } as unknown as AnswerService,
     { reserve } as unknown as AnswerRequestBudgetService,
+    {
+      issue: () => 'fixture-receipt',
+    } as unknown as AnswerFeedbackReceiptService,
   );
   const invoke = () =>
     controller.answer(
@@ -66,6 +70,7 @@ describe('answer HTTP cancellation lifecycle', () => {
     expect(f.response.json).toHaveBeenCalledWith({
       status: 'answered',
       answer: 'ok',
+      feedbackReceipt: 'fixture-receipt',
     });
   });
 

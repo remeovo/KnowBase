@@ -24,6 +24,7 @@ export const workspaceNavigation: DashboardNavigationItem[] = [
   { to: '/graph', label: '知识图谱', icon: Network },
 ];
 export const adminNavigation: DashboardNavigationItem[] = [
+  { to: '/answer-feedback', label: '问答反馈', icon: MessageSquareText },
   { to: '/review', label: '审核队列', icon: ShieldCheck },
   { to: '/index-upgrades', label: '索引升级', icon: Layers3 },
 ];

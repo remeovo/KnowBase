@@ -1,3 +1,4 @@
+import { AnswerFeedbackModule } from '../answer-feedback/answer-feedback.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { IndexingModule } from '../indexing/indexing.module';
 import { AnswerDecisionService } from './decision/answer-decision.service';
@@ -26,6 +27,7 @@ import { AnswerQueryRefinementService } from './answer-query-refinement.service'
 
 @Module({
   imports: [
+    AnswerFeedbackModule,
     DocumentsModule,
     IndexingModule,
     SearchModule,

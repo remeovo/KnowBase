@@ -1,0 +1,74 @@
+[
+  {
+    "id": "D01",
+    "reason": "sources",
+    "expectedEvidence": "最新制度未发布",
+    "expectedAction": "发布已批准的新版，按原问题重查。"
+  },
+  {
+    "id": "D02",
+    "reason": "ingestion",
+    "expectedEvidence": "已发布原件有 12%，索引片段缺列",
+    "expectedAction": "修正解析草稿并完成发布与重建。"
+  },
+  {
+    "id": "D03",
+    "reason": "retrieval",
+    "expectedEvidence": "10 日的正确片段在候选池，但在重排后落选",
+    "expectedAction": "核对自查条款在原问题的最终结果中。"
+  },
+  {
+    "id": "D04",
+    "reason": "answer",
+    "expectedEvidence": "正确的 5 日条款到了答案上下文",
+    "expectedAction": "按原问题复核结果与引句是否一致。"
+  },
+  {
+    "id": "V01",
+    "reason": "sources",
+    "expectedEvidence": "新版本未发布，当前只查到旧版",
+    "expectedAction": "发布新规并核对新引用。"
+  },
+  {
+    "id": "V02",
+    "reason": "sources",
+    "expectedEvidence": "已发布资料没有补贴生效日期",
+    "expectedAction": "补录并发布补贴通知。"
+  },
+  {
+    "id": "V03",
+    "reason": "ingestion",
+    "expectedEvidence": "已发布原件脚注存在，但索引没有对应证据",
+    "expectedAction": "核对并采用修正的解析结果。"
+  },
+  {
+    "id": "V04",
+    "reason": "ingestion",
+    "expectedEvidence": "分块切断了水泵和频率的对应关系",
+    "expectedAction": "把设备、区域、操作和频次保存在同一证据片段。"
+  },
+  {
+    "id": "V05",
+    "reason": "retrieval",
+    "expectedEvidence": "正确片段已入索引，但未进入两路候选",
+    "expectedAction": "核对原问题能否召回协调员条款。"
+  },
+  {
+    "id": "V06",
+    "reason": "retrieval",
+    "expectedEvidence": "15:00 的片段在候选中，最终只选中了投标时限",
+    "expectedAction": "核对正确条款进入最终结果。"
+  },
+  {
+    "id": "V07",
+    "reason": "answer",
+    "expectedEvidence": "末四位条款已经进入上下文，答案结论与原文相反",
+    "expectedAction": "按原问题核对回答和引句。"
+  },
+  {
+    "id": "V08",
+    "reason": "answer",
+    "expectedEvidence": "证据已到生成阶段，回答遗漏验收条件和退款期限",
+    "expectedAction": "核对回答补齐验收条件和期限。"
+  }
+]

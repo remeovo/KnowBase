@@ -1,3 +1,4 @@
+import { AnswerFeedbackPage } from '@/pages/answer-feedback-page';
 import { IndexUpgradesPage } from '@/pages/index-upgrades-page';
 import {
   createBrowserRouter,
@@ -41,6 +42,14 @@ const router = createBrowserRouter([
         element: (
           <RequireRole role="ADMIN">
             <IndexUpgradesPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '/answer-feedback',
+        element: (
+          <RequireRole role="ADMIN">
+            <AnswerFeedbackPage />
           </RequireRole>
         ),
       },

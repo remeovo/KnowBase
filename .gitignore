@@ -20,5 +20,6 @@ __pycache__/
 
 reports/index-upgrades/
 reports/access-lifecycle/
+reports/feedback-experiment/
 
 reports/modernization-*/
