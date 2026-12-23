@@ -41,7 +41,10 @@ export class DocumentsController {
 
   @Post()
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 100 * 1024 * 1024 } }),
+    FileInterceptor('file', {
+      defParamCharset: 'utf8',
+      limits: { fileSize: 100 * 1024 * 1024 },
+    }),
   )
   create(
     @UploadedFile() file: Express.Multer.File | undefined,
