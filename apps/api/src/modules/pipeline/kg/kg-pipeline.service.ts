@@ -88,6 +88,8 @@ export class KgPipelineService {
                   locations(range.source),
                 ),
               })),
+              (completed) =>
+                report('graph_extract', completed, graphChunks.length),
             ),
         );
         await report('index_write', 0, graphChunks.length);

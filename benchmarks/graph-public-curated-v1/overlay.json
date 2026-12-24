@@ -1,0 +1,59 @@
+{
+  "schema": "graph-public-curated-v1",
+  "parentSha256": "ab0441d54936bdc8c7c5b5d17b53289deb2cc9443f0032d6e1ace3421bd271e4",
+  "additionalDocument": {
+    "title": "deployment-rollout-concept",
+    "path": "docs/concepts/workloads/controllers/deployment.md",
+    "sha256": "36e78c3425e4adcf55d9af4c01782e84ae2e46517c7262c2863fcb84d88cddc2",
+    "lines": [32, 42]
+  },
+  "workflows": {
+    "apply-rollout-owner-field": ["rollout-replicaset", "replicaset-pod"],
+    "public-ingress-endpoint-list": [
+      "ingress-service",
+      "service-endpointslice",
+      "endpointslice-backend"
+    ]
+  },
+  "sameEndpointControls": [
+    "rolling-readiness-admission",
+    "dns-long-lived-address"
+  ],
+  "routes": {
+    "rollout-replicaset": {
+      "document": "deployment-rollout-concept",
+      "from": "deployment",
+      "to": "replicaset",
+      "kind": "curated-rolls-out",
+      "quote": "* [Declare the new state of the Pods](#updating-a-deployment) by updating the PodTemplateSpec of the Deployment. A new ReplicaSet is created, and the Deployment gradually scales it up while scaling down the old ReplicaSet, ensuring Pods are replaced at a controlled rate. Each new ReplicaSet updates the revision of the Deployment."
+    },
+    "replicaset-pod": {
+      "document": "owner-dependents",
+      "from": "replicaset",
+      "to": "pod",
+      "kind": "curated-owns",
+      "quote": "{{<glossary_tooltip text=\"ReplicaSet\" term_id=\"replica-set\">}} is the owner"
+    },
+    "ingress-service": {
+      "document": "network-model",
+      "from": "ingress",
+      "to": "service",
+      "kind": "curated-exposes",
+      "quote": "allows you to make Services accessible to clients that are outside the cluster."
+    },
+    "service-endpointslice": {
+      "document": "connect-service",
+      "from": "service",
+      "to": "endpointslice",
+      "kind": "curated-updates-discovery",
+      "quote": "The Service's selector will be evaluated continuously and the results will be POSTed"
+    },
+    "endpointslice-backend": {
+      "document": "network-model",
+      "from": "endpointslice",
+      "to": "pod",
+      "kind": "curated-describes-backend",
+      "quote": "objects to provide information about the pods currently backing a Service."
+    }
+  }
+}

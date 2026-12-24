@@ -17,12 +17,14 @@ export interface RawGraphExtraction {
 export interface GraphExtractionResult {
   entities: Array<GraphExtractionEntity & { key: string }>;
   mentions: Array<{ chunkId: string; entityKey: string }>;
-  relations: Array<GraphExtractionRelation & {
-    key: string;
-    sourceKey: string;
-    targetKey: string;
-    chunkId: string;
-  }>;
+  relations: Array<
+    GraphExtractionRelation & {
+      key: string;
+      sourceKey: string;
+      targetKey: string;
+      chunkId: string;
+    }
+  >;
 }
 
 export interface GraphExtractionProvider {
@@ -52,5 +54,19 @@ export class GraphExtractionParseError extends Error {
   constructor(message = 'graph extraction model returned invalid JSON') {
     super(message);
     this.name = 'GraphExtractionParseError';
+  }
+}
+
+export class GraphExtractionOutputLimitError extends GraphExtractionParseError {
+  constructor() {
+    super('graph extraction response ended at the output limit');
+    this.name = 'GraphExtractionOutputLimitError';
+  }
+}
+
+export class GraphExtractionTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`graph extraction exceeded the ${timeoutMs} ms request deadline`);
+    this.name = 'GraphExtractionTimeoutError';
   }
 }

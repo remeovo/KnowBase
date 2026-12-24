@@ -163,6 +163,34 @@ test('Mongo preserves ordered chunks and locations, hides partial writes and exp
   );
 });
 
+test('Mongo round-trips Markdown table artifacts with undefined source fields without changing the manifest digest', async () => {
+  const chunker = new MarkdownChunkerService(new ConfigService());
+  const chunks = await chunker.splitStructured(
+    '| Name | Count |\n| --- | --- |\n| Alpha | 1 |',
+  );
+  assert.equal(chunks.length, 1);
+  const [chunk] = chunks;
+  const [range] = chunk.ranges;
+  assert.equal(Object.hasOwn(range.source, 'worksheetColumns'), false);
+  await artifacts.save('table-doc', 'table-key', [
+    {
+      ...chunk,
+      ranges: [
+        { ...range, source: { ...range.source, worksheetColumns: undefined } },
+      ],
+    },
+  ]);
+  const persisted = await chunkModel
+    .findOne({ key: 'table-key', index: 0 })
+    .lean();
+  assert.ok(
+    !Object.hasOwn(persisted.chunk.ranges[0].source, 'worksheetColumns'),
+  );
+  const loaded = await artifacts.find('table-key');
+  assert.deepEqual(loaded, chunks);
+  await artifacts.deleteDocument('table-doc');
+});
+
 test('vectors survive service recreation but are isolated by document and model revision', async () => {
   let calls = 0;
   const provider = {

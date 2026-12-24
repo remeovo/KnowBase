@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "b6aa7e59fc9ed2357c8cfdbf3cb07504cfcf5598",
+  "documents": {
+    "ingestion-history": {
+      "path": "docs/ingestion-baseline.md",
+      "lines": [22, 34],
+      "sha256": "eceffed7b2e4e96269cd99dc6c0cc458c98a2fa50c75259f3571f757269fa6ea"
+    },
+    "upgrade-history": {
+      "path": "docs/index-upgrades-report.md",
+      "lines": [5, 17],
+      "sha256": "566ab856cabf681fed9b2e28bb716eddcf5dec948bc2c19f3155fc16f64a086d"
+    }
+  }
+}

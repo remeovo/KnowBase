@@ -59,7 +59,10 @@ describe('answer source authorization store', () => {
     await f.store.validate(f.revisions, f.user);
     f.document.permissions = { visibility: 'TEAM', teams: ['A'] };
     await f.store.validate(f.revisions, f.user);
-    f.document.permissions = { visibility: 'PRIVATE', userIds: ['reader'] };
+    f.document.permissions = {
+      visibility: 'PRIVATE',
+      userIds: ['reader'],
+    };
     await f.store.validate(f.revisions, f.user);
     f.document.permissions = { visibility: 'PRIVATE' };
     f.document.uploaderId = 'reader';
@@ -80,7 +83,8 @@ describe('answer source authorization store', () => {
     'anonymous',
   ])('blocks %s before sending', async (change) => {
     const f = fixture();
-    if (change === 'revoke') f.document.permissions = { visibility: 'PRIVATE' };
+    if (change === 'revoke')
+      f.document.permissions = { visibility: 'PRIVATE' };
     if (change === 'delete') f.manager.find.mockResolvedValue([]);
     if (change === 'version') f.document.version++;
     if (change === 'draft') f.document.status = DocumentStatus.DRAFT;
@@ -89,7 +93,8 @@ describe('answer source authorization store', () => {
       f.user.team = 'B';
     }
     if (change === 'disabled') f.user.active = false;
-    if (change === 'missing-user') f.manager.findOne.mockResolvedValue(null);
+    if (change === 'missing-user')
+      f.manager.findOne.mockResolvedValue(null);
     const send = vi.fn();
     await expect(
       f.store.publish(
@@ -134,5 +139,25 @@ describe('answer source authorization store', () => {
     expect(send).toHaveBeenCalledOnce();
     expect(f.source.transaction).not.toHaveBeenCalled();
     expect(f.manager.find).not.toHaveBeenCalled();
+  });
+
+  it('checks all route index generations again before publishing', async () => {
+    const f = fixture();
+    const revisions = [
+      {
+        ...f.revisions[0],
+        indexes: [{ pipeline: 'kg' as const, generation: 'old-kg' }],
+      },
+    ];
+    f.manager.query.mockImplementation(async (sql) =>
+      sql.includes('JOIN kh_index_head') ? [{ total: 1 }] : [],
+    );
+    await f.store.validate(revisions, f.user);
+    f.manager.query.mockResolvedValue([{ total: 0 }]);
+    const send = vi.fn();
+    await expect(
+      f.store.publish(revisions, f.user, send),
+    ).rejects.toMatchObject({ code: 'ANSWER_SOURCE_CHANGED' });
+    expect(send).not.toHaveBeenCalled();
   });
 });

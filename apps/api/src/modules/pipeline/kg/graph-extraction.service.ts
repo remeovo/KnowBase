@@ -20,6 +20,7 @@ export class GraphExtractionService {
 
   async extract(
     chunks: GraphExtractionChunk[],
+    onCompleted?: (completed: number) => Promise<void>,
   ): Promise<GraphExtractionResult> {
     const entities = new Map<
       string,
@@ -31,7 +32,7 @@ export class GraphExtractionService {
       GraphExtractionResult['relations'][number]
     >();
 
-    for (const chunk of chunks) {
+    for (const [index, chunk] of chunks.entries()) {
       const extraction = await this.provider.extract(chunk.content);
       const localEntities = new Map<string, string>();
 
@@ -96,6 +97,7 @@ export class GraphExtractionService {
           chunkId: chunk.id,
         });
       }
+      await onCompleted?.(index + 1);
     }
 
     return {

@@ -1,0 +1,87 @@
+{
+  "sampleType": "synthetic",
+  "flows": [
+    {
+      "id": "yard-dispatch",
+      "question": "When a damaged consignment is reported at the yard after hours, how does the report reach the final work queue?",
+      "textQualifier": "DockDesk, ParcelRelay, RepairBoard; damage ticket handoff",
+      "graphQuery": "DockDesk",
+      "request": {
+        "fromId": "yard.dock",
+        "toId": "yard.board",
+        "kind": "forwards-to"
+      },
+      "documents": ["yard-intake", "yard-relay"]
+    },
+    {
+      "id": "close-archive",
+      "question": "Where can I find the evidence exhibits for a signed monthly close after the working copies have been retired?",
+      "textQualifier": "LedgerDesk, CloseCabinet, AuditVault; signed close evidence archive",
+      "graphQuery": "AuditVault",
+      "request": {
+        "fromId": "close.ledger",
+        "toId": "close.vault",
+        "kind": "archives-to"
+      },
+      "documents": ["close-handoff", "close-retention"]
+    },
+    {
+      "id": "studio-delivery",
+      "question": "How does a client-approved accessibility transcript become visible to the delivery team?",
+      "textQualifier": "CaptionDesk, ProofRelay, PackageQueue, DeliveryBoard; transcript approval and delivery",
+      "graphQuery": "ProofRelay",
+      "request": {
+        "fromId": "studio.caption",
+        "toId": "studio.board",
+        "kind": "forwards-to"
+      },
+      "documents": ["studio-intake", "studio-proof", "studio-release"]
+    }
+  ],
+  "documents": {
+    "yard-intake": {
+      "markdown": "# After-hours yard intake\n\nThe night team records the consignment ID and damage photo before marking an exception ready. DockDesk forwards the completed damage ticket to ParcelRelay when the supervisor accepts it. An incomplete ticket remains in the draft list.\n",
+      "excerpt": "DockDesk forwards the completed damage ticket to ParcelRelay when the supervisor accepts it.",
+      "declaration": "Route: [yard.dock|DockDesk] -forwards-to-> [yard.relay|ParcelRelay]"
+    },
+    "yard-relay": {
+      "markdown": "# ParcelRelay operations notes\n\nThe worker checks the ticket ID against the previous run. ParcelRelay sends accepted damage tickets to RepairBoard, the final work queue for the repair team. Retries preserve the ticket ID.\n",
+      "excerpt": "ParcelRelay sends accepted damage tickets to RepairBoard, the final work queue for the repair team.",
+      "declaration": "Route: [yard.relay|ParcelRelay] -forwards-to-> [yard.board|RepairBoard]"
+    },
+    "yard-background": {
+      "markdown": "# Damage escalation and staffing\n\nThe after-hours supervisor records consignment damage for the opening shift. Page a repair coordinator when damaged freight blocks a lane. The handoff message is advisory and is not the work queue. The training version of DockDesk and RepairBoard uses sample tickets.\n"
+    },
+    "close-handoff": {
+      "markdown": "# Close packet sign-off\n\nThe reviewer confirms the signed figures and exhibit inventory. LedgerDesk archives the signed close evidence packet in CloseCabinet after final sign-off. The packet excludes unsigned working spreadsheets.\n",
+      "excerpt": "LedgerDesk archives the signed close evidence packet in CloseCabinet after final sign-off.",
+      "declaration": "Route: [close.ledger|LedgerDesk] -archives-to-> [close.cabinet|CloseCabinet]"
+    },
+    "close-retention": {
+      "markdown": "# Exhibit retention handoff\n\nThe retention job runs after the inventory is complete. CloseCabinet archives the signed exhibits in AuditVault after the retention check. The inventory records any exhibit skipped because it lacks a signature.\n",
+      "excerpt": "CloseCabinet archives the signed exhibits in AuditVault after the retention check.",
+      "declaration": "Route: [close.cabinet|CloseCabinet] -archives-to-> [close.vault|AuditVault]"
+    },
+    "close-background": {
+      "markdown": "# Monthly close evidence FAQ\n\nA signed monthly close includes exhibits, a reviewer checklist and an evidence index. Retired working copies do not count as evidence. Request access from the archive custodian and include the close month. AuditVault also holds training exhibits.\n"
+    },
+    "studio-intake": {
+      "markdown": "# Transcript approval intake\n\nThe approver records the client receipt with the transcript revision. CaptionDesk forwards the client-approved accessibility transcript to ProofRelay with its revision identifier. A newly edited transcript requires a new receipt.\n",
+      "excerpt": "CaptionDesk forwards the client-approved accessibility transcript to ProofRelay with its revision identifier.",
+      "declaration": "Route: [studio.caption|CaptionDesk] -forwards-to-> [studio.proof|ProofRelay]"
+    },
+    "studio-proof": {
+      "markdown": "# ProofRelay operator sheet\n\nCheck the revision identifier and make sure the transcript file opens. ProofRelay sends the verified transcript and receipt to PackageQueue after the identifiers match. A mismatch stays on the exceptions list.\n",
+      "excerpt": "ProofRelay sends the verified transcript and receipt to PackageQueue after the identifiers match.",
+      "declaration": "Route: [studio.proof|ProofRelay] -forwards-to-> [studio.package|PackageQueue]"
+    },
+    "studio-release": {
+      "markdown": "# Delivery visibility check\n\nA package is ready once all required files are present. PackageQueue forwards the completed transcript package to DeliveryBoard, where the delivery team can see it. A package awaiting a receipt remains on the queue.\n",
+      "excerpt": "PackageQueue forwards the completed transcript package to DeliveryBoard, where the delivery team can see it.",
+      "declaration": "Route: [studio.package|PackageQueue] -forwards-to-> [studio.board|DeliveryBoard]"
+    },
+    "studio-background": {
+      "markdown": "# Accessibility transcript FAQ\n\nA client-approved transcript is not always visible immediately to the delivery team. The team sees the packaged revision on DeliveryBoard. Ask the caption team for a new preview link. The rehearsal board accepts test uploads only.\n"
+    }
+  }
+}

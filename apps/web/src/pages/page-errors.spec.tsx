@@ -66,6 +66,59 @@ const cases = [
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllEnvs();
+});
+
+it('renders both kinds of paths through one graph search with an inline source', async () => {
+  const from = { key: 'legacy-inbox', name: 'Inbox', type: '工具' };
+  const to = { key: 'legacy-vault', name: 'Vault', type: '存储' };
+  api.graphApi.search.mockResolvedValue({
+    items: [
+      {
+        seed: from,
+        entities: [from, to],
+        relations: [
+          {
+            type: '转发',
+            documentId: 'doc',
+            source: {
+              quote: 'Inbox forwards to Vault.',
+              reference: {
+                version: 2,
+                contentId: 'body',
+                generation: 'rag',
+                chunkIndex: 3,
+              },
+            },
+          },
+        ],
+      },
+      {
+        seed: from,
+        entities: [from, to],
+        relations: [{ type: '相关', documentId: 'legacy' }],
+      },
+    ],
+  });
+  render(
+    <MemoryRouter initialEntries={['/graph?q=Inbox']}>
+      <GraphPage />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText('Inbox forwards to Vault.')).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: '查看原文' }).getAttribute('href'),
+  ).toBe('/sources/doc?version=2&contentId=body&generation=rag&chunkIndex=3');
+  expect(screen.queryByText('定向路径（试点）')).toBeNull();
+  const paths = screen.getAllByRole('button', { name: /Inbox.*Vault/ });
+  expect(paths).toHaveLength(2);
+  fireEvent.click(paths[1]);
+  expect(screen.queryByRole('link', { name: '查看原文' })).toBeNull();
+  expect(
+    screen.getByRole('link', { name: '查看来源文档 1' }).getAttribute('href'),
+  ).toBe('/documents/legacy');
+  expect(api.graphApi.search).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('发现的路径')).toBeTruthy();
 });
 
 for (const page of cases) {

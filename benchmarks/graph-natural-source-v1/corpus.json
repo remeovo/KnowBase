@@ -1,0 +1,38 @@
+{
+  "sourceCommit": "b6aa7e59fc9ed2357c8cfdbf3cb07504cfcf5598",
+  "documents": {
+    "project-readme": {
+      "path": "README.md",
+      "lines": [1, 13],
+      "sha256": "70d62b4f94a9d69fc29e1e6f8e19071991599375d3ead6076c68180e552eca38"
+    },
+    "ingestion-performance": {
+      "path": "docs/ingestion-performance.md",
+      "lines": [27, 39],
+      "sha256": "273e6684873b575bd18dfa68179855b6f54f1cc8e7d593818701448740acd4d0"
+    },
+    "index-resilience": {
+      "path": "docs/ingestion-resilience-report.md",
+      "lines": [3, 24],
+      "sha256": "3d64589f009542a05d03056093b70399c7b3501bc886ce0d01da29bdcc888a50"
+    },
+    "parse-quality": {
+      "path": "docs/ingestion-live-quality-baseline.md",
+      "lines": [21, 27],
+      "sha256": "2f0373d16f4688a4ff84522b9307a36d2f3cfbed0f48d1c13dc92555026a310c"
+    }
+  },
+  "expected": {
+    "project-readme": [
+      {
+        "from": "markdown",
+        "to": "mongodb",
+        "kind": "stored-in",
+        "quote": "- MongoDB 保存 Markdown 正文"
+      }
+    ],
+    "ingestion-performance": [],
+    "index-resilience": [],
+    "parse-quality": []
+  }
+}

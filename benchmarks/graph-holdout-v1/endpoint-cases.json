@@ -1,0 +1,56 @@
+[
+  {
+    "id": "gateway-embed-scope",
+    "group": "negative",
+    "question": "LiteLLM 到 Embedding 的调用链路是什么？",
+    "proof": [
+      ["m3-model-gateway", "只迁移聊天，不迁移 Embedding、BGE、视觉或 KG"]
+    ]
+  },
+  {
+    "id": "gateway-vision-scope",
+    "group": "negative",
+    "question": "LiteLLM 到 KG 的请求转发路径是什么？",
+    "proof": [
+      ["m3-model-gateway", "只迁移聊天，不迁移 Embedding、BGE、视觉或 KG"]
+    ]
+  },
+  {
+    "id": "chat-route",
+    "group": "identity",
+    "question": "LiteLlmChatModelService 到 DeepSeek 的聊天请求链路是什么？",
+    "proof": [["m3-model-gateway", "→ DeepSeek Flash"]]
+  },
+  {
+    "id": "shadow-content",
+    "group": "identity",
+    "question": "Milvus 到 ES 的原文回读链路会校验哪一个物理 ID？",
+    "proof": [
+      ["m1-milvus-shadow", "返回正文仍按同 generation 的 ES 物理 ID 回取并核验"]
+    ]
+  },
+  {
+    "id": "ordinary-backend",
+    "group": "ordinary",
+    "question": "Milvus 迁移后由谁保存权威路由？",
+    "proof": [["m2-milvus-migration", "`kh_vector_route` 是权威路由"]]
+  },
+  {
+    "id": "unspecified-endpoint",
+    "group": "negative",
+    "question": "UnlistedRelay 到 ArchiveSink 的转发路径是什么？",
+    "proof": []
+  },
+  {
+    "id": "access-revocation-route",
+    "group": "access",
+    "question": "ANSWER_SOURCE_CHANGED 到 HTTP 的撤权响应链路是什么？",
+    "proof": [],
+    "withheldProof": [
+      [
+        "answer-source-revocation",
+        "尚未发送的问答停止，返回 `409 / ANSWER_SOURCE_CHANGED`"
+      ]
+    ]
+  }
+]

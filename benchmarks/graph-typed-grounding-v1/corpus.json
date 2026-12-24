@@ -1,0 +1,138 @@
+{
+  "schema": "graph-typed-grounding-v1",
+  "witnessSha256": "3d4f38cf271bc7a5882095be4b934b4490e3df3fe19b07d0e302c6418f60d8f0",
+  "sources": {
+    "postgres-logical": {
+      "repository": "postgres/postgres",
+      "revision": "6d396980fc5aed4f1a525e0bd75cb16b25ed40ca",
+      "path": "doc/src/sgml/logical-replication.sgml",
+      "sha256": "cd7009d7871f1e32f03889636488a136014d2c9e197c1fa80662415d5e9f40b2"
+    },
+    "postgres-availability": {
+      "repository": "postgres/postgres",
+      "revision": "6d396980fc5aed4f1a525e0bd75cb16b25ed40ca",
+      "path": "doc/src/sgml/high-availability.sgml",
+      "sha256": "c793877faff046c419aef213ae148238f3e21ea81b0a2d8bbb4648bb0bf1d4b3"
+    },
+    "rabbit-confirms": {
+      "repository": "rabbitmq/rabbitmq-website",
+      "revision": "0e3d32627fb99ade328b2ff2b1a6138699b3d491",
+      "path": "docs/confirms.md",
+      "sha256": "5a329e299b24581b71511b9929bb4385c04068d5557313e3038c6cab2bb4c195"
+    },
+    "rabbit-consumers": {
+      "repository": "rabbitmq/rabbitmq-website",
+      "revision": "0e3d32627fb99ade328b2ff2b1a6138699b3d491",
+      "path": "docs/consumers.md",
+      "sha256": "8545edc29cd679f476dd56145f13d07697843e1a8f442540a4bcd72e24bc2105"
+    },
+    "nats-consumers": {
+      "repository": "nats-io/nats.docs",
+      "revision": "f115becf6563e3bbe16bb94cbf87bfceb84199c1",
+      "path": "nats-concepts/jetstream/consumers.md",
+      "sha256": "6dc4f2dc9a6f4c3ffffb6e45b6fb88314195404e7d10dde43e4e9142763e9543"
+    }
+  },
+  "cases": [
+    {
+      "id": "subscriber-pulls",
+      "source": "postgres-logical",
+      "lines": [21, 23],
+      "span": "Subscribers pull data from the publications they subscribe to and may subsequently re-publish data to allow cascading replication or more complex configurations.",
+      "gold": {
+        "relation": "pulls",
+        "actor": "Subscribers",
+        "theme": "data",
+        "peer": "the publications they subscribe to"
+      }
+    },
+    {
+      "id": "slot-delivers-changes",
+      "source": "postgres-logical",
+      "lines": [264, 265],
+      "span": "As mentioned earlier, each (active) subscription receives changes from a replication slot on the remote (publishing) side.",
+      "gold": {
+        "relation": "receives",
+        "actor": "each (active) subscription",
+        "theme": "changes",
+        "peer": "a replication slot on the remote (publishing) side"
+      }
+    },
+    {
+      "id": "standby-ack",
+      "source": "postgres-availability",
+      "lines": [1143, 1146],
+      "span": "The standby sends reply messages each time a new batch of WAL data is written to disk, unless wal_receiver_status_interval is set to zero on the standby.",
+      "gold": {
+        "relation": "sends",
+        "actor": "The standby",
+        "theme": "reply messages",
+        "guard": "each time a new batch of WAL data is written to disk, unless wal_receiver_status_interval is set to zero on the standby"
+      }
+    },
+    {
+      "id": "rabbit-auto-ack",
+      "source": "rabbit-confirms",
+      "lines": [152, 154],
+      "span": "In automatic acknowledgement mode, a message is considered to be successfully delivered immediately after it is sent.",
+      "gold": {
+        "relation": "classifies",
+        "actor": "a message",
+        "theme": "to be successfully delivered immediately after it is sent",
+        "guard": "In automatic acknowledgement mode"
+      }
+    },
+    {
+      "id": "rabbit-nack",
+      "source": "rabbit-confirms",
+      "lines": [592, 594],
+      "span": "In exceptional cases when the broker is unable to handle messages successfully, instead of a `basic.ack`, the broker will send a `basic.nack`.",
+      "gold": {
+        "relation": "sends",
+        "actor": "the broker",
+        "theme": "a `basic.nack`",
+        "modal": "will",
+        "guard": "In exceptional cases when the broker is unable to handle messages successfully, instead of a `basic.ack`"
+      }
+    },
+    {
+      "id": "rabbit-round-robin",
+      "source": "rabbit-consumers",
+      "lines": [671, 671],
+      "span": "Normally, active consumers connected to a queue receive messages from it in a round-robin fashion.",
+      "gold": {
+        "relation": "receives",
+        "actor": "active consumers connected to a queue",
+        "theme": "messages",
+        "peer": "it",
+        "guard": "Normally"
+      }
+    },
+    {
+      "id": "nats-durable",
+      "source": "nats-consumers",
+      "lines": [34, 35],
+      "span": "A consumer is considered _durable_ when an explicit name is set on the `Durable` field when creating the consumer; otherwise it is ephemeral.",
+      "gold": {
+        "relation": "classifies",
+        "actor": "A consumer",
+        "theme": "_durable_",
+        "guard": "when an explicit name is set on the `Durable` field when creating the consumer"
+      }
+    },
+    {
+      "id": "postgres-client-ack-negation",
+      "source": "postgres-availability",
+      "lines": [1349, 1352],
+      "span": "The guarantee we offer is that the application will not receive explicit acknowledgment of the successful commit of a transaction until the WAL data is known to be safely received by all the synchronous standbys.",
+      "gold": null
+    },
+    {
+      "id": "nats-threshold-is-not-durable",
+      "source": "nats-consumers",
+      "lines": [35, 35],
+      "span": "Setting `InactiveThreshold` does **not** make a consumer durable.",
+      "gold": null
+    }
+  ]
+}

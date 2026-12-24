@@ -1,14 +1,43 @@
 import { createHash } from 'node:crypto';
 import {
   DocumentBlock,
+  SourceLocation,
   tableSourceForRows,
 } from '../../ingestion/document-structure';
+import { TableData } from '../../ingestion/tables/table.types';
 import { blockFragments } from './block-fragments';
 import { ChunkOptions, StructuredChunk } from './chunk.types';
 import { structuredTableFragments } from './table-fragments';
 import { TableFragment } from './table-cell-fragments';
 
 export const CHUNK_STRATEGY = 'structure-v5';
+
+function tableFragmentSource(
+  source: SourceLocation | undefined,
+  table: TableData,
+  fragment: TableFragment,
+): SourceLocation {
+  const location: SourceLocation = {
+    ...tableSourceForRows(source, fragment.rowStart, fragment.rowEnd),
+    tableId: table.id,
+    tableRowStart: fragment.rowStart,
+    tableRowEnd: fragment.rowEnd,
+  };
+  if (
+    table.format !== 'markdown' ||
+    table.rowCount !== source?.rowEnd ||
+    table.columnCount !== location.worksheetColumns
+  )
+    delete location.worksheetColumns;
+  if (fragment.column !== undefined) {
+    location.tableColumn = fragment.column;
+    if (fragment.cellStart !== undefined)
+      location.tableCellStart = fragment.cellStart;
+    if (fragment.cellEnd !== undefined)
+      location.tableCellEnd = fragment.cellEnd;
+  }
+  return location;
+}
 
 export async function structuredChunks(
   blocks: DocumentBlock[],
@@ -74,52 +103,25 @@ export async function structuredChunks(
       block.table && source?.slideChart
         ? `图表 ${source.slideChart}\n\n`
         : '';
-    const fragments: Array<Partial<TableFragment> & { text: string }> =
-      block.table
-        ? structuredTableFragments(block.table, budget)
-        : (await blockFragments(block, budget, options.overlap)).map(
-            (text) => ({
-              text,
-              rowStart: undefined,
-              rowEnd: undefined,
-            }),
-          );
+    const fragments: Array<TableFragment | { text: string }> = block.table
+      ? structuredTableFragments(block.table, budget)
+      : (await blockFragments(block, budget, options.overlap)).map(
+          (text) => ({ text }),
+        );
     for (const fragment of fragments) {
       // Keep the complete table fragment when the derived label would exceed the budget.
       const body =
         chartLabel.length + fragment.text.length <= budget
           ? chartLabel + fragment.text
           : fragment.text;
+      const rangeSource =
+        block.table && 'rowStart' in fragment
+          ? tableFragmentSource(block.source, block.table, fragment)
+          : source;
       const range = {
         start: block.start,
         end: block.end,
-        ...(source ? { source } : {}),
-        ...(block.table
-          ? {
-              source: {
-                ...tableSourceForRows(
-                  block.source,
-                  fragment.rowStart,
-                  fragment.rowEnd,
-                ),
-                tableId: block.table.id,
-                ...(block.table.format !== 'markdown' ||
-                block.table.rowCount !== block.source?.rowEnd ||
-                block.table.columnCount !== block.source?.worksheetColumns
-                  ? { worksheetColumns: undefined }
-                  : {}),
-                tableRowStart: fragment.rowStart,
-                tableRowEnd: fragment.rowEnd,
-                ...(fragment.column === undefined
-                  ? {}
-                  : {
-                      tableColumn: fragment.column,
-                      tableCellStart: fragment.cellStart,
-                      tableCellEnd: fragment.cellEnd,
-                    }),
-              },
-            }
-          : {}),
+        ...(rangeSource ? { source: rangeSource } : {}),
       };
       if (
         block.kind === 'table' ||

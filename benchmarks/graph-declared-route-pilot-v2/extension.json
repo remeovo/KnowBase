@@ -1,0 +1,27 @@
+{
+  "documents": {
+    "Fluent Bit Kafka output": {
+      "source": "https://github.com/fluent/fluent-bit-docs/blob/c62a2932210a7a34eee6dc8b21b179a36c96d898/pipeline/outputs/kafka.md",
+      "excerpt": "The _Kafka Producer_ output plugin lets you ingest your records into an [Apache Kafka](https://kafka.apache.org/) service.",
+      "declaration": "Route: [logstream.shipper|FluentBitShipper] -forwards-to-> [logstream.topic|KafkaTopic]"
+    },
+    "Fluent Bit Kafka input": {
+      "source": "https://github.com/fluent/fluent-bit-docs/blob/c62a2932210a7a34eee6dc8b21b179a36c96d898/pipeline/inputs/kafka.md",
+      "excerpt": "The _Kafka_ input plugin enables Fluent Bit to consume messages directly from one or more [Apache Kafka](https://kafka.apache.org/) topics.",
+      "declaration": "Route: [logstream.topic|KafkaTopic] -forwards-to-> [logstream.consumer|FluentBitConsumer]"
+    }
+  },
+  "flows": [
+    {
+      "id": "kafka-log-handoff",
+      "question": "Two Fluent Bit deployments share a Kafka topic. Which output handles the initial log handoff and how does the receiving deployment take those records into its pipeline?",
+      "textQualifier": "FluentBitShipper to FluentBitConsumer, forwards-to, Fluent Bit Kafka Producer output Kafka input Kafka topic",
+      "request": {
+        "fromId": "logstream.shipper",
+        "toId": "logstream.consumer",
+        "kind": "forwards-to"
+      },
+      "documents": ["Fluent Bit Kafka output", "Fluent Bit Kafka input"]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "schema": "graph-public-workflows-v3",
+  "expansionFixtureSha256": "b5a18901917b12f5200e80c5c7bbc63dce444ba54341ded2084a91bdbf6dd6ed",
+  "sourceAliases": {
+    "selectorless-service": "service"
+  }
+}

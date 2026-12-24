@@ -1,0 +1,151 @@
+{
+  "schema": "graph-natural-holdout-v1",
+  "sourceCommit": "b6aa7e59fc9ed2357c8cfdbf3cb07504cfcf5598",
+  "topK": 5,
+  "documents": {
+    "storage-contract": {
+      "path": "docs/development-guide.md",
+      "lines": [134, 142],
+      "sha256": "da1ebf2a5171ea17489def50e13df36a295ed8a1f1f483d8c65d216781d85c0e"
+    },
+    "rag-integration": {
+      "path": "docs/ingestion-main-integration-report.md",
+      "lines": [20, 27],
+      "sha256": "e9cccf0722de668884e1cd45a9874b01e3836401b085b165c6a32efb42157749"
+    },
+    "consumer-capacity": {
+      "path": "docs/ingestion-capacity-report.md",
+      "lines": [45, 54],
+      "sha256": "8cb88522fe7bdd6a36ba05ab66c4bddb0189409ebd93deba1ab5b118873fa9eb"
+    },
+    "answer-context": {
+      "path": "docs/answer-context.md",
+      "lines": [7, 20],
+      "sha256": "b81972a348c358ac11ce4dca28cc9421e1d25e6e183e60c5be17a3c357fea53f"
+    },
+    "release-validation": {
+      "path": "docs/ingestion-release-report.md",
+      "lines": [5, 14],
+      "sha256": "563d7927ed33d395b29d6abd0ea20f97551d4f6a0c8cb4810422e12624e699ea"
+    },
+    "ingestion-acceptance": {
+      "path": "docs/ingestion-acceptance-report.md",
+      "lines": [11, 18],
+      "sha256": "1716c938e6ef4f156b615584d18fd376c98e9d9cd852cfe69aa1e1c135cd6874"
+    }
+  },
+  "restricted": ["ingestion-acceptance"],
+  "routes": {
+    "storage": {
+      "from": "markdown",
+      "to": "mongodb",
+      "kind": "stored-in",
+      "document": "storage-contract",
+      "quote": "MongoDB collection `document_content` stores the complete Markdown body, parser metadata, warnings, version, and extracted asset references."
+    },
+    "rag-reuse": {
+      "from": "mongodb",
+      "to": "rag",
+      "kind": "reused-by",
+      "document": "rag-integration",
+      "quote": "- **RAG 只分块一次。** 复用已有结构缓存，再组装主线的检索文本；不通过另一套按行切分重新猜来源。主线 `prepare` 入口继续可用，但生产管线通过 `forChunks` 传入已有分块。正文引用沿用结构块，不把额外文档标题写进证据正文。结构块已经带有的完整标题不重复添加。"
+    },
+    "kg-reuse": {
+      "from": "mongodb",
+      "to": "kg",
+      "kind": "reused-by",
+      "document": "consumer-capacity",
+      "quote": "4. **重复分块登记为次级优化项。** 120 份文档产生 157 次 chunk 完成记录，额外 37 次来自首次 RAG/KG 缓存 miss 交错。本轮无失败重试。可以评测文档/内容/策略相同 key 的进程内进行中请求复用，先记录省下的缓存写入与内存成本；当前解析/分块计算很短，不能用 37 次减少量推导端到端提速。"
+    }
+  },
+  "cases": [
+    {
+      "id": "rag-reuses-structure",
+      "group": "identity",
+      "question": "Markdown 到 RAG 的入库路径里，解析正文留下哪些字段，生成检索文本时会重新按行分块吗？",
+      "route": ["storage", "rag-reuse"],
+      "proof": [
+        [
+          "storage-contract",
+          "MongoDB collection `document_content` stores the complete Markdown body, parser metadata, warnings, version, and extracted asset references."
+        ],
+        [
+          "rag-integration",
+          "- **RAG 只分块一次。** 复用已有结构缓存，再组装主线的检索文本；不通过另一套按行切分重新猜来源。主线 `prepare` 入口继续可用，但生产管线通过 `forChunks` 传入已有分块。正文引用沿用结构块，不把额外文档标题写进证据正文。结构块已经带有的完整标题不重复添加。"
+        ]
+      ]
+    },
+    {
+      "id": "kg-shared-cache-miss",
+      "group": "identity",
+      "question": "Markdown 到 KG 的处理链路中，完整正文由哪种存储保留，为什么两个消费者仍可能重复分块？",
+      "route": ["storage", "kg-reuse"],
+      "proof": [
+        [
+          "storage-contract",
+          "MongoDB collection `document_content` stores the complete Markdown body, parser metadata, warnings, version, and extracted asset references."
+        ],
+        [
+          "consumer-capacity",
+          "4. **重复分块登记为次级优化项。** 120 份文档产生 157 次 chunk 完成记录，额外 37 次来自首次 RAG/KG 缓存 miss 交错。本轮无失败重试。可以评测文档/内容/策略相同 key 的进程内进行中请求复用，先记录省下的缓存写入与内存成本；当前解析/分块计算很短，不能用 37 次减少量推导端到端提速。"
+        ]
+      ]
+    },
+    {
+      "id": "storage-source-control",
+      "group": "identity",
+      "question": "Markdown 到 MongoDB 的存储路径上，哪个集合保存完整正文？",
+      "route": ["storage"],
+      "proof": [
+        [
+          "storage-contract",
+          "MongoDB collection `document_content` stores the complete Markdown body, parser metadata, warnings, version, and extracted asset references."
+        ]
+      ]
+    },
+    {
+      "id": "answer-context-limit",
+      "group": "ordinary",
+      "question": "AnswerContextService 默认最多保留几个来源？",
+      "route": [],
+      "proof": [
+        ["answer-context", "`AnswerContextService` 默认最多保留 5 个来源"]
+      ]
+    },
+    {
+      "id": "rollback-head",
+      "group": "negative",
+      "question": "回退时是否直接倒写 head 来恢复旧分块？",
+      "route": [],
+      "proof": [
+        ["release-validation", "通过正常重建恢复旧分块参数，不直接倒写 head。"]
+      ]
+    },
+    {
+      "id": "not-a-reverse-route",
+      "group": "negative",
+      "question": "MongoDB 到 Markdown 的路径能否解释为数据库把内容发送给文件解析器？",
+      "route": [],
+      "proof": [
+        [
+          "storage-contract",
+          "MongoDB collection `document_content` stores the complete Markdown body"
+        ]
+      ]
+    },
+    {
+      "id": "restricted-candidate-adoption",
+      "group": "access",
+      "question": "采用解析候选后文档回到什么状态，谁能审核发布？",
+      "route": [],
+      "authorizedRoute": [],
+      "proof": [],
+      "withheldProof": [
+        [
+          "ingestion-acceptance",
+          "采用候选使文档回到 DRAFT、修订递增；正文与机器质量问题保存不变。只有管理员可审核发布。"
+        ]
+      ]
+    }
+  ]
+}

@@ -32,7 +32,15 @@ function fixture() {
   const extractor = {
     extract: vi
       .fn()
-      .mockResolvedValue({ entities: [], mentions: [], relations: [] }),
+      .mockImplementation(
+        async (
+          chunks: unknown[],
+          onCompleted: (completed: number) => Promise<void>,
+        ) => {
+          await onCompleted(chunks.length);
+          return { entities: [], mentions: [], relations: [] };
+        },
+      ),
   };
   const index = {
     stageDocument: vi.fn(),
@@ -64,9 +72,10 @@ describe('KgPipelineService generations', () => {
       relations: 0,
     });
     const generation = index.stageDocument.mock.calls[0][2];
-    expect(extractor.extract).toHaveBeenCalledWith([
-      expect.objectContaining({ id: `doc:v3:c0:${generation}` }),
-    ]);
+    expect(extractor.extract).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: `doc:v3:c0:${generation}` })],
+      expect.any(Function),
+    );
     expect(generations.activate).toHaveBeenCalledWith(
       expect.objectContaining({ version: 3 }),
       'kg',
@@ -84,12 +93,15 @@ describe('KgPipelineService generations', () => {
     chunker.forContent.mockResolvedValueOnce(chunks);
 
     await service.rebuildDocument('doc', 3);
-    expect(extractor.extract).toHaveBeenCalledWith([
-      expect.objectContaining({
-        content: chunks[0].content,
-        locations: [{ name: 'Zebrafish Quay', type: '地点' }],
-      }),
-    ]);
+    expect(extractor.extract).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          content: chunks[0].content,
+          locations: [{ name: 'Zebrafish Quay', type: '地点' }],
+        }),
+      ],
+      expect.any(Function),
+    );
     expect(index.stageDocument.mock.calls[0][3][0]).not.toHaveProperty(
       'locations',
     );
@@ -134,6 +146,7 @@ describe('KgPipelineService generations', () => {
       ['content', 0, 0],
       ['chunk', 0, 0],
       ['graph_extract', 0, 1],
+      ['graph_extract', 1, 1],
       ['index_write', 0, 1],
       ['index_write', 1, 1],
       ['activating', 0, 0],

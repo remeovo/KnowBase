@@ -38,13 +38,37 @@ describe('OllamaGraphExtractorService', () => {
       make({ ...config, OLLAMA_KG_MODEL_REVISION: 'sha256:model-v2' })
         .fingerprint,
     );
+    expect(first).not.toBe(
+      make({ ...config, OLLAMA_KG_MAX_OUTPUT_TOKENS: '1024' }).fingerprint,
+    );
+    expect(first).not.toBe(
+      make({ ...config, OLLAMA_KG_SPLIT_ON_OVERFLOW: 'true' }).fingerprint,
+    );
+    expect(first).not.toBe(
+      make({ ...config, OLLAMA_KG_PROSE_ONLY: 'true' }).fingerprint,
+    );
+  });
+  it.each([
+    ['OLLAMA_KG_MAX_OUTPUT_TOKENS', '-1'],
+    ['OLLAMA_KG_MAX_OUTPUT_TOKENS', '8193'],
+    ['OLLAMA_KG_TIMEOUT_MS', '0'],
+    ['OLLAMA_KG_TIMEOUT_MS', '120001'],
+    ['OLLAMA_KG_SPLIT_ON_OVERFLOW', 'yes'],
+    ['OLLAMA_KG_PROSE_ONLY', 'yes'],
+  ])('rejects invalid %s before sending requests', (key, value) => {
+    expect(
+      () =>
+        new OllamaGraphExtractorService(new ConfigService({ [key]: value })),
+    ).toThrow(key);
   });
   it('requests the graph response schema and includes it in upgrade compatibility', async () => {
     const modelRevision = 'sha256:model-v1';
     const service = new OllamaGraphExtractorService(
       new ConfigService({ OLLAMA_KG_MODEL_REVISION: modelRevision }),
     );
-    const [{ format }] = construct.mock.lastCall!;
+    const [{ format, numPredict, maxRetries }] = construct.mock.lastCall!;
+    expect(numPredict).toBe(768);
+    expect(maxRetries).toBe(0);
     expect(format).toEqual({
       type: 'object',
       required: ['entities', 'relations'],
@@ -76,7 +100,7 @@ describe('OllamaGraphExtractorService', () => {
     });
     invoke.mockResolvedValueOnce({
       content: '{"entities":[],"relations":[]}',
-      response_metadata: { done_reason: 'stop' },
+      response_metadata: { done: true, done_reason: 'stop' },
     });
     await expect(service.extract('')).resolves.toEqual({
       entities: [],
@@ -93,8 +117,10 @@ describe('OllamaGraphExtractorService', () => {
           42,
           prompt,
           format,
+          numPredict,
           'graph-normalization-v1',
           'table-location-mentions-v1',
+          'ollama-complete-response-v1',
         ]),
       )
       .digest('hex');
@@ -105,6 +131,7 @@ describe('OllamaGraphExtractorService', () => {
     invoke.mockResolvedValueOnce({
       content:
         '```json\n{"entities":[{"name":"KnowBase","type":"产品"}],"relations":[]}\n```',
+      response_metadata: { done: true },
     });
     const service = new OllamaGraphExtractorService({
       get: vi.fn((_key: string, fallback: unknown) => fallback),
@@ -125,7 +152,10 @@ describe('OllamaGraphExtractorService', () => {
   ])(
     'rejects %s without producing a successful empty graph',
     async (_label, content) => {
-      invoke.mockResolvedValueOnce({ content });
+      invoke.mockResolvedValueOnce({
+        content,
+        response_metadata: { done: true },
+      });
       const service = new OllamaGraphExtractorService(new ConfigService());
 
       await expect(service.extract('text')).rejects.toThrow(
@@ -143,6 +173,70 @@ describe('OllamaGraphExtractorService', () => {
 
     await expect(service.extract('text')).rejects.toThrow(
       'ended at the output limit',
+    );
+  });
+  it('uses the same capped model for the two original-source pieces only when enabled', async () => {
+    const first = 'Upstream sends work to Relay. '.repeat(8).trim();
+    const second = 'Relay sends work to Downstream. '.repeat(8).trim();
+    const whole = `${first}\n\n${second}`;
+    const result = {
+      entities: [{ name: 'Relay', type: 'service' }],
+      relations: [],
+    };
+    invoke.mockClear();
+    invoke
+      .mockResolvedValueOnce({
+        content: '',
+        response_metadata: { done_reason: 'length' },
+      })
+      .mockResolvedValueOnce({
+        content: JSON.stringify(result),
+        response_metadata: { done: true },
+      })
+      .mockResolvedValueOnce({
+        content: '{"entities":[],"relations":[]}',
+        response_metadata: { done: true },
+      });
+    const service = new OllamaGraphExtractorService(
+      new ConfigService({ OLLAMA_KG_SPLIT_ON_OVERFLOW: 'true' }),
+    );
+    await expect(service.extract(whole)).resolves.toEqual(result);
+    expect(
+      invoke.mock.calls.map(([prompt]) => prompt.split('Markdown 文本：\n')[1]),
+    ).toEqual([whole, `${first}\n\n`, second]);
+    expect(construct.mock.lastCall?.[0]).toMatchObject({
+      numPredict: 768,
+      maxRetries: 0,
+    });
+  });
+  it('rejects a stream that ends without completion even if it contained valid JSON', async () => {
+    invoke.mockResolvedValueOnce({
+      content: '{"entities":[],"relations":[]}',
+      response_metadata: { done: false },
+    });
+    const service = new OllamaGraphExtractorService(new ConfigService());
+    await expect(service.extract('text')).rejects.toThrow(
+      'lacked its completion marker',
+    );
+  });
+  it('only skips a fenced example when the prose policy is enabled', async () => {
+    const chunk = '# Example\n\n```sh\nexample command\n```';
+    invoke.mockClear();
+    const filtered = new OllamaGraphExtractorService(
+      new ConfigService({ OLLAMA_KG_PROSE_ONLY: 'true' }),
+    );
+    await expect(filtered.extract(chunk)).resolves.toEqual({
+      entities: [],
+      relations: [],
+    });
+    expect(invoke).not.toHaveBeenCalled();
+    invoke.mockResolvedValueOnce({
+      content: '{"entities":[],"relations":[]}',
+      response_metadata: { done: true },
+    });
+    await new OllamaGraphExtractorService(new ConfigService()).extract(chunk);
+    expect(invoke).toHaveBeenCalledWith(
+      expect.stringContaining('example command'),
     );
   });
 });

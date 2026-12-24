@@ -41,6 +41,8 @@ jobs:
           pnpm --filter @knowbase/web build
       - name: Evaluation tools without model services
         run: |
+          node --test apps/api/test/graph-ab/*.test.cjs
+          python3 -m unittest discover -s apps/api/test/graph-ab/grounding -p 'test_*.py'
           node apps/api/test/ingestion/protocol-history/verify.cjs
           node --test apps/api/test/ingestion/protocol-history/*.test.cjs apps/api/test/ingestion/assessment/*.test.cjs apps/api/test/ingestion/runtime-check/*.test.cjs apps/api/test/ingestion/live/*.test.cjs apps/api/test/ingestion/answer-output/*.test.cjs apps/api/test/ingestion/web/*.test.cjs apps/api/test/ingestion/quality/*.test.cjs apps/api/test/ingestion/baseline-reference.test.cjs apps/api/test/ingestion/capacity/metrics.test.cjs apps/api/test/ingestion/release/release.test.cjs apps/api/test/ingestion/resilience/fault-control.test.cjs
           python3 -m unittest discover -s apps/api/test/ingestion/runtime-check -p 'test_*.py'
@@ -61,6 +63,9 @@ jobs:
           docker compose -f deploy/docker-compose.milvus.yml --profile inspect config --quiet
           docker compose -f deploy/docker-compose.milvus-shadow-test.yml -f deploy/docker-compose.vector-migration-test.yml --profile inspect config --quiet
           DEEPSEEK_API_KEY=ci-validation-only LITELLM_MASTER_KEY=ci-validation-only docker compose -f deploy/docker-compose.litellm.yml config --quiet
+      - name: Declared graph route against isolated indexes
+        if: matrix.node-version == '24'
+        run: node --test --test-concurrency=1 --test-name-pattern='explicit route HTTP' apps/api/test/indexing/consistency.test.cjs
 
   model-gateway-contract:
     runs-on: ubuntu-latest

@@ -31,6 +31,7 @@ class DeliveryTestEnvironment {
   runtimes = [];
   composeEnvironment = { ...process.env };
   composeFiles = ['docker-compose.delivery-test.yml'];
+  startupWaitSeconds = 90;
   async compose(...args) {
     const { stdout } = await exec(
       'docker',
@@ -44,7 +45,10 @@ class DeliveryTestEnvironment {
         ]),
         ...args,
       ],
-      { timeout: 120000, env: this.composeEnvironment },
+      {
+        timeout: Math.max(120000, this.startupWaitSeconds * 1000 + 30000),
+        env: this.composeEnvironment,
+      },
     );
     return stdout.trim();
   }
@@ -79,7 +83,7 @@ class DeliveryTestEnvironment {
       process.env.DELIVERY_TEST_PULL_POLICY || 'missing',
       '--wait',
       '--wait-timeout',
-      '90',
+      String(this.startupWaitSeconds),
     );
     const pgPort = (await this.compose('port', 'postgres', '5432'))
       .split(':')

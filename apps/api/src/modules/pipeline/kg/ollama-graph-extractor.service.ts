@@ -5,9 +5,16 @@ import { ChatOllama } from '@langchain/ollama';
 import {
   GraphExtractionProvider,
   GraphExtractionParseError,
+  GraphExtractionOutputLimitError,
   RawGraphExtraction,
 } from './graph-extractor.types';
 import { TABLE_LOCATION_MENTION_POLICY } from './table-location-mentions';
+import { GraphExtractionRequest } from './graph-extraction-request';
+import { GRAPH_PROSE_INPUT_POLICY, graphProseInput } from './graph-prose-input';
+import {
+  GRAPH_OVERFLOW_POLICY,
+  recoverGraphOverflow,
+} from './graph-overflow-recovery';
 
 const EXTRACTION_PROMPT = `你是企业知识图谱抽取器。请从下面的 Markdown 文本中抽取明确出现的实体和实体之间的关系。
 
@@ -54,9 +61,21 @@ const graphResponseSchema = {
 @Injectable()
 export class OllamaGraphExtractorService implements GraphExtractionProvider {
   private readonly model: ChatOllama;
+  private readonly request: GraphExtractionRequest;
+  private readonly splitOnOverflow: boolean;
+  private readonly proseOnly: boolean;
   readonly fingerprint?: string;
 
   constructor(config: ConfigService) {
+    this.request = new GraphExtractionRequest(config);
+    const splitOnOverflow = config.get('OLLAMA_KG_SPLIT_ON_OVERFLOW', 'false');
+    if (splitOnOverflow !== 'true' && splitOnOverflow !== 'false')
+      throw new Error('OLLAMA_KG_SPLIT_ON_OVERFLOW must be true or false');
+    this.splitOnOverflow = splitOnOverflow === 'true';
+    const proseOnly = config.get('OLLAMA_KG_PROSE_ONLY', 'false');
+    if (proseOnly !== 'true' && proseOnly !== 'false')
+      throw new Error('OLLAMA_KG_PROSE_ONLY must be true or false');
+    this.proseOnly = proseOnly === 'true';
     const revision = config.get<string>('OLLAMA_KG_MODEL_REVISION', '').trim();
     if (revision)
       this.fingerprint = createHash('sha256')
@@ -69,8 +88,12 @@ export class OllamaGraphExtractorService implements GraphExtractionProvider {
             Number(config.get('OLLAMA_KG_SEED', '42')),
             EXTRACTION_PROMPT,
             graphResponseSchema,
+            this.request.maxTokens,
             'graph-normalization-v1',
             TABLE_LOCATION_MENTION_POLICY,
+            'ollama-complete-response-v1',
+            ...(this.splitOnOverflow ? [GRAPH_OVERFLOW_POLICY] : []),
+            ...(this.proseOnly ? [GRAPH_PROSE_INPUT_POLICY] : []),
           ]),
         )
         .digest('hex');
@@ -80,16 +103,33 @@ export class OllamaGraphExtractorService implements GraphExtractionProvider {
       temperature: Number(config.get<string>('OLLAMA_KG_TEMPERATURE', '0')),
       seed: Number(config.get<string>('OLLAMA_KG_SEED', '42')),
       format: graphResponseSchema,
+      numPredict: this.request.maxTokens,
+      maxRetries: 0,
+      fetch: this.request.fetch,
     });
   }
 
   async extract(markdownChunk: string): Promise<RawGraphExtraction> {
-    const response = await this.model.invoke(
-      `${EXTRACTION_PROMPT}${markdownChunk}`,
+    const input = this.proseOnly
+      ? graphProseInput(markdownChunk)
+      : markdownChunk;
+    if (!input && this.proseOnly) return { entities: [], relations: [] };
+    return this.splitOnOverflow
+      ? recoverGraphOverflow(input, (part) => this.extractOnce(part))
+      : this.extractOnce(input);
+  }
+
+  private async extractOnce(
+    markdownChunk: string,
+  ): Promise<RawGraphExtraction> {
+    const response = await this.request.run(() =>
+      this.model.invoke(`${EXTRACTION_PROMPT}${markdownChunk}`),
     );
     if (response.response_metadata?.done_reason === 'length')
+      throw new GraphExtractionOutputLimitError();
+    if (response.response_metadata?.done !== true)
       throw new GraphExtractionParseError(
-        'graph extraction response ended at the output limit',
+        'graph extraction response lacked its completion marker',
       );
     return this.parseResponse(this.toText(response.content));
   }

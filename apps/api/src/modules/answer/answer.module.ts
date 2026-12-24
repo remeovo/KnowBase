@@ -24,6 +24,7 @@ import { AnswerRetrievalService } from './answer-retrieval.service';
 import { GraphIntentService } from './graph-intent.service';
 import { AnswerRequestBudgetService } from './answer-request-budget.service';
 import { AnswerQueryRefinementService } from './answer-query-refinement.service';
+import { AnswerDirectedContextService } from './answer-directed-context.service';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { AnswerQueryRefinementService } from './answer-query-refinement.service'
     AnswerRequestBudgetService,
     AnswerContextService,
     AnswerParentContextService,
+    AnswerDirectedContextService,
     AnswerGenerationService,
     AnswerQueryRefinementService,
     AnswerRetrievalService,

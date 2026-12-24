@@ -1,0 +1,194 @@
+{
+  "schema": "graph-public-reviewed-holdout-v1",
+  "scopeSha256": "a0a0af7b1352c6129968c96db6f26652eeefe301ab53b1cd4a6fe31e7bebfc8f",
+  "repositories": {
+    "kubernetes/kubernetes": "67a30c0adcf52bd3f56ff0893ce19966be12991f",
+    "openshift/openshift-docs": "ecbacc846b4708ae9f26bd49c61d005cc0374d11"
+  },
+  "documents": {
+    "openshift-deployment-concept": [
+      "openshift/openshift-docs",
+      "modules/deployments-kube-deployments.adoc",
+      "b05359f7ed52645e4ab1c81323b2cb1737450e4efff928cdaa8bc9b442dd863c",
+      7,
+      11
+    ],
+    "kube-replicaset-create": [
+      "kubernetes/kubernetes",
+      "pkg/controller/replicaset/replica_set.go",
+      "2c7fe6362a48f01909c7e4bbf98c0974cd537c8ef818135235bacb57941bd1fa",
+      589,
+      605
+    ],
+    "kube-object-owner-field": [
+      "kubernetes/kubernetes",
+      "staging/src/k8s.io/apimachinery/pkg/apis/meta/v1/types.go",
+      "1288e296b31cd87faad841a81a712cd7dbde4d72b877c39f136dad9373e5692f",
+      224,
+      241
+    ],
+    "kube-ingress-backend-type": [
+      "kubernetes/kubernetes",
+      "staging/src/k8s.io/api/networking/v1/types.go",
+      "02e983aa9d59d4807c1d447645bf96dae3b997aba7f58a0be6f149553a5084bd",
+      502,
+      531
+    ],
+    "kube-service-slice-sync": [
+      "kubernetes/kubernetes",
+      "pkg/controller/endpointslice/endpointslice_controller.go",
+      "d1f5ef9a43cbb0e0cd220a9a4a9037f5a161d58ab82fb7fd58956cdd591249dc",
+      378,
+      433
+    ],
+    "kube-endpoint-object-ref": [
+      "kubernetes/kubernetes",
+      "staging/src/k8s.io/endpointslice/utils.go",
+      "97117aebd2c96b4c7c6e67570539ded4dc036ac6d9382ca4dadd724c499b6a29",
+      36,
+      56
+    ],
+    "kube-rollout-steps": [
+      "kubernetes/kubernetes",
+      "pkg/controller/deployment/rolling.go",
+      "cc0cbcdeb32c13840d92fb996dd3009d7e1c5588fe03a8c5058cc19c688a358a",
+      30,
+      56
+    ]
+  },
+  "routes": {
+    "rollout-to-replicaset": {
+      "document": "openshift-deployment-concept",
+      "from": "deployment",
+      "to": "replicaset",
+      "kind": "curated-rolls-out",
+      "quote": "Kubernetes provides a first-class, native API object type in {product-title} called `Deployment`. `Deployment` objects describe the desired state of a particular component of an application as a pod template. Deployments create replica sets, which orchestrate pod lifecycles."
+    },
+    "replicaset-to-new-pod": {
+      "document": "kube-replicaset-create",
+      "from": "replicaset",
+      "to": "pod",
+      "kind": "curated-owns",
+      "quote": "err := rsc.podControl.CreatePods(ctx, rs.Namespace, &rs.Spec.Template, rs, metav1.NewControllerRef(rs, rsc.GroupVersionKind))"
+    },
+    "ingress-to-backend-service": {
+      "document": "kube-ingress-backend-type",
+      "from": "ingress",
+      "to": "service",
+      "kind": "curated-exposes",
+      "quote": "// IngressServiceBackend references a Kubernetes Service as a Backend."
+    },
+    "service-to-slice-sync": {
+      "document": "kube-service-slice-sync",
+      "from": "service",
+      "to": "endpointslice",
+      "kind": "curated-updates-discovery",
+      "quote": "err = c.reconciler.Reconcile(logger, service, pods, endpointSlices, lastChangeTriggerTime)"
+    },
+    "endpoint-to-target-pod": {
+      "document": "kube-endpoint-object-ref",
+      "from": "endpointslice",
+      "to": "pod",
+      "kind": "curated-describes-backend",
+      "quote": "// podToEndpoint returns an Endpoint object generated from a Pod, a Node, and a Service for a particular addressType."
+    }
+  },
+  "reviewed": {
+    "schema": "graph-curated-reviewed-support-v1",
+    "profiles": {
+      "rollout-ownership": {
+        "route": ["rollout-to-replicaset", "replicaset-to-new-pod"],
+        "supports": [
+          {
+            "document": "kube-object-owner-field",
+            "quote": "OwnerReferences []OwnerReference `json:\"ownerReferences,omitempty\" patchStrategy:\"merge\" patchMergeKey:\"uid\" protobuf:\"bytes,13,rep,name=ownerReferences\"`"
+          }
+        ]
+      },
+      "ingress-backend-discovery": {
+        "route": [
+          "ingress-to-backend-service",
+          "service-to-slice-sync",
+          "endpoint-to-target-pod"
+        ],
+        "supports": [
+          {
+            "document": "kube-service-slice-sync",
+            "quote": "pods, err := c.podLister.Pods(service.Namespace).List(podLabelSelector)"
+          },
+          {
+            "document": "kube-endpoint-object-ref",
+            "quote": "TargetRef: &v1.ObjectReference{"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "rollout-controller-ref-in-source",
+      "profile": "rollout-ownership",
+      "question": "Deployment 到 Pod 的滚动更新链路，新增的 Pod 直接归哪个所有者？控制器在 Pod 的哪个 metadata 字段记录这段关系？",
+      "proof": [
+        [
+          "openshift-deployment-concept",
+          "Deployments create replica sets, which orchestrate pod lifecycles."
+        ],
+        [
+          "kube-replicaset-create",
+          "metav1.NewControllerRef(rs, rsc.GroupVersionKind)"
+        ],
+        ["kube-object-owner-field", "OwnerReferences []OwnerReference"]
+      ]
+    },
+    {
+      "id": "ingress-resolve-service-backends",
+      "profile": "ingress-backend-discovery",
+      "question": "Ingress 到 Pod 的流量转发路径里，后端配置引用哪个对象？Service selector 怎样得到匹配的 Pod 并同步 EndpointSlice，Endpoint 用哪个字段指向后端对象？",
+      "proof": [
+        [
+          "kube-ingress-backend-type",
+          "IngressServiceBackend references a Kubernetes Service as a Backend."
+        ],
+        [
+          "kube-service-slice-sync",
+          "pods, err := c.podLister.Pods(service.Namespace).List(podLabelSelector)"
+        ],
+        [
+          "kube-service-slice-sync",
+          "err = c.reconciler.Reconcile(logger, service, pods, endpointSlices, lastChangeTriggerTime)"
+        ],
+        ["kube-endpoint-object-ref", "TargetRef: &v1.ObjectReference{"]
+      ]
+    },
+    {
+      "id": "dns-is-not-backend-discovery",
+      "question": "Ingress 到 Pod 的访问路径，外部客户先用 DNS 查哪个名称？",
+      "proof": []
+    },
+    {
+      "id": "readiness-is-not-ownership",
+      "question": "Deployment 到 Pod 的滚动升级链路中，Pod readiness 没过时流量会切给新实例吗？",
+      "proof": []
+    },
+    {
+      "id": "owner-mentioned-but-rollout-speed-asked",
+      "question": "Deployment 到 Pod 的滚动更新路径里，所有者我已经知道了。请告诉我新实例和旧实例的扩缩顺序，只回答扩缩步骤。",
+      "proof": [
+        [
+          "kube-rollout-steps",
+          "dc.reconcileNewReplicaSet(ctx, allRSs, newRS, d)"
+        ],
+        [
+          "kube-rollout-steps",
+          "dc.reconcileOldReplicaSets(ctx, allRSs, controller.FilterActiveReplicaSets(oldRSs), newRS, d)"
+        ]
+      ]
+    },
+    {
+      "id": "reverse-owner-not-a-forward-route",
+      "question": "Pod 到 Deployment 的路径里，滚动升级期间是 Pod 拥有 ReplicaSet 吗？",
+      "proof": []
+    }
+  ]
+}

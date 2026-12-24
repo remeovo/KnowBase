@@ -1,0 +1,56 @@
+{
+  "schema": "graph-declared-route-pilot-v1",
+  "topK": 3,
+  "documents": {
+    "OpenTelemetry agent to gateway": {
+      "source": "https://github.com/open-telemetry/opentelemetry.io/blob/144b01d103d383d1cd4660ab3304545a6bbd7ad9/content/en/docs/collector/deploy/other/agent-to-gateway/_index.md",
+      "excerpt": "Send telemetry over local networks from agents to gateways.",
+      "declaration": "Route: [telemetry.agent|AgentCollector] -forwards-to-> [telemetry.gateway|GatewayCollector]"
+    },
+    "OpenTelemetry gateway to backend": {
+      "source": "https://github.com/open-telemetry/opentelemetry.io/blob/144b01d103d383d1cd4660ab3304545a6bbd7ad9/content/en/docs/collector/deploy/gateway.md",
+      "excerpt": "The second-tier Collectors send telemetry data to one or more backends.",
+      "declaration": "Route: [telemetry.gateway|GatewayCollector] -forwards-to-> [telemetry.backend|ObservabilityBackend]"
+    },
+    "Airflow task logs in S3": {
+      "source": "https://github.com/apache/airflow/blob/e01130d4017cb834d9ba3e9fcea604f56f2255e1/providers/amazon/docs/logging/s3-task-handler.rst",
+      "excerpt": "Remote logging to Amazon S3 uses an existing Airflow connection to read or write logs.",
+      "declaration": "Route: [tasklogs.airflow|AirflowTaskLogs] -archives-to-> [tasklogs.bucket|AmazonS3Bucket]"
+    },
+    "Amazon S3 Lifecycle archival tier": {
+      "source": "https://github.com/awsdocs/amazon-s3-userguide/blob/cc53dd6a44d3aa1d654e6d3705a0a7550f20fd2a/doc_source/lifecycle-transition-general-considerations.md",
+      "excerpt": "You might want to archive objects that you don't need to access in real time to the S3 Glacier Flexible Retrieval storage class.",
+      "declaration": "Route: [tasklogs.bucket|AmazonS3Bucket] -archives-to-> [tasklogs.glacier|GlacierFlexibleRetrieval]"
+    }
+  },
+  "flows": [
+    {
+      "id": "telemetry-egress",
+      "question": "In the OpenTelemetry agent-to-gateway deployment with the final Collector at the gateway, how does telemetry get from the host agent to the external observability backend?",
+      "textQualifier": "AgentCollector to ObservabilityBackend, forwards-to, OpenTelemetry telemetry gateway",
+      "request": {
+        "fromId": "telemetry.agent",
+        "toId": "telemetry.backend",
+        "kind": "forwards-to"
+      },
+      "documents": [
+        "OpenTelemetry agent to gateway",
+        "OpenTelemetry gateway to backend"
+      ]
+    },
+    {
+      "id": "task-log-retention",
+      "question": "With Airflow remote logging and an S3 Lifecycle rule configured for the task-log prefix, how do task logs reach Glacier Flexible Retrieval, and what stores them before the transition?",
+      "textQualifier": "AirflowTaskLogs to GlacierFlexibleRetrieval, archives-to, Amazon S3 task log retention",
+      "request": {
+        "fromId": "tasklogs.airflow",
+        "toId": "tasklogs.glacier",
+        "kind": "archives-to"
+      },
+      "documents": [
+        "Airflow task logs in S3",
+        "Amazon S3 Lifecycle archival tier"
+      ]
+    }
+  ]
+}
