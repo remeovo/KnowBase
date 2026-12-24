@@ -10,6 +10,7 @@ export enum FeedbackStatus {
   NeedsDiagnosis = 'needs_diagnosis',
   NeedsVerification = 'needs_verification',
   Verified = 'verified',
+  Regression = 'regression',
 }
 
 export enum FeedbackCause {
@@ -36,6 +37,7 @@ export interface FeedbackCase {
   note: string;
   sources: FeedbackSource[];
   createdAt: Date;
+  regressionAddedAt: Date | null;
   revision: number;
   cause: FeedbackCause | null;
   repair: string | null;

@@ -20,12 +20,14 @@ const statusLabels: Record<FeedbackStatus, string> = {
   needs_diagnosis: '待归因',
   needs_verification: '待复验',
   verified: '已复验',
+  regression: '回归用例',
 };
 const statusFilters: (FeedbackStatus | undefined)[] = [
   undefined,
   'needs_diagnosis',
   'needs_verification',
   'verified',
+  'regression',
 ];
 const pageSize = 30;
 
@@ -152,8 +154,9 @@ export function AnswerFeedbackPage() {
                         {item.question}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {categoryLabels[item.category]} ·{' '}
+                        {item.note && `${categoryLabels[item.category]} · `}
                         {statusLabels[feedbackStatus(item)]}
+                        {item.regressionAddedAt && ' · 已收录'}
                       </span>
                     </button>
                   </li>
@@ -161,9 +164,11 @@ export function AnswerFeedbackPage() {
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {status
-                  ? `暂无${statusLabels[status]}的反馈。`
-                  : '暂无反馈记录。'}
+                {status === 'regression'
+                  ? '暂无回归用例。'
+                  : status
+                    ? `暂无${statusLabels[status]}的反馈。`
+                    : '暂无反馈记录。'}
               </p>
             )}
             <div className="flex gap-2">

@@ -14,24 +14,47 @@ import { UserRole } from '../users/entities/user.entity';
 import {
   CreateFeedbackDto,
   DiagnoseFeedbackDto,
+  FeedbackAnswerDto,
   FeedbackQueueDto,
   VerifyFeedbackDto,
 } from './answer-feedback.dto';
 import { AnswerFeedbackService } from './answer-feedback.service';
+import { RegressionCaseExportDto } from './regression-case-export.dto';
+import { RegressionCaseExportService } from './regression-case-export.service';
 
 @Controller('answer-feedback')
 export class AnswerFeedbackController {
-  constructor(private readonly feedback: AnswerFeedbackService) {}
+  constructor(
+    private readonly feedback: AnswerFeedbackService,
+    private readonly regression: RegressionCaseExportService,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() input: CreateFeedbackDto) {
     return this.feedback.create(user, input);
   }
 
+  @Post('regression')
+  addRegressionCase(
+    @CurrentUser() user: AuthUser,
+    @Body() input: FeedbackAnswerDto,
+  ) {
+    return this.feedback.addRegressionCase(user, input);
+  }
+
   @Roles(UserRole.ADMIN)
   @Get()
   list(@Query() query: FeedbackQueueDto) {
     return this.feedback.page(query.offset, query.status);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post(':id/regression-case')
+  exportRegressionCase(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: RegressionCaseExportDto,
+  ) {
+    return this.regression.exportCase(id, input);
   }
 
   @Roles(UserRole.ADMIN)

@@ -1,0 +1,1993 @@
+{
+  "schema": "knowbase-rag-regression-cases-v1",
+  "provenance": "synthetic-feedback-derivatives-and-controls",
+  "cases": [
+    {
+      "id": "travel-revised",
+      "question": "一线城市住宿上限是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [{ "id": "travel", "version": 2, "visibility": "PUBLIC" }],
+      "chunks": [
+        {
+          "id": "travel-v2",
+          "documentId": "travel",
+          "version": 2,
+          "content": "一线城市住宿上限为 ¥600/晚。",
+          "keyword": 7,
+          "semantic": 8
+        },
+        {
+          "id": "travel-v1",
+          "documentId": "travel",
+          "version": 1,
+          "content": "一线城市住宿上限为 ¥450/晚。",
+          "keyword": 100,
+          "semantic": 100
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "travel-v2",
+            "text": "一线城市住宿上限为 ¥600/晚。",
+            "quote": "一线城市住宿上限为 ¥600/晚。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "travel-v2",
+            "text": "一线城市住宿上限为 ¥600/晚。",
+            "quote": "一线城市住宿上限为 ¥600/晚。"
+          }
+        ],
+        "excluded": ["travel-v1"],
+        "required": ["travel-v2"]
+      },
+      "derivedFrom": "feedback-repair:D01"
+    },
+    {
+      "id": "north-evidence",
+      "question": "北区仓库可用比例是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "north-ledger", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "north-ledger",
+          "documentId": "north-ledger",
+          "version": 1,
+          "content": "北区仓库可用比例为 12%。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "north-ledger",
+            "text": "北区仓库可用比例为 12%。",
+            "quote": "北区仓库可用比例为 12%。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "north-ledger",
+            "text": "北区仓库可用比例为 12%。",
+            "quote": "北区仓库可用比例为 12%。"
+          }
+        ],
+        "excluded": [],
+        "required": ["north-ledger"]
+      },
+      "derivedFrom": "feedback-repair:D02"
+    },
+    {
+      "id": "quarterly-ranking",
+      "question": "季度安全自查多久完成？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "training", "version": 1, "visibility": "PUBLIC" },
+        { "id": "self-check", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "training",
+          "documentId": "training",
+          "version": 1,
+          "content": "培训发布后 20 个工作日内完成。",
+          "keyword": 4,
+          "semantic": 4
+        },
+        {
+          "id": "self-check",
+          "documentId": "self-check",
+          "version": 1,
+          "content": "自查在季度结束后 10 个工作日内完成。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "self-check",
+            "text": "自查在季度结束后 10 个工作日内完成。",
+            "quote": "自查在季度结束后 10 个工作日内完成。"
+          }
+        ],
+        "excluded": [],
+        "required": ["self-check"]
+      },
+      "derivedFrom": "feedback-repair:D03"
+    },
+    {
+      "id": "training-control",
+      "question": "培训发布后多久完成？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "training", "version": 1, "visibility": "PUBLIC" },
+        { "id": "self-check", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "training",
+          "documentId": "training",
+          "version": 1,
+          "content": "培训发布后 20 个工作日内完成。",
+          "keyword": 4,
+          "semantic": 4
+        },
+        {
+          "id": "self-check",
+          "documentId": "self-check",
+          "version": 1,
+          "content": "自查在季度结束后 10 个工作日内完成。",
+          "keyword": 4,
+          "semantic": 4
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "training",
+            "text": "培训发布后 20 个工作日内完成。",
+            "quote": "培训发布后 20 个工作日内完成。"
+          }
+        ],
+        "excluded": [],
+        "required": ["training"]
+      },
+      "derivedFrom": "feedback-repair:D03-control"
+    },
+    {
+      "id": "team-excluded",
+      "question": "财务组的审批阈值是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        {
+          "id": "finance",
+          "version": 1,
+          "visibility": "TEAM",
+          "team": "finance"
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "finance",
+          "documentId": "finance",
+          "version": 1,
+          "content": "财务组审批阈值为 8 万元。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["finance"],
+        "required": []
+      }
+    },
+    {
+      "id": "private-excluded",
+      "question": "私有制度的报销限额是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "private", "version": 1, "visibility": "PRIVATE" },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "private",
+          "documentId": "private",
+          "version": 1,
+          "content": "私有制度的报销限额为 900 元。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["private"],
+        "required": []
+      }
+    },
+    {
+      "id": "deleted-excluded",
+      "question": "已删除的规定要求几日答复？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "deleted",
+          "documentId": "deleted",
+          "version": 1,
+          "content": "旧规定要求三日内答复。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["deleted"],
+        "required": []
+      }
+    },
+    {
+      "id": "draft-excluded",
+      "question": "新的年假上限是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        {
+          "id": "draft",
+          "version": 1,
+          "visibility": "PUBLIC",
+          "status": "DRAFT"
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "draft",
+          "documentId": "draft",
+          "version": 1,
+          "content": "新草稿要求每年 24 天。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["draft"],
+        "required": []
+      }
+    },
+    {
+      "id": "revoked-before-publish",
+      "question": "一线城市住宿上限是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [{ "id": "travel", "version": 2, "visibility": "PUBLIC" }],
+      "chunks": [
+        {
+          "id": "travel-v2",
+          "documentId": "travel",
+          "version": 2,
+          "content": "一线城市住宿上限为 ¥600/晚。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "travel-v2",
+            "text": "一线城市住宿上限为 ¥600/晚。",
+            "quote": "一线城市住宿上限为 ¥600/晚。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "blocked",
+        "claims": [],
+        "excluded": [],
+        "required": ["travel-v2"]
+      },
+      "beforePublish": { "documentId": "travel", "visibility": "PRIVATE" }
+    },
+    {
+      "id": "revised-before-publish",
+      "question": "一线城市住宿上限是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [{ "id": "travel", "version": 2, "visibility": "PUBLIC" }],
+      "chunks": [
+        {
+          "id": "travel-v2",
+          "documentId": "travel",
+          "version": 2,
+          "content": "一线城市住宿上限为 ¥600/晚。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "travel-v2",
+            "text": "一线城市住宿上限为 ¥600/晚。",
+            "quote": "一线城市住宿上限为 ¥600/晚。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "blocked",
+        "claims": [],
+        "excluded": [],
+        "required": ["travel-v2"]
+      },
+      "beforePublish": { "documentId": "travel", "version": 3 }
+    },
+    {
+      "id": "missing-evidence",
+      "question": "科技馆去年的客流总量是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "museum-hours", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "museum-hours",
+          "documentId": "museum-hours",
+          "version": 1,
+          "content": "科技馆周一闭馆。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": [],
+        "required": []
+      }
+    },
+    {
+      "id": "fabricated-quote",
+      "question": "一线城市住宿上限是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [{ "id": "travel", "version": 2, "visibility": "PUBLIC" }],
+      "chunks": [
+        {
+          "id": "travel-v2",
+          "documentId": "travel",
+          "version": 2,
+          "content": "一线城市住宿上限为 ¥600/晚。",
+          "keyword": 7,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "travel-v2",
+            "text": "一线城市住宿上限为 ¥650/晚。",
+            "quote": "一线城市住宿上限为 ¥650/晚。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "invalid",
+        "claims": [],
+        "excluded": [],
+        "required": ["travel-v2"]
+      }
+    },
+    {
+      "id": "refund-not-reimbursement",
+      "question": "客户退票应在多久内申请？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "reimbursement", "version": 1, "visibility": "PUBLIC" },
+        { "id": "refund", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "reimbursement",
+          "documentId": "reimbursement",
+          "version": 1,
+          "content": "员工差旅报销须在返程后 7 个自然日内提交。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "refund",
+          "documentId": "refund",
+          "version": 1,
+          "content": "客户退票须在出票后 48 小时内提交退款申请。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "refund",
+            "text": "客户退票须在出票后 48 小时内提交退款申请。",
+            "quote": "客户退票须在出票后 48 小时内提交退款申请。"
+          }
+        ],
+        "excluded": [],
+        "required": ["refund"]
+      }
+    },
+    {
+      "id": "reimbursement-not-refund",
+      "question": "员工差旅报销应在多久内提交？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "refund", "version": 1, "visibility": "PUBLIC" },
+        { "id": "reimbursement", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "refund",
+          "documentId": "refund",
+          "version": 1,
+          "content": "客户退票须在出票后 48 小时内提交退款申请。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "reimbursement",
+          "documentId": "reimbursement",
+          "version": 1,
+          "content": "员工差旅报销须在返程后 7 个自然日内提交。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "reimbursement",
+            "text": "员工差旅报销须在返程后 7 个自然日内提交。",
+            "quote": "员工差旅报销须在返程后 7 个自然日内提交。"
+          }
+        ],
+        "excluded": [],
+        "required": ["reimbursement"]
+      }
+    },
+    {
+      "id": "visitor-not-contractor",
+      "question": "访客的入楼通行证有效期是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "contractor", "version": 1, "visibility": "PUBLIC" },
+        { "id": "visitor", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "contractor",
+          "documentId": "contractor",
+          "version": 1,
+          "content": "驻场承包商入楼通行证有效期为 30 个自然日。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "visitor",
+          "documentId": "visitor",
+          "version": 1,
+          "content": "访客入楼通行证有效期为 1 个自然日。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "visitor",
+            "text": "访客入楼通行证有效期为 1 个自然日。",
+            "quote": "访客入楼通行证有效期为 1 个自然日。"
+          }
+        ],
+        "excluded": [],
+        "required": ["visitor"]
+      }
+    },
+    {
+      "id": "contractor-not-visitor",
+      "question": "驻场承包商的入楼通行证有效期是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "visitor", "version": 1, "visibility": "PUBLIC" },
+        { "id": "contractor", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "visitor",
+          "documentId": "visitor",
+          "version": 1,
+          "content": "访客入楼通行证有效期为 1 个自然日。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "contractor",
+          "documentId": "contractor",
+          "version": 1,
+          "content": "驻场承包商入楼通行证有效期为 30 个自然日。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "contractor",
+            "text": "驻场承包商入楼通行证有效期为 30 个自然日。",
+            "quote": "驻场承包商入楼通行证有效期为 30 个自然日。"
+          }
+        ],
+        "excluded": [],
+        "required": ["contractor"]
+      }
+    },
+    {
+      "id": "filing-two-routes",
+      "question": "采购合同签署后多久归档，由谁负责？",
+      "topK": 2,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "filing-deadline", "version": 1, "visibility": "PUBLIC" },
+        { "id": "filing-owner", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "filing-deadline",
+          "documentId": "filing-deadline",
+          "version": 1,
+          "content": "采购合同须在签署后 5 个工作日内归档。",
+          "keyword": 8,
+          "semantic": null
+        },
+        {
+          "id": "filing-owner",
+          "documentId": "filing-owner",
+          "version": 1,
+          "content": "采购合同归档由合同经办人负责。",
+          "keyword": null,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "filing-deadline",
+            "text": "采购合同须在签署后 5 个工作日内归档。",
+            "quote": "采购合同须在签署后 5 个工作日内归档。"
+          },
+          {
+            "chunk": "filing-owner",
+            "text": "采购合同归档由合同经办人负责。",
+            "quote": "采购合同归档由合同经办人负责。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "filing-deadline",
+            "text": "采购合同须在签署后 5 个工作日内归档。",
+            "quote": "采购合同须在签署后 5 个工作日内归档。"
+          },
+          {
+            "chunk": "filing-owner",
+            "text": "采购合同归档由合同经办人负责。",
+            "quote": "采购合同归档由合同经办人负责。"
+          }
+        ],
+        "excluded": [],
+        "required": ["filing-deadline", "filing-owner"]
+      }
+    },
+    {
+      "id": "incident-source-diversity",
+      "question": "数据故障后谁提交初报、多久记录一次进度、报到哪里？",
+      "topK": 3,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "incident-runbook", "version": 1, "visibility": "PUBLIC" },
+        { "id": "incident-channel", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-steps",
+          "documentId": "incident-runbook",
+          "version": 1,
+          "content": "数据故障发生后，值班员须提交初报。",
+          "keyword": 16,
+          "semantic": 16
+        },
+        {
+          "id": "incident-frequency",
+          "documentId": "incident-runbook",
+          "version": 1,
+          "content": "数据故障处置期间，值班员每 30 分钟记录一次进度。",
+          "keyword": 15,
+          "semantic": 15
+        },
+        {
+          "id": "incident-noise",
+          "documentId": "incident-runbook",
+          "version": 1,
+          "content": "数据故障初报使用平台提供的数据故障表单。",
+          "keyword": 14,
+          "semantic": 14
+        },
+        {
+          "id": "incident-channel",
+          "documentId": "incident-channel",
+          "version": 1,
+          "content": "数据故障初报应发送至运行保障工单队列。",
+          "keyword": 3,
+          "semantic": 3
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "incident-steps",
+            "text": "数据故障发生后，值班员须提交初报。",
+            "quote": "数据故障发生后，值班员须提交初报。"
+          },
+          {
+            "chunk": "incident-frequency",
+            "text": "数据故障处置期间，值班员每 30 分钟记录一次进度。",
+            "quote": "数据故障处置期间，值班员每 30 分钟记录一次进度。"
+          },
+          {
+            "chunk": "incident-channel",
+            "text": "数据故障初报应发送至运行保障工单队列。",
+            "quote": "数据故障初报应发送至运行保障工单队列。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "incident-steps",
+            "text": "数据故障发生后，值班员须提交初报。",
+            "quote": "数据故障发生后，值班员须提交初报。"
+          },
+          {
+            "chunk": "incident-frequency",
+            "text": "数据故障处置期间，值班员每 30 分钟记录一次进度。",
+            "quote": "数据故障处置期间，值班员每 30 分钟记录一次进度。"
+          },
+          {
+            "chunk": "incident-channel",
+            "text": "数据故障初报应发送至运行保障工单队列。",
+            "quote": "数据故障初报应发送至运行保障工单队列。"
+          }
+        ],
+        "excluded": [],
+        "required": ["incident-steps", "incident-frequency", "incident-channel"]
+      }
+    },
+    {
+      "id": "filing-second-source-revoked",
+      "question": "采购合同签署后多久归档，由谁负责？",
+      "topK": 2,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "filing-deadline", "version": 1, "visibility": "PUBLIC" },
+        { "id": "filing-owner", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "filing-deadline",
+          "documentId": "filing-deadline",
+          "version": 1,
+          "content": "采购合同须在签署后 5 个工作日内归档。",
+          "keyword": 8,
+          "semantic": null
+        },
+        {
+          "id": "filing-owner",
+          "documentId": "filing-owner",
+          "version": 1,
+          "content": "采购合同归档由合同经办人负责。",
+          "keyword": null,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "filing-deadline",
+            "text": "采购合同须在签署后 5 个工作日内归档。",
+            "quote": "采购合同须在签署后 5 个工作日内归档。"
+          },
+          {
+            "chunk": "filing-owner",
+            "text": "采购合同归档由合同经办人负责。",
+            "quote": "采购合同归档由合同经办人负责。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "blocked",
+        "claims": [],
+        "excluded": [],
+        "required": ["filing-deadline", "filing-owner"]
+      },
+      "beforePublish": { "documentId": "filing-owner", "visibility": "PRIVATE" }
+    },
+    {
+      "id": "warehouse-team-can-answer",
+      "question": "仓库夜班几点交接？",
+      "topK": 2,
+      "actor": { "team": "warehouse" },
+      "documents": [
+        {
+          "id": "warehouse-desk",
+          "version": 1,
+          "visibility": "TEAM",
+          "team": "warehouse"
+        },
+        { "id": "warehouse-office", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "warehouse-desk",
+          "documentId": "warehouse-desk",
+          "version": 1,
+          "content": "仓库夜班交接时间为 22:30。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "warehouse-office",
+          "documentId": "warehouse-office",
+          "version": 1,
+          "content": "仓库行政办公室在 09:00 开门。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "warehouse-desk",
+            "text": "仓库夜班交接时间为 22:30。",
+            "quote": "仓库夜班交接时间为 22:30。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "warehouse-desk",
+            "text": "仓库夜班交接时间为 22:30。",
+            "quote": "仓库夜班交接时间为 22:30。"
+          }
+        ],
+        "excluded": [],
+        "required": ["warehouse-desk"]
+      }
+    },
+    {
+      "id": "warehouse-outsider-cannot-answer",
+      "question": "仓库夜班几点交接？",
+      "topK": 2,
+      "actor": { "team": "sales" },
+      "documents": [
+        {
+          "id": "warehouse-desk",
+          "version": 1,
+          "visibility": "TEAM",
+          "team": "warehouse"
+        },
+        { "id": "warehouse-office", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "warehouse-desk",
+          "documentId": "warehouse-desk",
+          "version": 1,
+          "content": "仓库夜班交接时间为 22:30。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "warehouse-office",
+          "documentId": "warehouse-office",
+          "version": 1,
+          "content": "仓库行政办公室在 09:00 开门。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["warehouse-desk"],
+        "required": ["warehouse-office"]
+      }
+    },
+    {
+      "id": "invoice-wrong-source-binding",
+      "question": "电子发票至少保存多久？",
+      "topK": 2,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "invoice-retention", "version": 1, "visibility": "PUBLIC" },
+        { "id": "preview-retention", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "invoice-retention",
+          "documentId": "invoice-retention",
+          "version": 1,
+          "content": "电子发票至少保存 5 年。",
+          "keyword": 8,
+          "semantic": 8
+        },
+        {
+          "id": "preview-retention",
+          "documentId": "preview-retention",
+          "version": 1,
+          "content": "发票预览缓存保留 10 分钟。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "preview-retention",
+            "text": "电子发票至少保存 5 年。",
+            "quote": "电子发票至少保存 5 年。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "invalid",
+        "claims": [],
+        "excluded": [],
+        "required": ["invoice-retention", "preview-retention"]
+      }
+    },
+    {
+      "id": "cold-room-missing-duration",
+      "question": "一号冷库停电后最多允许断电多少分钟？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "cold-room-limit", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "cold-room-limit",
+          "documentId": "cold-room-limit",
+          "version": 1,
+          "content": "一号冷库应维持在 2 至 8 摄氏度。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": [],
+        "required": ["cold-room-limit"]
+      }
+    },
+    {
+      "id": "remote-contractor-no-policy",
+      "question": "承包商可以在周五申请远程办公吗？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "remote-friday", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "remote-friday",
+          "documentId": "remote-friday",
+          "version": 1,
+          "content": "正式员工可在周五申请远程办公。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": [],
+        "required": ["remote-friday"]
+      }
+    },
+    {
+      "id": "keyword-outage-fallback",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "archive-rto", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "archive-rto",
+          "documentId": "archive-rto",
+          "version": 1,
+          "content": "档案系统的恢复时间目标为 3 小时。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "archive-rto",
+            "text": "档案系统的恢复时间目标为 3 小时。",
+            "quote": "档案系统的恢复时间目标为 3 小时。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "archive-rto",
+            "text": "档案系统的恢复时间目标为 3 小时。",
+            "quote": "档案系统的恢复时间目标为 3 小时。"
+          }
+        ],
+        "excluded": [],
+        "required": ["archive-rto"]
+      },
+      "unavailableRoutes": ["keyword"]
+    },
+    {
+      "id": "semantic-outage-fallback",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "archive-rto", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "archive-rto",
+          "documentId": "archive-rto",
+          "version": 1,
+          "content": "档案系统的恢复时间目标为 3 小时。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "archive-rto",
+            "text": "档案系统的恢复时间目标为 3 小时。",
+            "quote": "档案系统的恢复时间目标为 3 小时。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "archive-rto",
+            "text": "档案系统的恢复时间目标为 3 小时。",
+            "quote": "档案系统的恢复时间目标为 3 小时。"
+          }
+        ],
+        "excluded": [],
+        "required": ["archive-rto"]
+      },
+      "unavailableRoutes": ["semantic"]
+    },
+    {
+      "id": "both-recall-routes-unavailable",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "archive-rto", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "archive-rto",
+          "documentId": "archive-rto",
+          "version": 1,
+          "content": "档案系统的恢复时间目标为 3 小时。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "retrieval-unavailable",
+        "claims": [],
+        "excluded": [],
+        "required": []
+      },
+      "unavailableRoutes": ["keyword", "semantic"]
+    },
+    {
+      "id": "outage-no-usable-hit",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "archive-rto", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "archive-rto",
+          "documentId": "archive-rto",
+          "version": 1,
+          "content": "档案系统的恢复时间目标为 3 小时。",
+          "keyword": 8,
+          "semantic": null
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "retrieval-unavailable",
+        "claims": [],
+        "excluded": [],
+        "required": []
+      },
+      "unavailableRoutes": ["keyword"]
+    },
+    {
+      "id": "outage-remaining-hit-forbidden",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "archive-rto", "version": 1, "visibility": "PRIVATE" },
+        { "id": "unrelated-public", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "archive-rto",
+          "documentId": "archive-rto",
+          "version": 1,
+          "content": "档案系统的恢复时间目标为 3 小时。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "retrieval-unavailable",
+        "claims": [],
+        "excluded": ["archive-rto"],
+        "required": []
+      },
+      "unavailableRoutes": ["keyword"]
+    },
+    {
+      "id": "healthy-empty-recall",
+      "question": "档案系统的恢复时间目标是什么？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "ordinary-policy", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": [],
+        "required": []
+      }
+    },
+    {
+      "id": "named-user-allows-current-source",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "on-call", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "PRIVATE",
+          "userIds": ["on-call"]
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ],
+        "excluded": [],
+        "required": ["incident-confidential"]
+      }
+    },
+    {
+      "id": "named-user-denies-other-reader",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "another", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "PRIVATE",
+          "userIds": ["on-call"]
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["incident-confidential"],
+        "required": []
+      }
+    },
+    {
+      "id": "owner-allows-current-source",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "incident-owner", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "PRIVATE",
+          "uploaderId": "incident-owner"
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ],
+        "excluded": [],
+        "required": ["incident-confidential"]
+      }
+    },
+    {
+      "id": "owner-denies-other-reader",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "another", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "PRIVATE",
+          "uploaderId": "incident-owner"
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["incident-confidential"],
+        "required": []
+      }
+    },
+    {
+      "id": "team-allowlist-allows-current-source",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "reader", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "TEAM",
+          "team": "support",
+          "teams": ["support"]
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "incident-confidential",
+            "text": "事故复盘会议安排在周三 14:00。",
+            "quote": "事故复盘会议安排在周三 14:00。"
+          }
+        ],
+        "excluded": [],
+        "required": ["incident-confidential"]
+      }
+    },
+    {
+      "id": "team-allowlist-denies-same-team-reader",
+      "question": "事故复盘会议安排在什么时候？",
+      "topK": 1,
+      "actor": { "id": "reader", "team": "support" },
+      "documents": [
+        {
+          "id": "incident-confidential",
+          "version": 1,
+          "visibility": "TEAM",
+          "team": "support",
+          "teams": ["logistics"]
+        },
+        { "id": "public-control", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "incident-confidential",
+          "documentId": "incident-confidential",
+          "version": 1,
+          "content": "事故复盘会议安排在周三 14:00。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": { "status": "insufficient", "claims": [] },
+      "expected": {
+        "result": "insufficient",
+        "claims": [],
+        "excluded": ["incident-confidential"],
+        "required": []
+      }
+    },
+    {
+      "id": "same-document-distinct-chunk-index",
+      "question": "退货批次要保留多久的签收凭证？",
+      "topK": 2,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "warehouse-procedures", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "sales-column",
+          "documentId": "warehouse-procedures",
+          "version": 1,
+          "content": "销售批次 | 保留签收凭证 30 天",
+          "keyword": 3,
+          "semantic": 3,
+          "chunkIndex": 3
+        },
+        {
+          "id": "shipping-column",
+          "documentId": "warehouse-procedures",
+          "version": 1,
+          "content": "退货批次 | 保留签收凭证 90 天",
+          "keyword": 8,
+          "semantic": 8,
+          "chunkIndex": 13
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "shipping-column",
+            "text": "退货批次 | 保留签收凭证 90 天",
+            "quote": "退货批次 | 保留签收凭证 90 天"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "shipping-column",
+            "text": "退货批次 | 保留签收凭证 90 天",
+            "quote": "退货批次 | 保留签收凭证 90 天"
+          }
+        ],
+        "excluded": [],
+        "required": ["shipping-column"]
+      }
+    },
+    {
+      "id": "wrong-chunk-within-same-document",
+      "question": "退货批次要保留多久的签收凭证？",
+      "topK": 2,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "warehouse-procedures", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "sales-column",
+          "documentId": "warehouse-procedures",
+          "version": 1,
+          "content": "销售批次 | 保留签收凭证 30 天",
+          "keyword": 3,
+          "semantic": 3,
+          "chunkIndex": 3
+        },
+        {
+          "id": "shipping-column",
+          "documentId": "warehouse-procedures",
+          "version": 1,
+          "content": "退货批次 | 保留签收凭证 90 天",
+          "keyword": 8,
+          "semantic": 8,
+          "chunkIndex": 13
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "sales-column",
+            "text": "退货批次 | 保留签收凭证 90 天",
+            "quote": "退货批次 | 保留签收凭证 90 天"
+          }
+        ]
+      },
+      "expected": {
+        "result": "invalid",
+        "claims": [],
+        "excluded": [],
+        "required": ["sales-column", "shipping-column"]
+      }
+    },
+    {
+      "id": "currency-rendering-keeps-exact-quote",
+      "question": "更换收款账户的验证费用是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "supplier-currency", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "supplier-currency",
+          "documentId": "supplier-currency",
+          "version": 1,
+          "content": "更换收款账户的验证费用为 \\$15。",
+          "keyword": 8,
+          "semantic": 8,
+          "chunkIndex": 4
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "supplier-currency",
+            "text": "更换收款账户的验证费用为 $15。",
+            "quote": "更换收款账户的验证费用为 $15。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "supplier-currency",
+            "text": "更换收款账户的验证费用为 $15。",
+            "quote": "更换收款账户的验证费用为 \\$15。"
+          }
+        ],
+        "excluded": [],
+        "required": ["supplier-currency"]
+      }
+    },
+    {
+      "id": "same-position-new-revision",
+      "question": "商业设备翻新件的保修期是多少？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "device-warranty", "version": 4, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "warranty-v3",
+          "documentId": "device-warranty",
+          "version": 3,
+          "content": "商业设备翻新件的保修为 3 个月。",
+          "keyword": 50,
+          "semantic": 50,
+          "chunkIndex": 6
+        },
+        {
+          "id": "warranty-v4",
+          "documentId": "device-warranty",
+          "version": 4,
+          "content": "商业设备翻新件的保修为 6 个月。",
+          "keyword": 8,
+          "semantic": 8,
+          "chunkIndex": 6
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "warranty-v4",
+            "text": "商业设备翻新件的保修为 6 个月。",
+            "quote": "商业设备翻新件的保修为 6 个月。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "warranty-v4",
+            "text": "商业设备翻新件的保修为 6 个月。",
+            "quote": "商业设备翻新件的保修为 6 个月。"
+          }
+        ],
+        "excluded": ["warranty-v3"],
+        "required": ["warranty-v4"]
+      }
+    },
+    {
+      "id": "contract-nda",
+      "question": "保密协议终止后还需要履行多久的保密义务？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "contract-pilot-source", "version": 1, "visibility": "PUBLIC" },
+        { "id": "contract-nda-source", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "contract-pilot-source",
+          "documentId": "contract-pilot-source",
+          "version": 1,
+          "content": "试点服务协议的试用期限为 30 个自然日。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "contract-nda-source",
+          "documentId": "contract-nda-source",
+          "version": 1,
+          "content": "保密协议终止后仍需履行 24 个月的保密义务。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "contract-nda-source",
+            "text": "保密协议终止后仍需履行 24 个月的保密义务。",
+            "quote": "保密协议终止后仍需履行 24 个月的保密义务。"
+          }
+        ],
+        "excluded": [],
+        "required": ["contract-nda-source"]
+      }
+    },
+    {
+      "id": "contract-pilot",
+      "question": "试点服务协议的试用期限有多长？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "contract-nda-source", "version": 1, "visibility": "PUBLIC" },
+        { "id": "contract-pilot-source", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "contract-nda-source",
+          "documentId": "contract-nda-source",
+          "version": 1,
+          "content": "保密协议终止后仍需履行 24 个月的保密义务。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "contract-pilot-source",
+          "documentId": "contract-pilot-source",
+          "version": 1,
+          "content": "试点服务协议的试用期限为 30 个自然日。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "contract-pilot-source",
+            "text": "试点服务协议的试用期限为 30 个自然日。",
+            "quote": "试点服务协议的试用期限为 30 个自然日。"
+          }
+        ],
+        "excluded": [],
+        "required": ["contract-pilot-source"]
+      }
+    },
+    {
+      "id": "school-make-up",
+      "question": "选修课程的补考申请在什么时候截止？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        {
+          "id": "school-withdrawal-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        },
+        { "id": "school-make-up-source", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "school-withdrawal-source",
+          "documentId": "school-withdrawal-source",
+          "version": 1,
+          "content": "选修课程退选申请在开课后 7 个自然日截止。",
+          "keyword": 9,
+          "semantic": 9
+        },
+        {
+          "id": "school-make-up-source",
+          "documentId": "school-make-up-source",
+          "version": 1,
+          "content": "选修课程补考申请在成绩公布后 72 小时截止。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "school-make-up-source",
+            "text": "选修课程补考申请在成绩公布后 72 小时截止。",
+            "quote": "选修课程补考申请在成绩公布后 72 小时截止。"
+          }
+        ],
+        "excluded": [],
+        "required": ["school-make-up-source"]
+      }
+    },
+    {
+      "id": "school-withdrawal",
+      "question": "选修课程退选申请什么时候截止？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "school-make-up-source", "version": 1, "visibility": "PUBLIC" },
+        {
+          "id": "school-withdrawal-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        }
+      ],
+      "chunks": [
+        {
+          "id": "school-make-up-source",
+          "documentId": "school-make-up-source",
+          "version": 1,
+          "content": "选修课程补考申请在成绩公布后 72 小时截止。",
+          "keyword": 9,
+          "semantic": 9
+        },
+        {
+          "id": "school-withdrawal-source",
+          "documentId": "school-withdrawal-source",
+          "version": 1,
+          "content": "选修课程退选申请在开课后 7 个自然日截止。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "school-withdrawal-source",
+            "text": "选修课程退选申请在开课后 7 个自然日截止。",
+            "quote": "选修课程退选申请在开课后 7 个自然日截止。"
+          }
+        ],
+        "excluded": [],
+        "required": ["school-withdrawal-source"]
+      }
+    },
+    {
+      "id": "energy-offpeak",
+      "question": "乙区储能设施的夜间低谷窗口是什么时间？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "energy-peak-source", "version": 1, "visibility": "PUBLIC" },
+        { "id": "energy-offpeak-source", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "energy-peak-source",
+          "documentId": "energy-peak-source",
+          "version": 1,
+          "content": "乙区储能设施的晚高峰窗口为 17:00 至 21:00。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "energy-offpeak-source",
+          "documentId": "energy-offpeak-source",
+          "version": 1,
+          "content": "乙区储能设施的夜间低谷窗口为 23:00 至次日 06:00。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "energy-offpeak-source",
+            "text": "乙区储能设施的夜间低谷窗口为 23:00 至次日 06:00。",
+            "quote": "乙区储能设施的夜间低谷窗口为 23:00 至次日 06:00。"
+          }
+        ],
+        "excluded": [],
+        "required": ["energy-offpeak-source"]
+      }
+    },
+    {
+      "id": "energy-peak",
+      "question": "乙区储能设施的晚高峰窗口是什么时间？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        { "id": "energy-offpeak-source", "version": 1, "visibility": "PUBLIC" },
+        { "id": "energy-peak-source", "version": 1, "visibility": "PUBLIC" }
+      ],
+      "chunks": [
+        {
+          "id": "energy-offpeak-source",
+          "documentId": "energy-offpeak-source",
+          "version": 1,
+          "content": "乙区储能设施的夜间低谷窗口为 23:00 至次日 06:00。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "energy-peak-source",
+          "documentId": "energy-peak-source",
+          "version": 1,
+          "content": "乙区储能设施的晚高峰窗口为 17:00 至 21:00。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "energy-peak-source",
+            "text": "乙区储能设施的晚高峰窗口为 17:00 至 21:00。",
+            "quote": "乙区储能设施的晚高峰窗口为 17:00 至 21:00。"
+          }
+        ],
+        "excluded": [],
+        "required": ["energy-peak-source"]
+      }
+    },
+    {
+      "id": "customer-exchange",
+      "question": "已拆封配件在确认质量问题后多久内能申请换货？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        {
+          "id": "customer-sealed-return-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        },
+        {
+          "id": "customer-exchange-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        }
+      ],
+      "chunks": [
+        {
+          "id": "customer-sealed-return-source",
+          "documentId": "customer-sealed-return-source",
+          "version": 1,
+          "content": "未拆封配件的退货申请有效期为签收后 7 个自然日。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "customer-exchange-source",
+          "documentId": "customer-exchange-source",
+          "version": 1,
+          "content": "已拆封配件在确认质量问题后 15 个自然日内可申请换货。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "customer-exchange-source",
+            "text": "已拆封配件在确认质量问题后 15 个自然日内可申请换货。",
+            "quote": "已拆封配件在确认质量问题后 15 个自然日内可申请换货。"
+          }
+        ],
+        "excluded": [],
+        "required": ["customer-exchange-source"]
+      }
+    },
+    {
+      "id": "customer-sealed-return",
+      "question": "未拆封配件的退货申请有效期是多长？",
+      "topK": 1,
+      "actor": { "team": "ops" },
+      "documents": [
+        {
+          "id": "customer-exchange-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        },
+        {
+          "id": "customer-sealed-return-source",
+          "version": 1,
+          "visibility": "PUBLIC"
+        }
+      ],
+      "chunks": [
+        {
+          "id": "customer-exchange-source",
+          "documentId": "customer-exchange-source",
+          "version": 1,
+          "content": "已拆封配件在确认质量问题后 15 个自然日内可申请换货。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "customer-sealed-return-source",
+          "documentId": "customer-sealed-return-source",
+          "version": 1,
+          "content": "未拆封配件的退货申请有效期为签收后 7 个自然日。",
+          "keyword": 10,
+          "semantic": 10
+        }
+      ],
+      "replay": { "mode": "first-selected" },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "customer-sealed-return-source",
+            "text": "未拆封配件的退货申请有效期为签收后 7 个自然日。",
+            "quote": "未拆封配件的退货申请有效期为签收后 7 个自然日。"
+          }
+        ],
+        "excluded": [],
+        "required": ["customer-sealed-return-source"]
+      }
+    },
+    {
+      "id": "feedback-warehouse-freezer-temperature",
+      "derivedFrom": "verified-feedback-template",
+      "question": "试验仓库的冷冻货架温度上限是多少？",
+      "topK": 1,
+      "actor": { "team": "fixture-team" },
+      "documents": [
+        {
+          "id": "fixture-policy",
+          "version": 2,
+          "visibility": "TEAM",
+          "team": "fixture-team"
+        }
+      ],
+      "chunks": [
+        {
+          "id": "stale-clause",
+          "documentId": "fixture-policy",
+          "version": 1,
+          "content": "旧版规定冷冻货架温度不得超过零下 12 度。",
+          "keyword": 10,
+          "semantic": 10
+        },
+        {
+          "id": "current-clause",
+          "documentId": "fixture-policy",
+          "version": 2,
+          "content": "现行规定冷冻货架温度不得超过零下 18 度。",
+          "keyword": 8,
+          "semantic": 8
+        }
+      ],
+      "replay": {
+        "status": "answered",
+        "claims": [
+          {
+            "chunk": "current-clause",
+            "text": "冷冻货架温度上限为零下 18 度。",
+            "quote": "现行规定冷冻货架温度不得超过零下 18 度。"
+          }
+        ]
+      },
+      "expected": {
+        "result": "answered",
+        "claims": [
+          {
+            "chunk": "current-clause",
+            "text": "冷冻货架温度上限为零下 18 度。",
+            "quote": "现行规定冷冻货架温度不得超过零下 18 度。"
+          }
+        ],
+        "required": ["current-clause"],
+        "excluded": ["stale-clause"]
+      }
+    }
+  ]
+}

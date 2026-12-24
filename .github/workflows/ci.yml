@@ -35,6 +35,17 @@ jobs:
         run: |
           pnpm --filter @knowbase/api test --maxWorkers=2
           pnpm --filter @knowbase/api build
+      - name: Offline RAG regression
+        run: node apps/api/test/rag-regression/run.cjs --output "$RUNNER_TEMP/knowbase-rag-regression"
+      - name: Upload offline RAG regression report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rag-regression-node-${{ matrix.node-version }}
+          path: ${{ runner.temp }}/knowbase-rag-regression/report.json
+          if-no-files-found: ignore
+      - name: Offline RAG regression tool tests
+        run: node --test apps/api/test/rag-regression/*.test.cjs
       - name: Web unit tests and build
         run: |
           pnpm --filter @knowbase/web test --maxWorkers=2

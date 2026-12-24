@@ -650,7 +650,7 @@ export const answerApi = {
 export type FeedbackCategory =
   'answer_wrong' | 'citation_wrong' | 'missing_material';
 export type FeedbackStatus =
-  'needs_diagnosis' | 'needs_verification' | 'verified';
+  'needs_diagnosis' | 'needs_verification' | 'verified' | 'regression';
 export type FeedbackCause =
   'materials' | 'ingestion' | 'retrieval' | 'generation' | 'unknown';
 export interface FeedbackSource {
@@ -668,6 +668,7 @@ export interface FeedbackCase {
   note: string;
   sources: FeedbackSource[];
   createdAt: string;
+  regressionAddedAt: string | null;
   revision: number;
   cause: FeedbackCause | null;
   repair: string | null;
@@ -676,6 +677,17 @@ export interface FeedbackCase {
   recheckSources: FeedbackSource[] | null;
   verificationNote: string | null;
   verifiedAt: string | null;
+}
+
+export interface RegressionCaseExportInput {
+  revision: number;
+  slug: string;
+  question: string;
+  previousExcerpt: string;
+  currentExcerpt: string;
+  quote: string;
+  expectedAnswer: string;
+  visibility: 'PUBLIC' | 'TEAM';
 }
 
 function sendFeedback<T>(path: string, payload: object): Promise<T> {
@@ -695,6 +707,12 @@ export const answerFeedbackApi = {
     note: string;
   }) {
     return sendFeedback<{ id: string }>('', input);
+  },
+  addRegressionCase(input: { receipt: string; question: string }) {
+    return sendFeedback<{ id: string }>('/regression', input);
+  },
+  exportRegressionCase(id: string, input: RegressionCaseExportInput) {
+    return sendFeedback<unknown>(`/${encodeURIComponent(id)}/regression-case`, input);
   },
   list(
     query: { offset: number; status?: FeedbackStatus },
