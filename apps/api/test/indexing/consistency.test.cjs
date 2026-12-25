@@ -1002,6 +1002,9 @@ test(
       true,
     );
     await stageDeclaredRoute(relay, relayText);
+    await withIndexGraph((driver) =>
+      driver.executeQuery('CALL db.clearQueryCaches()'),
+    );
     const discoveryFailures = [];
     const discover = graph.declaredNeighborhood.bind(graph);
     t.mock.method(graph, 'declaredNeighborhood', async (...args) => {
@@ -1036,7 +1039,6 @@ test(
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
       return (await response.json()).hops;
     };
-    const original = await hops();
     const firstSearch = performance.now();
     const both = await search('Inbox');
     assert.ok(
@@ -1076,6 +1078,7 @@ test(
     );
     assert.equal((await disabled('graph/route', request)).status, 404);
     assert.equal(disabled.reviewStats().admitted, 0);
+    const original = await hops();
     assert.ok(
       (await search('Inbox', 'reader', 1)).every(
         ({ relations }) => relations.length === 1,

@@ -5,7 +5,10 @@ import { GraphGenerationWriter } from './graph-generation.writer';
 import { IndexGenerationStore } from '../../indexing/index-generation.store';
 import type { PublishedDocumentVersion } from '../../authorization/document-version-scope';
 import { readDirectedRoutes } from './directed-route.reader';
-import { readDeclaredNeighborhood } from './declared-neighborhood.reader';
+import {
+  readDeclaredNeighborhood,
+  warmDeclaredNeighborhood,
+} from './declared-neighborhood.reader';
 import type { SourceReference } from '../../rag/source-reference';
 
 export interface GraphMentionInput {
@@ -182,6 +185,10 @@ export class GraphIndexService implements OnModuleDestroy {
       { documentIds, generations },
       timeoutMs,
     );
+  }
+
+  warmDeclaredNeighborhood(deadline: number) {
+    return warmDeclaredNeighborhood(this.driver, deadline);
   }
 
   async onModuleDestroy(): Promise<void> {
