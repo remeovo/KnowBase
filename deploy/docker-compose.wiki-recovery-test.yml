@@ -1,0 +1,4 @@
+services:
+  elasticsearch:
+    environment:
+      path.repo: /usr/share/elasticsearch/data/wiki-recovery

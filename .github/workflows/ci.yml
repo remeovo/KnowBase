@@ -56,6 +56,7 @@ jobs:
           python3 -m unittest discover -s apps/api/test/graph-ab/grounding -p 'test_*.py'
           node apps/api/test/ingestion/protocol-history/verify.cjs
           node --test apps/api/test/ingestion/protocol-history/*.test.cjs apps/api/test/ingestion/assessment/*.test.cjs apps/api/test/ingestion/runtime-check/*.test.cjs apps/api/test/ingestion/live/*.test.cjs apps/api/test/ingestion/answer-output/*.test.cjs apps/api/test/ingestion/web/*.test.cjs apps/api/test/ingestion/quality/*.test.cjs apps/api/test/ingestion/baseline-reference.test.cjs apps/api/test/ingestion/capacity/metrics.test.cjs apps/api/test/ingestion/release/release.test.cjs apps/api/test/ingestion/resilience/fault-control.test.cjs
+          node --test apps/api/test/wiki-quality/*.test.cjs
           python3 -m unittest discover -s apps/api/test/ingestion/runtime-check -p 'test_*.py'
           node --test tools/rag-evaluation/*.test.cjs
           node --test tools/modernization/*.test.cjs

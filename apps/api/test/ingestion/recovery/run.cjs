@@ -15,8 +15,27 @@ const {
 const { root, gitState, fingerprint } = require('../complex-quality/trace.cjs');
 const { backup, verify, restore } = require('./archive.cjs');
 const { context, seed, snapshot, validate, replay } = require('./scenario.cjs');
+const {
+  backupWikiIndex,
+  verifyWikiIndex,
+  restoreWikiIndex,
+} = require('./wiki-index.cjs');
+const {
+  seedWiki,
+  wikiDigests,
+  readWiki,
+  verifyWikiGenerationChange,
+} = require('./wiki-scenario.cjs');
 
-class RecoveryTarget extends LifecycleEnvironment {
+class RecoveryEnvironment extends LifecycleEnvironment {
+  constructor(withWiki) {
+    super();
+    if (withWiki)
+      this.composeFiles.push('docker-compose.wiki-recovery-test.yml');
+  }
+}
+
+class RecoveryTarget extends RecoveryEnvironment {
   async launchApplication() {}
   async launchForVerification() {
     await super.launchApplication();
@@ -100,11 +119,27 @@ async function rejectionCases(env, directory, manifest) {
   } finally {
     await writeFile(dump, original);
   }
-  return [
+  const rejections = [
     'model-space-mismatch',
     'missing-object',
     'corrupt-postgresql-archive',
   ];
+  if (manifest.wikiIndex) {
+    const archive = await verifyWikiIndex(directory, manifest.wikiIndex);
+    const intact = await readFile(archive);
+    try {
+      await writeFile(archive, 'corrupted Wiki index snapshot');
+      await assert.rejects(
+        verifyWikiIndex(directory, manifest.wikiIndex),
+        /Wiki index backup checksum mismatch/,
+      );
+      await offline(env);
+    } finally {
+      await writeFile(archive, intact);
+    }
+    rejections.push('corrupt-wiki-index-archive');
+  }
+  return rejections;
 }
 
 async function cleanup(env) {
@@ -124,7 +159,7 @@ async function cleanup(env) {
   }
 }
 
-async function run() {
+async function run(withWiki) {
   const output = path.join(
     root,
     'reports/ingestion-recovery',
@@ -152,13 +187,21 @@ async function run() {
     console.log(stage);
     await save();
   };
-  const source = new LifecycleEnvironment();
+  const source = new RecoveryEnvironment(withWiki);
   try {
-    let manifest, data, before;
+    let manifest, data, before, wiki;
     try {
       await progress('Start source and seed fixtures');
       await source.start(sourceDir);
-      data = await seed(await context(source));
+      const ctx = await context(source);
+      data = await seed(ctx);
+      if (withWiki) {
+        await progress(
+          'Seed and read a permission-scoped Wiki before the checkpoint',
+        );
+        const fixture = await seedWiki(ctx);
+        wiki = { fixture, before: await readWiki(ctx, fixture) };
+      }
       await progress('Stop ingress and consumers at the checkpoint');
       await drain(source);
       assert.equal((await source.command('stats')).outboundFetches, 0);
@@ -168,18 +211,25 @@ async function run() {
       const checkpointAt = new Date().toISOString();
       const start = performance.now();
       before = await snapshot(source);
+      const wikiIndex = withWiki
+        ? await backupWikiIndex(source, directory)
+        : undefined;
+      const wikiState = withWiki ? await wikiDigests(source) : undefined;
       manifest = await backup(source, directory, {
         checkpointAt,
         git: report.git,
         versions: await imageVersions(source),
         modelSpace: modelSpace(source),
         indexes: {
-          elasticsearch: 'rebuild',
+          elasticsearch: withWiki
+            ? 'restore chunks; rebuild document index'
+            : 'rebuild',
           neo4j: 'rebuild',
           queues: 'start empty',
         },
         businessDigests: before,
         priorHeads: data.heads,
+        ...(withWiki ? { wikiIndex, wikiState } : {}),
       });
       report.backupMs = Math.round(performance.now() - start);
     } finally {
@@ -187,7 +237,7 @@ async function run() {
       report.sourceRemoved = true;
     }
 
-    const target = new RecoveryTarget();
+    const target = new RecoveryTarget(withWiki);
     try {
       const start = performance.now();
       await progress('Start independent target with HTTP offline');
@@ -209,9 +259,20 @@ async function run() {
       }
       await offline(target);
       const verified = await verify(directory, modelSpace(target));
+      const wikiArchive = withWiki
+        ? await verifyWikiIndex(directory, verified.wikiIndex)
+        : undefined;
       await progress('Restore PostgreSQL, MongoDB and objects');
       await restore(target, directory, verified);
       assert.deepEqual(await snapshot(target), before);
+      if (withWiki) {
+        assert.deepEqual(await wikiDigests(target), verified.wikiState);
+        await progress(
+          'Restore the exact Wiki evidence generation with HTTP offline',
+        );
+        await restoreWikiIndex(target, wikiArchive);
+        await offline(target);
+      }
       report.rpoSeconds = 0;
 
       await progress(
@@ -242,6 +303,16 @@ async function run() {
       );
       report.generations = { before: data.heads, after: heads };
       await validate(ctx, data);
+      if (wiki) {
+        assert.deepEqual(await readWiki(ctx, wiki.fixture), wiki.before);
+        report.wiki = {
+          versions: 'identical',
+          bookOrder: 'identical',
+          sourceExcerpt: 'identical',
+          roles: 'verified',
+          reviewSchedule: 'identical',
+        };
+      }
       report.rtoMs = Math.round(performance.now() - start);
       assert.ok(report.rtoMs <= 1800000);
       assert.equal((await target.command('stats')).outboundFetches, 0);
@@ -251,13 +322,24 @@ async function run() {
       report.replay = await replay(ctx, data, heads);
       await drain(target);
       await validate(ctx, data);
+      if (wiki) {
+        await progress(
+          'Verify replays preserve the Wiki and an evidence rebuild fails closed',
+        );
+        assert.deepEqual(await readWiki(ctx, wiki.fixture), wiki.before);
+        report.wiki.changedGeneration = await verifyWikiGenerationChange(
+          ctx,
+          wiki.fixture,
+        );
+        await drain(target);
+      }
       assert.equal((await target.command('stats')).outboundFetches, 0);
     } finally {
       await cleanup(target);
       report.targetRemoved = true;
     }
 
-    const rejected = new RecoveryTarget();
+    const rejected = new RecoveryTarget(withWiki);
     try {
       await progress('Check rejection cases with target HTTP offline');
       await rejected.start(targetDir + '/..');
@@ -277,7 +359,12 @@ async function run() {
   }
 }
 
-run().catch((error) => {
+const args = process.argv.slice(2);
+assert.ok(
+  args.length === 0 || (args.length === 1 && args[0] === '--wiki'),
+  'Usage: run.cjs [--wiki]',
+);
+run(args.includes('--wiki')).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
