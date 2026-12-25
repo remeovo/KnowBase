@@ -18,6 +18,6 @@ import { SourceImagesService } from './source-images/source-images.service';
     SourceImagesService,
     ParentContextSourceService,
   ],
-  exports: [RagQueryService, ParentContextSourceService],
+  exports: [RagQueryService, SourceQueryService, ParentContextSourceService],
 })
 export class RagModule {}

@@ -17,6 +17,14 @@ import { LoginPage } from '@/pages/login-page';
 import { AskPage } from '@/pages/ask-page';
 import { SearchPage } from '@/pages/search-page';
 import { GraphPage } from '@/pages/graph-page';
+import { WikiReadingPage, WikiLegacyLink } from '@/pages/wiki-page';
+import { WikiBookPage } from '@/pages/wiki-book-page';
+import { WikiBookStudioPage } from '@/pages/wiki-book-studio-page';
+import { WikiRebuildPage } from '@/pages/wiki-rebuild-page';
+import { WikiDueReviewsPage } from '@/pages/wiki-due-reviews-page';
+import { WikiReviewSchedulePage } from '@/pages/wiki-review-schedule-page';
+import { WikiSourceReviewPage } from '@/pages/wiki-source-review-page';
+import { WikiStudioDetailPage, WikiStudioPage } from '@/pages/wiki-studio-page';
 import {
   RequireAuth,
   RequireRole,
@@ -44,6 +52,33 @@ const router = createBrowserRouter([
       { path: '/ask', element: <AskPage /> },
       { path: '/search', element: <SearchPage /> },
       { path: '/graph', element: <GraphPage /> },
+      { path: '/wiki', element: <WikiReadingPage /> },
+      { path: '/wiki/pages/:id', element: <WikiReadingPage /> },
+      { path: '/wiki/books/:id', element: <WikiBookPage /> },
+      { path: '/wiki/studio', element: <WikiStudioPage /> },
+      {
+        path: '/wiki/studio/source-reviews',
+        element: <WikiSourceReviewPage />,
+      },
+      {
+        path: '/wiki/studio/review-schedules',
+        element: <WikiDueReviewsPage />,
+      },
+      {
+        path: '/wiki/studio/books',
+        element: (
+          <RequireRole role="ADMIN">
+            <WikiBookStudioPage />
+          </RequireRole>
+        ),
+      },
+      { path: '/wiki/studio/:id', element: <WikiStudioDetailPage /> },
+      { path: '/wiki/studio/:id/rebuild', element: <WikiRebuildPage /> },
+      {
+        path: '/wiki/studio/:id/review-schedule',
+        element: <WikiReviewSchedulePage />,
+      },
+      { path: '/wiki/:id', element: <WikiLegacyLink /> },
       { path: '/evaluation', element: <EvaluationPage /> },
       { path: '/organization', element: <OrganizationPage /> },
       {

@@ -63,6 +63,6 @@ import { AnswerDirectedContextService } from './answer-directed-context.service'
       useExisting: ChatModelService,
     },
   ],
-  exports: [AnswerService],
+  exports: [AnswerService, ChatModelService, AnswerRequestBudgetService],
 })
 export class AnswerModule {}

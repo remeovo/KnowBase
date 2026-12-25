@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { BookOpen, ChevronRight, Menu, Moon, Search, Sun } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { WikiReviewReminder } from '@/components/wiki-review-reminder';
 import { currentNavigation } from './navigation';
 import { useTheme } from './theme-provider';
 
@@ -16,12 +17,14 @@ export function DashboardTopbar({
   canViewEvaluation,
   canManageOrganization,
   isPlatformAdmin,
+  showWikiReminder,
 }: {
   onOpenMobile: () => void;
   mobileTriggerRef: RefObject<HTMLButtonElement | null>;
   canViewEvaluation: boolean;
   canManageOrganization: boolean;
   isPlatformAdmin: boolean;
+  showWikiReminder: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -101,6 +104,7 @@ export function DashboardTopbar({
         </kbd>
       </form>
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
+        {showWikiReminder && <WikiReviewReminder />}
         <Link
           to="/documents"
           className="hidden items-center gap-2 rounded-full bg-secondary px-3.5 py-2 text-xs transition-colors hover:bg-accent lg:flex"

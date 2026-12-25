@@ -17,6 +17,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { KnowledgeGraphModule } from './modules/graph/knowledge-graph.module';
 import { EvaluationModule } from './modules/evaluation/evaluation.module';
+import { WikiModule } from './modules/wiki/wiki.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { EvaluationModule } from './modules/evaluation/evaluation.module';
     AuthorizationModule,
     KnowledgeGraphModule,
     EvaluationModule,
+    WikiModule,
   ],
   controllers: [HealthController],
 })

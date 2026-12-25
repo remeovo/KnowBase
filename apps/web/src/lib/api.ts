@@ -915,6 +915,399 @@ export const answerFeedbackApi = {
   },
 };
 
+export interface WikiCitation {
+  documentId: string;
+  reference: SourceReference;
+}
+
+export interface WikiPageSummary {
+  id: string;
+  revision: number;
+  title: string;
+  publishedAt: string | null;
+}
+
+export interface WikiRevision extends Omit<WikiPageSummary, 'id'> {
+  inputSources: WikiCitation[];
+  sections: Array<WikiSectionEdit & { citations: WikiCitation[] }>;
+}
+
+export interface WikiSectionEdit {
+  sectionId?: number;
+  heading: string;
+  text: string;
+}
+
+export interface WikiPage extends WikiRevision {
+  id: string;
+  status: 'draft' | 'published';
+  stateVersion?: number;
+  hasDraft?: boolean;
+  relatedPages?: WikiBookSummary[];
+}
+
+export interface WikiLinkChanges {
+  addRelatedPageIds: string[];
+  removeRelatedPageIds: string[];
+}
+
+export interface WikiOwner {
+  stateVersion: number;
+  username: string;
+  displayName: string;
+  active: boolean;
+}
+
+export interface WikiRebuildContext {
+  stateVersion: number;
+  hasDraft: boolean;
+}
+
+export interface WikiSourceReviewCursor {
+  pageId: string;
+  revision: number;
+}
+
+export interface WikiSourceReview extends WikiSourceReviewCursor {
+  view: 'draft' | 'published';
+  reasons: ('deleted' | 'unpublished' | 'revision_changed' | 'index_changed')[];
+  fingerprint: string;
+}
+
+export interface WikiSourceReviewPage {
+  items: WikiSourceReview[];
+  next: WikiSourceReviewCursor | null;
+}
+
+const wikiSourceReviewPath = '/wiki/source-reviews';
+
+export const wikiSourceReviewsApi = {
+  list(before?: WikiSourceReviewCursor, signal?: AbortSignal) {
+    const query = before
+      ? `?${new URLSearchParams({ before: before.pageId, revision: String(before.revision) })}`
+      : '';
+    return request<WikiSourceReviewPage>(`${wikiSourceReviewPath}${query}`, {
+      signal,
+    });
+  },
+  acknowledge(
+    { pageId, revision, fingerprint }: WikiSourceReview,
+    signal?: AbortSignal,
+  ) {
+    return request<{ status: 'acknowledged' }>(
+      `${wikiSourceReviewPath}/${encodeURIComponent(pageId)}/acknowledge`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision, fingerprint }),
+        signal,
+      },
+    );
+  },
+};
+
+export interface WikiReviewSchedule {
+  dueOn: string | null;
+  scheduleVersion: number;
+  reviewedRevision: number | null;
+  reviewedAt: string | null;
+}
+
+export interface WikiReviewVersion {
+  stateVersion: number;
+  scheduleVersion: number;
+}
+
+export interface WikiReviewScheduleContext
+  extends WikiReviewSchedule, WikiReviewVersion {
+  revision: number;
+  today: string;
+}
+
+export interface WikiDueReviewCursor {
+  pageId: string;
+  dueOn: string;
+}
+
+export interface WikiDueReviewPage {
+  items: Array<WikiDueReviewCursor & { revision: number; title: string }>;
+  next: WikiDueReviewCursor | null;
+  today: string;
+}
+
+const wikiReviewSchedulePath = '/wiki/review-schedules';
+
+function changeWikiSchedule(
+  id: string,
+  action: 'schedule' | 'complete',
+  input: WikiReviewVersion & { dueOn?: string | null },
+  signal?: AbortSignal,
+) {
+  return request<WikiReviewSchedule>(
+    `${wikiReviewSchedulePath}/${encodeURIComponent(id)}/${action}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal,
+    },
+  );
+}
+
+export const wikiReviewSchedulesApi = {
+  reminder(signal?: AbortSignal) {
+    return request<{ due: boolean }>(`${wikiReviewSchedulePath}/reminder`, {
+      signal,
+    });
+  },
+  list(after?: WikiDueReviewCursor, signal?: AbortSignal) {
+    const query = after
+      ? `?${new URLSearchParams({ afterId: after.pageId, afterDate: after.dueOn })}`
+      : '';
+    return request<WikiDueReviewPage>(`${wikiReviewSchedulePath}${query}`, {
+      signal,
+    });
+  },
+  get(id: string, signal?: AbortSignal) {
+    return request<WikiReviewScheduleContext>(
+      `${wikiReviewSchedulePath}/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  },
+  save(
+    id: string,
+    input: WikiReviewVersion & { dueOn: string | null },
+    signal?: AbortSignal,
+  ) {
+    return changeWikiSchedule(id, 'schedule', input, signal);
+  },
+  complete(id: string, input: WikiReviewVersion, signal?: AbortSignal) {
+    return changeWikiSchedule(id, 'complete', input, signal);
+  },
+};
+
+export interface WikiHistory {
+  items: Array<
+    Omit<WikiPageSummary, 'id'> & {
+      status: WikiPage['status'] | 'archived';
+      restoredFrom: number | null;
+    }
+  >;
+  next: number | null;
+  stateVersion: number;
+  hasDraft: boolean;
+  hasPublication: boolean;
+}
+
+export type WikiView = WikiPage['status'] | 'default';
+
+export interface WikiBookSummary {
+  id: string;
+  title: string;
+}
+
+export interface WikiBookContents extends WikiBookSummary {
+  pages: WikiBookSummary[];
+}
+
+export interface WikiBook extends WikiBookContents {
+  description: string;
+}
+
+export interface WikiBookHit {
+  pageId: string;
+  title: string;
+  section: { position: number; sectionId?: number; heading: string } | null;
+  excerpt: string;
+}
+
+export type WikiBookContext =
+  | { book: null }
+  | {
+      book: WikiBookContents;
+      previous: WikiBookSummary | null;
+      next: WikiBookSummary | null;
+    };
+
+export interface WikiBookDraft {
+  title: string;
+  description: string;
+  pageIds: string[];
+}
+
+export interface WikiManagedBook extends WikiBookSummary {
+  description: string;
+  structureVersion: number;
+  entries: Array<{ id: string; title: string | null }>;
+}
+
+function wikiBooksPath(id: string) {
+  return `/wiki/books/${encodeURIComponent(id)}`;
+}
+
+export const wikiBooksApi = {
+  list(before?: string, signal?: AbortSignal) {
+    return listWikiBooks('/wiki/books', before, signal);
+  },
+  listManaged(before?: string, signal?: AbortSignal) {
+    return listWikiBooks('/wiki/books/manage', before, signal);
+  },
+  get(id: string, signal?: AbortSignal) {
+    return request<WikiBook>(wikiBooksPath(id), { signal });
+  },
+  search(id: string, q: string, signal?: AbortSignal) {
+    return request<{ items: WikiBookHit[] }>(
+      `${wikiBooksPath(id)}/search?${new URLSearchParams({ q })}`,
+      { signal },
+    );
+  },
+  containing(id: string, signal?: AbortSignal) {
+    return request<WikiBookContext>(
+      `/wiki/books/containing/${encodeURIComponent(id)}`,
+      { signal },
+    );
+  },
+  manage(id: string, signal?: AbortSignal) {
+    return request<WikiManagedBook>(`${wikiBooksPath(id)}/manage`, { signal });
+  },
+  save(
+    input: WikiBookDraft,
+    existing?: { id: string; structureVersion: number },
+  ) {
+    return request<{ id: string; structureVersion: number }>(
+      existing ? wikiBooksPath(existing.id) : '/wiki/books',
+      {
+        method: existing ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          existing
+            ? { ...input, structureVersion: existing.structureVersion }
+            : input,
+        ),
+      },
+    );
+  },
+};
+
+function listWikiBooks(path: string, before?: string, signal?: AbortSignal) {
+  const suffix = before ? `?before=${encodeURIComponent(before)}` : '';
+  return request<{ items: WikiBookSummary[]; next: string | null }>(
+    `${path}${suffix}`,
+    { signal },
+  );
+}
+
+function wikiPath(id: string) {
+  return `/wiki/pages/${encodeURIComponent(id)}`;
+}
+
+function wikiChange<Status extends string>(
+  id: string,
+  action: string,
+  body: object,
+) {
+  return request<{ id: string; status: Status }>(`${wikiPath(id)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export const wikiApi = {
+  list(
+    status: WikiPage['status'],
+    before?: string,
+    signal?: AbortSignal,
+    scope?: 'unfiled',
+  ) {
+    const params = new URLSearchParams({ status });
+    if (before) params.set('before', before);
+    if (scope) params.set('scope', scope);
+    return request<{ items: WikiPageSummary[]; next: string | null }>(
+      `/wiki/pages?${params}`,
+      { signal },
+    );
+  },
+  get(id: string, view: WikiView, signal?: AbortSignal) {
+    return request<WikiPage>(`${wikiPath(id)}?view=${view}`, { signal });
+  },
+  ownership(id: string, signal?: AbortSignal) {
+    return request<WikiOwner>(`${wikiPath(id)}/ownership`, { signal });
+  },
+  transferOwnership(id: string, stateVersion: number, username: string) {
+    return request<{ status: 'transferred'; stateVersion: number }>(
+      `${wikiPath(id)}/ownership`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stateVersion, username }),
+      },
+    );
+  },
+  generate(title: string, sources: WikiCitation[], signal?: AbortSignal) {
+    return request<{ id: string; status: 'draft' }>('/wiki/pages/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, sources }),
+      signal,
+    });
+  },
+  history(id: string, before?: number, signal?: AbortSignal) {
+    const suffix = before === undefined ? '' : `?before=${before}`;
+    return request<WikiHistory>(`${wikiPath(id)}/versions${suffix}`, {
+      signal,
+    });
+  },
+  rebuildContext(id: string, signal?: AbortSignal) {
+    return request<WikiRebuildContext>(`${wikiPath(id)}/rebuild`, { signal });
+  },
+  rebuild(
+    id: string,
+    input: {
+      title: string;
+      sources: WikiCitation[];
+      stateVersion: number;
+      replaceDraft: boolean;
+    },
+    signal?: AbortSignal,
+  ) {
+    return request<{ id: string; status: 'draft' }>(`${wikiPath(id)}/rebuild`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal,
+    });
+  },
+  revision(id: string, revision: number, signal?: AbortSignal) {
+    return request<WikiRevision>(`${wikiPath(id)}/versions/${revision}`, {
+      signal,
+    });
+  },
+  edit(
+    id: string,
+    stateVersion: number,
+    title: string,
+    sections: WikiSectionEdit[],
+    links?: WikiLinkChanges,
+  ) {
+    return wikiChange<'draft'>(id, 'edit', {
+      stateVersion,
+      title,
+      sections,
+      ...links,
+    });
+  },
+  publish(id: string, stateVersion: number) {
+    return wikiChange<'published'>(id, 'publish', { stateVersion });
+  },
+  withdraw(id: string, stateVersion: number) {
+    return wikiChange<'withdrawn'>(id, 'withdraw', { stateVersion });
+  },
+  restore(id: string, stateVersion: number, revision: number) {
+    return wikiChange<'draft'>(id, 'restore', { stateVersion, revision });
+  },
+};
+
 export type SearchMode = 'hybrid' | 'keyword' | 'semantic';
 
 export const searchApi = {
@@ -927,11 +1320,16 @@ export const searchApi = {
     return request(`/search/documents?${params.toString()}`);
   },
 
-  hybrid(query: string, topK: number): Promise<HybridSearchResult> {
+  hybrid(
+    query: string,
+    topK: number,
+    signal?: AbortSignal,
+  ): Promise<HybridSearchResult> {
     return request('/search/hybrid', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, topK }),
+      signal,
     });
   },
 

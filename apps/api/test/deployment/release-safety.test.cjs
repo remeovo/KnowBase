@@ -10,6 +10,7 @@ const { test } = require('node:test');
 const { hash } = require('bcryptjs');
 const { setTimeout: delay } = require('node:timers/promises');
 const { parseEnv, promisify } = require('node:util');
+const { DataSource } = require('typeorm');
 const {
   createLocalSettings,
   renderApiEnv,
@@ -74,10 +75,7 @@ async function verifyEvaluationAccess(request, member, admin, superAdmin) {
     accounts.some((item) => 'passwordHash' in item),
     false,
   );
-  assert.equal(
-    (await put(superAdmin, grant, { enabled: 'true' })).status,
-    400,
-  );
+  assert.equal((await put(superAdmin, grant, { enabled: 'true' })).status, 400);
   assert.equal(
     (await put(superAdmin, grant, { enabled: true, role: 'ADMIN' })).status,
     400,
@@ -100,9 +98,7 @@ async function verifyEvaluationAccess(request, member, admin, superAdmin) {
     { name: 'cases.json', editable: true },
     { name: 'baseline.json', editable: false },
   ]);
-  const baseline = await (
-    await get(member, `${files}/baseline.json`)
-  ).json();
+  const baseline = await (await get(member, `${files}/baseline.json`)).json();
   assert.equal(
     JSON.parse(baseline.content).schema,
     'knowbase-rag-regression-baseline-v1',
@@ -135,18 +131,12 @@ async function verifyEvaluationAccess(request, member, admin, superAdmin) {
       save(member, revision, ' '),
       save(superAdmin, revision, '\n'),
     ]);
-    assert.deepEqual(
-      attempts.map(({ status }) => status).sort(),
-      [200, 409],
-    );
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 409]);
     const accepted = await attempts.find(({ ok }) => ok).json();
     assert.equal(accepted.revision, revision + 1);
     assert.deepEqual(await (await get(member, cases)).json(), accepted);
   }
-  assert.equal(
-    (await put(superAdmin, grant, { enabled: false })).status,
-    200,
-  );
+  assert.equal((await put(superAdmin, grant, { enabled: false })).status, 200);
   assert.equal((await get(member, cases)).status, 403);
   assert.equal((await save(member, 2, ' ')).status, 403);
   const adminGrant = `${grants}/${admin.user.id}`;
@@ -198,9 +188,7 @@ async function verifyOrganization(request, member, admin, superAdmin) {
     400,
   );
   assert.deepEqual(
-    await (
-      await call(superAdmin, 'POST', teams, { name: ' Finance ' })
-    ).json(),
+    await (await call(superAdmin, 'POST', teams, { name: ' Finance ' })).json(),
     { name: 'Finance' },
   );
   assert.equal(
@@ -213,10 +201,7 @@ async function verifyOrganization(request, member, admin, superAdmin) {
   });
   assert.equal(created.status, 201);
   assert.equal((await created.json()).team, 'Finance');
-  assert.equal(
-    (await call(superAdmin, 'POST', 'users', account)).status,
-    409,
-  );
+  assert.equal((await call(superAdmin, 'POST', 'users', account)).status, 409);
   assert.equal(
     (
       await call(superAdmin, 'POST', 'users', {
@@ -241,8 +226,7 @@ async function verifyOrganization(request, member, admin, superAdmin) {
   const accounts = await list.json();
   assert.ok(
     accounts.some(
-      ({ username, team }) =>
-        username === 'new-account' && team === 'Finance',
+      ({ username, team }) => username === 'new-account' && team === 'Finance',
     ),
   );
   assert.ok(accounts.every((row) => !('passwordHash' in row)));
@@ -342,15 +326,7 @@ test(
         ...args,
       );
     await waitFor(() =>
-      docker(
-        'exec',
-        db.name,
-        'pg_isready',
-        '-h',
-        '127.0.0.1',
-        '-U',
-        'fixture',
-      ),
+      docker('exec', db.name, 'pg_isready', '-h', '127.0.0.1', '-U', 'fixture'),
     );
     const testTables = [
       'kh_vector_collection',
@@ -364,6 +340,13 @@ test(
       'kh_workspace',
       'kh_workspace_team',
       'kh_workspace_member',
+      'kh_wiki_page',
+      'kh_wiki_revision',
+      'kh_wiki_book',
+      'kh_wiki_book_entry',
+      'kh_wiki_ownership_transfer',
+      'kh_wiki_source_review',
+      'kh_wiki_review_schedule',
     ];
     const catalog = (database) =>
       psql(
@@ -387,8 +370,7 @@ test(
       'fresh install matches a repeatable upgrade and preserves existing rows',
       async () => {
         const fresh = (await catalog('fixture')).split('\n');
-        for (const table of testTables)
-          assert(fresh.includes(table), table);
+        for (const table of testTables) assert(fresh.includes(table), table);
         assert(!fresh.includes('kh_vector_shadow'));
         await psql('fixture', '-c', 'CREATE DATABASE upgrade');
         await psql(
@@ -412,7 +394,28 @@ test(
       SELECT gen_random_uuid(), id, 'answer_wrong', 'Legacy question', 3, 'Legacy feedback', '[]'
       FROM kh_user WHERE username = 'legacy'`,
         );
+        await psql(
+          'upgrade',
+          '-f',
+          '/schema/migrations/017_evaluation_access.sql',
+          '-f',
+          '/schema/migrations/018_organization_teams.sql',
+          '-f',
+          '/schema/migrations/019_workspaces.sql',
+        );
+        assert(
+          !(await catalog('upgrade')).split('\n').includes('kh_wiki_page'),
+        );
         await migration('upgrade');
+        await psql(
+          'upgrade',
+          '-c',
+          `INSERT INTO kh_wiki_page (id, author_id)
+        SELECT '10000000-0000-4000-8000-000000000001', id FROM kh_user WHERE username = 'legacy';
+      INSERT INTO kh_wiki_revision (page_id, revision, title, sections, published_at)
+        VALUES ('10000000-0000-4000-8000-000000000001', 1, 'Legacy published page', '[]', CURRENT_TIMESTAMP);
+      UPDATE kh_wiki_page SET published_revision = 1 WHERE id = '10000000-0000-4000-8000-000000000001'`,
+        );
         await psql(
           'upgrade',
           '-c',
@@ -422,28 +425,16 @@ test(
         await migration('upgrade');
         assert.deepEqual((await catalog('upgrade')).split('\n'), fresh);
         assert.equal(
-          await psql(
-            'upgrade',
-            '-c',
-            'SELECT team FROM kh_workspace_member',
-          ),
+          await psql('upgrade', '-c', 'SELECT team FROM kh_workspace_member'),
           'Old Team',
         );
         for (const table of ['kh_document', 'kh_answer_feedback'])
           assert.equal(
-            await psql(
-              'upgrade',
-              '-c',
-              `SELECT workspace_id FROM ${table}`,
-            ),
+            await psql('upgrade', '-c', `SELECT workspace_id FROM ${table}`),
             '00000000-0000-4000-8000-000000000001',
           );
         await psql('upgrade', '-c', 'DELETE FROM kh_workspace_member');
-        await psql(
-          'upgrade',
-          '-f',
-          '/schema/migrations/019_workspaces.sql',
-        );
+        await psql('upgrade', '-f', '/schema/migrations/019_workspaces.sql');
         await migration('upgrade');
         assert.equal(
           await psql(
@@ -454,14 +445,19 @@ test(
           '0',
         );
         assert.equal(
-          await psql(
-            'upgrade',
-            '-c',
-            'SELECT name FROM kh_team ORDER BY name',
-          ),
+          await psql('upgrade', '-c', 'SELECT name FROM kh_team ORDER BY name'),
           'Document Team\nOld Team',
         );
         for (const database of ['fixture', 'upgrade']) {
+          assert.equal(
+            await psql(
+              database,
+              '-c',
+              `SELECT confdeltype FROM pg_constraint
+              WHERE conrelid = 'kh_wiki_page'::regclass AND conname = 'kh_wiki_page_author_id_fkey'`,
+            ),
+            'r',
+          );
           assert.equal(
             await psql(
               database,
@@ -496,42 +492,34 @@ test(
           ),
           '5',
         );
+        assert.equal(
+          await psql(
+            'upgrade',
+            '-c',
+            `SELECT revision.title FROM kh_wiki_page page
+          JOIN kh_wiki_revision revision ON revision.page_id = page.id AND revision.revision = page.published_revision
+          WHERE NOT EXISTS (SELECT 1 FROM kh_wiki_book_entry entry WHERE entry.page_id = page.id)`,
+          ),
+          'Legacy published page',
+        );
       },
     );
 
     await t.test(
       'duplicate migration numbers fail and invalid SQL rolls back the batch',
       async (subtest) => {
-        const directory = await mkdtemp(
-          join(tmpdir(), 'knowbase-migration-'),
-        );
-        subtest.after(() =>
-          rm(directory, { recursive: true, force: true }),
-        );
+        const directory = await mkdtemp(join(tmpdir(), 'knowbase-migration-'));
+        subtest.after(() => rm(directory, { recursive: true, force: true }));
         await cp(join(root, 'deploy/postgres'), directory, {
           recursive: true,
         });
         await psql('fixture', '-c', 'CREATE DATABASE interrupted');
-        await psql(
-          'interrupted',
-          '-f',
-          '/schema/init/001_document_schema.sql',
-        );
+        await psql('interrupted', '-f', '/schema/init/001_document_schema.sql');
         const duplicate = join(directory, 'migrations/013_duplicate.sql');
         await writeFile(duplicate, 'SELECT 1;\n');
         const migrateCopy = async () => {
-          await docker(
-            'exec',
-            db.name,
-            'rm',
-            '-rf',
-            '/tmp/knowbase-migration',
-          );
-          await docker(
-            'cp',
-            directory,
-            db.name + ':/tmp/knowbase-migration',
-          );
+          await docker('exec', db.name, 'rm', '-rf', '/tmp/knowbase-migration');
+          await docker('cp', directory, db.name + ':/tmp/knowbase-migration');
           return docker(
             'exec',
             '-e',
@@ -564,6 +552,884 @@ test(
           ),
           't',
         );
+      },
+    );
+
+    await t.test(
+      'atomically replaces the Wiki publication without altering history',
+      async (subtest) => {
+        const database = await new DataSource({
+          type: 'postgres',
+          url: `postgresql://fixture:${api.POSTGRES_PASSWORD}@${db.endpoint}/fixture`,
+        }).initialize();
+        subtest.after(() => database.destroy());
+        const {
+          WikiPageStore,
+        } = require('../../dist/src/modules/wiki/wiki-page.store.js');
+        const [[{ id: author }], [{ id: reviewer }]] = await Promise.all(
+          ['wiki-author', 'wiki-reviewer'].map((name) =>
+            database.query(
+              'INSERT INTO kh_user (username, display_name, password_hash) VALUES ($1, $1, $2) RETURNING id',
+              [name, 'fixture'],
+            ),
+          ),
+        );
+        const store = new WikiPageStore(database);
+        const draft = {
+          title: 'Return workflow',
+          sections: [
+            {
+              heading: 'Approval',
+              text: 'A reviewer must approve a return.',
+              citations: [
+                {
+                  documentId: randomUUID(),
+                  reference: {
+                    contentId: randomUUID(),
+                    generation: randomUUID(),
+                    version: 1,
+                    chunkIndex: 0,
+                  },
+                },
+              ],
+            },
+          ],
+        };
+        const inputSources = draft.sections[0].citations;
+        await assert.rejects(
+          store.insert(author, { ...draft, title: '' }, inputSources),
+        );
+        assert.deepEqual(
+          await database.query(
+            'SELECT id FROM kh_wiki_page WHERE author_id = $1',
+            [author],
+          ),
+          [],
+        );
+        const { id } = await store.insert(author, draft, inputSources);
+        assert.deepEqual(await store.find(id), {
+          id,
+          authorId: author,
+          publishedAt: null,
+          inputSources,
+          revision: 1,
+          latestRevision: 1,
+          stateVersion: 1,
+          draftRevision: 1,
+          publishedRevision: null,
+          restoredFrom: null,
+          relatedPageIds: [],
+          ...draft,
+        });
+        assert.deepEqual((await store.list(false, reviewer)).rows, []);
+        assert.deepEqual(
+          (await store.list(false, author)).rows.map((row) => row.id),
+          [id],
+        );
+        const first = await store.findHead(id);
+        const published = await Promise.all([
+          store.publish(first, reviewer),
+          store.publish(first, reviewer),
+        ]);
+        assert.equal(published.filter(Boolean).length, 1);
+        assert.ok((await store.find(id)).publishedAt instanceof Date);
+        assert.deepEqual(
+          (await store.list(true, null)).rows.map((row) => row.id),
+          [id],
+        );
+        const live = await store.findHead(id);
+        assert.equal(live.stateVersion, 2);
+        await assert.rejects(
+          store.append(live, author, { ...draft, title: '' }, inputSources),
+        );
+        assert.deepEqual(await store.findHead(id), live);
+        assert.equal(await store.findRevision(id, 2), undefined);
+        const edits = await Promise.all([
+          store.append(
+            live,
+            author,
+            { ...draft, title: 'New title A' },
+            inputSources,
+          ),
+          store.append(
+            live,
+            author,
+            { ...draft, title: 'New title B' },
+            inputSources,
+          ),
+        ]);
+        assert.equal(edits.filter(Boolean).length, 1);
+        const second = await store.find(id, 'draft');
+        assert.equal(second.title, edits[0] ? 'New title A' : 'New title B');
+        assert.equal((await store.find(id)).title, draft.title);
+        assert.equal(await store.withdraw(live), false);
+        assert.equal(await store.publish(second, reviewer), true);
+        assert.equal((await store.find(id)).title, second.title);
+        const current = await store.findHead(id);
+        assert.equal(await store.withdraw(current), true);
+        assert.equal(await store.find(id), undefined);
+        assert.deepEqual((await store.list(true, null)).rows, []);
+        const withdrawn = await store.findHead(id);
+        const original = await store.findRevision(id, 1);
+        assert.equal(
+          await store.append(
+            withdrawn,
+            reviewer,
+            original,
+            original.inputSources,
+            1,
+          ),
+          true,
+        );
+        assert.equal(
+          await store.append(
+            withdrawn,
+            reviewer,
+            original,
+            original.inputSources,
+            1,
+          ),
+          false,
+        );
+        const restored = await store.find(id, 'draft');
+        assert.equal(restored.revision, 3);
+        assert.equal(restored.title, original.title);
+        assert.equal(restored.restoredFrom, 1);
+        assert.deepEqual(restored.inputSources, inputSources);
+        assert.equal(await store.find(id, 'published'), undefined);
+        assert.deepEqual(
+          (await store.listRevisions(restored)).rows.map((row) => row.revision),
+          [3, 2, 1],
+        );
+        assert.deepEqual(
+          (await store.listRevisions(restored, 2)).rows.map(
+            (row) => row.revision,
+          ),
+          [1],
+        );
+        await assert.rejects(
+          database.query('DELETE FROM kh_user WHERE id = $1', [author]),
+          { code: '23503', constraint: 'kh_wiki_page_author_id_fkey' },
+        );
+        assert.deepEqual(await store.find(id, 'draft'), restored);
+        await database.query('DELETE FROM kh_wiki_page WHERE id = $1', [id]);
+        await database.query('DELETE FROM kh_user WHERE id = $1', [author]);
+        assert.equal(await store.find(id), undefined);
+        assert.equal(await store.findRevision(id, 1), undefined);
+      },
+    );
+
+    await t.test(
+      'keeps book structure atomic and independent of page versions and handoffs',
+      async (subtest) => {
+        const database = await new DataSource({
+          type: 'postgres',
+          url: `postgresql://fixture:${api.POSTGRES_PASSWORD}@${db.endpoint}/fixture`,
+        }).initialize();
+        subtest.after(() => database.destroy());
+        const {
+          WikiPageStore,
+        } = require('../../dist/src/modules/wiki/wiki-page.store.js');
+        const {
+          WikiBookStore,
+          WikiBookMembershipConflict,
+        } = require('../../dist/src/modules/wiki/wiki-book.store.js');
+        const {
+          editWikiSections,
+        } = require('../../dist/src/modules/wiki/wiki-section-order.js');
+        const {
+          WikiOwnershipStore,
+        } = require('../../dist/src/modules/wiki/wiki-ownership.store.js');
+        const pages = new WikiPageStore(database);
+        const books = new WikiBookStore(database);
+        const owners = new WikiOwnershipStore(database);
+        const [author] =
+          await database.query(`INSERT INTO kh_user (username, display_name, password_hash)
+        VALUES ('wiki-books', 'Wiki books', 'fixture') RETURNING id`);
+        const reimbursementSections = ['Receipts', 'Deadline'].map(
+          (heading) => ({
+            heading,
+            text: `Rule for ${heading}`,
+            citations: [
+              {
+                documentId: randomUUID(),
+                reference: {
+                  version: 1,
+                  contentId: randomUUID(),
+                  generation: randomUUID(),
+                  chunkIndex: 0,
+                },
+              },
+            ],
+          }),
+        );
+        const snapshots = await Promise.all(
+          ['Approval', 'Reimbursement', 'Correction', 'Independent'].map(
+            async (title) => {
+              const { id } = await pages.insert(author.id, {
+                title,
+                sections:
+                  title === 'Reimbursement'
+                    ? reimbursementSections
+                    : [{ heading: 'Rule', text: title, citations: [] }],
+              });
+              assert.equal(
+                await pages.publish(await pages.findHead(id), author.id),
+                true,
+              );
+              return id;
+            },
+          ),
+        );
+        const [approval, reimbursement, correction, independent] = snapshots;
+        const input = {
+          title: 'Travel',
+          description: 'Handbook',
+          pageIds: [approval, reimbursement, correction],
+        };
+        const { id } = await books.create(input);
+        assert.deepEqual((await books.find(id)).pageIds, input.pageIds);
+        const searchCandidates = await pages.publications(input.pageIds);
+        assert.deepEqual(
+          await books.currentPublications(id, searchCandidates),
+          new Set(input.pageIds),
+        );
+        assert.deepEqual(
+          await books.currentPublications(
+            id,
+            searchCandidates.map((page) => ({
+              ...page,
+              revision: page.revision + 1,
+            })),
+          ),
+          new Set(),
+        );
+        assert.equal((await books.containing(reimbursement)).id, id);
+        assert.deepEqual(
+          (await pages.publications(input.pageIds)).map((page) => page.id),
+          input.pageIds,
+        );
+        assert.deepEqual(
+          (await pages.list(true, null, undefined, true)).rows.map(
+            (page) => page.id,
+          ),
+          [independent],
+        );
+        const attempts = [
+          {
+            ...input,
+            pageIds: [correction, reimbursement, approval],
+            structureVersion: 1,
+          },
+          {
+            ...input,
+            pageIds: [approval, correction, reimbursement],
+            structureVersion: 1,
+          },
+        ];
+        const results = await Promise.all(
+          attempts.map((attempt) => books.update(id, attempt)),
+        );
+        assert.equal(results.filter(Boolean).length, 1);
+        const before = await books.find(id);
+        assert.equal(before.structureVersion, 2);
+        assert.deepEqual(
+          before.pageIds,
+          attempts[results.findIndex(Boolean)].pageIds,
+        );
+        const other = await books.create({
+          ...input,
+          title: 'Other',
+          pageIds: [independent],
+        });
+        await assert.rejects(
+          books.update(id, {
+            ...input,
+            title: 'Uncommitted',
+            pageIds: [approval, independent],
+            structureVersion: 2,
+          }),
+          WikiBookMembershipConflict,
+        );
+        await assert.rejects(
+          books.create({ ...input, title: 'Invalid', pageIds: [randomUUID()] }),
+          WikiBookMembershipConflict,
+        );
+        assert.deepEqual(await books.find(id), before);
+        assert.equal((await books.list()).rows.length, 2);
+        assert.equal((await books.containing(independent)).id, other.id);
+        const original = await pages.find(reimbursement, 'published');
+        const sections = editWikiSections(
+          original.sections,
+          [2, 1].map((sectionId) => ({
+            sectionId,
+            heading: `Updated ${reimbursementSections[sectionId - 1].heading}`,
+            text: reimbursementSections[sectionId - 1].text,
+          })),
+        );
+        assert.equal(
+          await pages.append(
+            original,
+            author.id,
+            {
+              title: 'Updated reimbursement',
+              sections,
+              relatedPageIds: [correction],
+            },
+            [],
+          ),
+          true,
+        );
+        assert.deepEqual(
+          (await pages.find(reimbursement, 'published')).sections,
+          reimbursementSections,
+        );
+        const revised = await pages.findHead(reimbursement);
+        assert.equal(await pages.publish(revised, author.id), true);
+        assert.equal(
+          (await pages.publications([reimbursement]))[0].title,
+          'Updated reimbursement',
+        );
+        const published = await pages.find(reimbursement, 'published');
+        assert.deepEqual(published.relatedPageIds, [correction]);
+        assert.deepEqual(published.sections, [
+          {
+            ...reimbursementSections[1],
+            sectionId: 2,
+            heading: 'Updated Deadline',
+          },
+          {
+            ...reimbursementSections[0],
+            sectionId: 1,
+            heading: 'Updated Receipts',
+          },
+        ]);
+        assert.deepEqual(
+          await pages.findRevision(reimbursement, original.revision),
+          {
+            revision: original.revision,
+            title: original.title,
+            sections: reimbursementSections,
+            publishedAt: original.publishedAt,
+            restoredFrom: original.restoredFrom,
+            inputSources: original.inputSources,
+            relatedPageIds: original.relatedPageIds,
+          },
+        );
+        assert.deepEqual(await books.find(id), before);
+        await books.update(id, {
+          ...input,
+          structureVersion: 2,
+          pageIds: [approval, correction],
+        });
+        assert.equal(await books.containing(reimbursement), undefined);
+        assert.equal(
+          (await pages.find(reimbursement, 'published')).title,
+          'Updated reimbursement',
+        );
+        const [[recipient], [inactive]] = await Promise.all(
+          ['incoming-owner', 'inactive-owner'].map((name) =>
+            database.query(
+              `INSERT INTO kh_user (username, display_name, password_hash, active)
+               VALUES ($1, $1, 'fixture', $2) RETURNING id, username`,
+              [name, name === 'incoming-owner'],
+            ),
+          ),
+        );
+        await database.query(
+          `INSERT INTO kh_workspace_member (workspace_id, user_id)
+          SELECT '00000000-0000-4000-8000-000000000001', member_id FROM unnest($1::uuid[]) member_id`,
+          [[recipient.id, inactive.id]],
+        );
+        const prior = await pages.findHead(reimbursement);
+        assert.deepEqual(
+          await owners.transfer(
+            reimbursement,
+            prior.stateVersion,
+            inactive.username,
+            author.id,
+          ),
+          { status: 'ineligible' },
+        );
+        await assert.rejects(
+          owners.transfer(
+            reimbursement,
+            prior.stateVersion,
+            recipient.username,
+            null,
+          ),
+          { code: '23502', column: 'operator_id' },
+        );
+        assert.deepEqual(await pages.findHead(reimbursement), prior);
+        const expected = {
+          status: 'transferred',
+          stateVersion: prior.stateVersion + 1,
+        };
+        const transfers = await Promise.all(
+          [0, 1].map(() =>
+            owners.transfer(
+              reimbursement,
+              prior.stateVersion,
+              recipient.username,
+              author.id,
+            ),
+          ),
+        );
+        assert.deepEqual(
+          transfers.find(({ status }) => status === 'transferred'),
+          expected,
+        );
+        assert.deepEqual(
+          transfers.find(({ status }) => status === 'stale'),
+          { status: 'stale' },
+        );
+        assert.deepEqual(await pages.find(reimbursement, 'published'), {
+          ...published,
+          authorId: recipient.id,
+          stateVersion: expected.stateVersion,
+        });
+
+        for (const pageId of [approval, correction, independent]) {
+          const { stateVersion } = await pages.findHead(pageId);
+          assert.equal(
+            (
+              await owners.transfer(
+                pageId,
+                stateVersion,
+                recipient.username,
+                author.id,
+              )
+            ).status,
+            'transferred',
+          );
+        }
+        await database.query('DELETE FROM kh_user WHERE id = $1', [author.id]);
+        assert.deepEqual((await books.find(id)).pageIds, [
+          approval,
+          correction,
+        ]);
+        assert.deepEqual(await owners.find(reimbursement), {
+          stateVersion: expected.stateVersion,
+          username: recipient.username,
+          displayName: recipient.username,
+          active: true,
+        });
+        assert.deepEqual(
+          await database.query(
+            `SELECT state_version, previous_owner_id, next_owner_id, operator_id
+           FROM kh_wiki_ownership_transfer WHERE page_id = $1`,
+            [reimbursement],
+          ),
+          [
+            {
+              state_version: expected.stateVersion,
+              previous_owner_id: author.id,
+              next_owner_id: recipient.id,
+              operator_id: author.id,
+            },
+          ],
+        );
+        await database.query(
+          'DELETE FROM kh_workspace_member WHERE user_id = ANY($1::uuid[])',
+          [[recipient.id, inactive.id]],
+        );
+      },
+    );
+
+    await t.test(
+      'detects Wiki source changes without exposing revoked dependencies',
+      async (subtest) => {
+        const database = await new DataSource({
+          type: 'postgres',
+          url: `postgresql://fixture:${api.POSTGRES_PASSWORD}@${db.endpoint}/fixture`,
+        }).initialize();
+        subtest.after(() => database.destroy());
+        const {
+          WikiPageStore,
+        } = require('../../dist/src/modules/wiki/wiki-page.store.js');
+        const {
+          WikiSourceReviewStore,
+        } = require('../../dist/src/modules/wiki/wiki-source-review.store.js');
+        const {
+          WikiSourceReviewService,
+        } = require('../../dist/src/modules/wiki/wiki-source-review.service.js');
+        const {
+          DocumentAccessService,
+        } = require('../../dist/src/modules/authorization/document-access.service.js');
+        const pages = new WikiPageStore(database);
+        const tasks = new WikiSourceReviewStore(
+          database,
+          new DocumentAccessService(),
+        );
+        const reviews = new WikiSourceReviewService(tasks);
+        const [owner] = await database.query(
+          `INSERT INTO kh_user (username, display_name, password_hash)
+         VALUES ('review-owner', 'Review owner', 'fixture') RETURNING id`,
+        );
+        Object.assign(owner, { team: 'ops', role: 'MEMBER' });
+        const admin = { id: randomUUID(), team: null, role: 'ADMIN' };
+        const [{ id: otherWorkspace }] = await database.query(
+          `INSERT INTO kh_workspace (name, kind) VALUES ('Another review space', 'ORGANIZATION') RETURNING id`,
+        );
+        const switchedAdmin = {
+          ...owner,
+          role: 'ADMIN',
+          workspace: { id: otherWorkspace },
+        };
+        const outsider = { ...owner, id: randomUUID() };
+        const fixtureSource = async () => {
+          const documentId = randomUUID();
+          const reference = {
+            version: 1,
+            contentId: randomUUID(),
+            generation: randomUUID(),
+            chunkIndex: 0,
+          };
+          await database.query(
+            `INSERT INTO kh_document (id, title, file_name, mime_type, storage_key, content_id, uploader_id, status, permissions, team)
+           VALUES ($1::uuid, 'Sensitive source', 'fixture.md', 'text/markdown', $1::uuid::text, $2, $3, 'PUBLISHED',
+             '{"visibility":"TEAM","teams":["ops"]}', 'ops')`,
+            [documentId, reference.contentId, admin.id],
+          );
+          await database.query(
+            `INSERT INTO kh_index_head (document_id, pipeline, generation, version) VALUES ($1, 'rag', $2, 1)`,
+            [documentId, reference.generation],
+          );
+          return { documentId, reference };
+        };
+        const [cited, uncited] = await Promise.all([
+          fixtureSource(),
+          fixtureSource(),
+        ]);
+        const draft = {
+          title: 'Sensitive Wiki title',
+          sections: [
+            { heading: 'Rule', text: 'Sensitive text', citations: [cited] },
+          ],
+        };
+        const { id } = await pages.insert(owner.id, draft, [uncited, cited]);
+        assert.equal(
+          await pages.publish(await pages.findHead(id), owner.id),
+          true,
+        );
+        const publication = await pages.findHead(id);
+        assert.equal(
+          await pages.append(publication, owner.id, draft, [uncited]),
+          true,
+        );
+        const setVisibility = (visibility) =>
+          database.query(
+            `UPDATE kh_document SET permissions = jsonb_build_object('visibility', $2::text)
+         WHERE id = $1`,
+            [cited.documentId, visibility],
+          );
+        await setVisibility('PRIVATE');
+        assert.deepEqual(
+          (await reviews.list(admin)).items.filter(
+            (item) => item.pageId === id,
+          ),
+          [],
+        );
+        const reindex = () =>
+          database.query(
+            `UPDATE kh_index_head SET generation = gen_random_uuid() WHERE document_id = $1`,
+            [uncited.documentId],
+          );
+        await reindex();
+        assert.deepEqual(await reviews.list(owner), { items: [], next: null });
+        assert.deepEqual(await reviews.list(outsider), {
+          items: [],
+          next: null,
+        });
+        const hiddenTasks = (await reviews.list(admin)).items.filter(
+          (item) => item.pageId === id,
+        );
+        assert.deepEqual(
+          hiddenTasks.map(({ view, reasons }) => ({ view, reasons })),
+          [
+            { view: 'draft', reasons: ['index_changed'] },
+            { view: 'published', reasons: ['index_changed'] },
+          ],
+        );
+        await assert.rejects(reviews.acknowledge(id, hiddenTasks[0], owner), {
+          status: 404,
+        });
+        await setVisibility('TEAM');
+        const visibleTasks = (await reviews.list(owner)).items;
+        assert.deepEqual(visibleTasks, hiddenTasks);
+        assert.deepEqual(Object.keys(visibleTasks[0]).sort(), [
+          'fingerprint',
+          'pageId',
+          'reasons',
+          'revision',
+          'view',
+        ]);
+        const before = await pages.findHead(id);
+        await assert.rejects(
+          tasks.acknowledge(
+            { ...visibleTasks[0], stateVersion: before.stateVersion },
+            null,
+          ),
+          { code: '23502' },
+        );
+        assert.deepEqual((await reviews.list(owner)).items, visibleTasks);
+        assert.deepEqual(
+          await Promise.all(
+            [0, 1].map(() => reviews.acknowledge(id, visibleTasks[0], owner)),
+          ),
+          [{ status: 'acknowledged' }, { status: 'acknowledged' }],
+        );
+        assert.deepEqual((await reviews.list(owner)).items, [visibleTasks[1]]);
+        assert.deepEqual(
+          await database.query(
+            'SELECT operator_id FROM kh_wiki_source_review WHERE page_id = $1',
+            [id],
+          ),
+          [{ operator_id: owner.id }],
+        );
+        assert.deepEqual(await pages.findHead(id), before);
+        await reindex();
+        const latest = (await reviews.list(owner)).items;
+        assert.equal(latest.length, 2);
+        assert.notEqual(latest[0].fingerprint, visibleTasks[0].fingerprint);
+        await assert.rejects(reviews.acknowledge(id, visibleTasks[0], owner), {
+          status: 409,
+        });
+
+        await database.query(
+          'UPDATE kh_document SET version = 2, content_id = gen_random_uuid() WHERE id = $1',
+          [uncited.documentId],
+        );
+        const updated = (await reviews.list(owner)).items;
+        assert.deepEqual(
+          updated.map(({ reasons }) => reasons),
+          [['revision_changed'], ['revision_changed']],
+        );
+        const otherPages = await Promise.all(
+          Array.from({ length: 12 }, () =>
+            pages.insert(owner.id, draft, [uncited]),
+          ),
+        );
+        const first = await reviews.list(owner);
+        const second = await reviews.list(owner, first.next);
+        const visibleIds = new Set(
+          [...first.items, ...second.items].map((item) => item.pageId),
+        );
+        assert.equal(first.items.length, 12);
+        assert.equal(second.items.length, 2);
+        assert.equal(second.next, null);
+        assert.deepEqual(
+          visibleIds,
+          new Set([id, ...otherPages.map((entry) => entry.id)]),
+        );
+        await setVisibility('PRIVATE');
+        assert.deepEqual(await reviews.list(owner), { items: [], next: null });
+        await database.query(
+          'UPDATE kh_document SET status = $2 WHERE id = $1',
+          [cited.documentId, 'DRAFT'],
+        );
+        assert.deepEqual((await tasks.find(admin, id, 2)).reasons, [
+          'revision_changed',
+          'unpublished',
+        ]);
+        await database.query('DELETE FROM kh_document WHERE id = $1', [
+          cited.documentId,
+        ]);
+        assert.deepEqual(await reviews.list(owner), { items: [], next: null });
+        const removed = await tasks.find(admin, id, 2);
+        assert.deepEqual(removed.reasons, ['deleted', 'revision_changed']);
+        const {
+          WikiBookStore,
+        } = require('../../dist/src/modules/wiki/wiki-book.store.js');
+        const {
+          WikiRebuildService,
+        } = require('../../dist/src/modules/wiki/wiki-rebuild.service.js');
+        const books = new WikiBookStore(database);
+        const book = await books.create({
+          title: 'Review sample',
+          description: '',
+          pageIds: [id],
+        });
+        const newerSource = await fixtureSource();
+        const newDraft = {
+          title: 'Updated topic',
+          sections: [
+            {
+              heading: 'New rule',
+              text: 'New evidence',
+              citations: [newerSource],
+            },
+          ],
+        };
+        const live = await pages.find(id, 'published');
+        const oldDraft = await pages.findRevision(id, 2);
+        const input = {
+          title: newDraft.title,
+          stateVersion: before.stateVersion,
+          sources: [newerSource],
+          replaceDraft: true,
+        };
+        const sources = {
+          assertCurrent: async (_draft, _actor, dependencies) =>
+            assert.deepEqual(dependencies, [newerSource]),
+        };
+        const service = new WikiRebuildService(
+          pages,
+          { compose: async () => ({ ...newDraft, title: '' }) },
+          sources,
+        );
+        const signal = new AbortController().signal;
+        await assert.rejects(service.rebuild(id, input, owner, signal), {
+          code: '23514',
+        });
+        assert.deepEqual(await pages.findHead(id), before);
+        assert.equal(await pages.findRevision(id, 3), undefined);
+
+        const valid = new WikiRebuildService(
+          pages,
+          { compose: async () => newDraft },
+          sources,
+        );
+        assert.deepEqual(await valid.rebuild(id, input, owner, signal), {
+          id,
+          status: 'draft',
+        });
+        const rebuilt = await pages.find(id, 'draft');
+        assert.equal(rebuilt.revision, 3);
+        assert.deepEqual(rebuilt.inputSources, [newerSource]);
+        assert.deepEqual(rebuilt.sections, [
+          { ...newDraft.sections[0], sectionId: 17 },
+        ]);
+        assert.deepEqual(await pages.find(id, 'published'), {
+          ...live,
+          stateVersion: before.stateVersion + 1,
+          latestRevision: 3,
+          draftRevision: 3,
+        });
+        assert.deepEqual(await pages.findRevision(id, 2), oldDraft);
+        assert.deepEqual((await books.find(book.id)).pageIds, [id]);
+        assert.notEqual(await tasks.find(admin, id, 1), undefined);
+        assert.equal(await tasks.find(admin, id, 2), undefined);
+        assert.equal(await tasks.find(admin, id, 3), undefined);
+        assert.equal(await pages.publish(rebuilt, owner.id), true);
+        assert.equal(await tasks.find(admin, id, 1), undefined);
+        assert.equal((await pages.find(id, 'published')).revision, 3);
+
+        const {
+          WikiReviewScheduleStore,
+        } = require('../../dist/src/modules/wiki/wiki-review-schedule.store.js');
+        const {
+          WikiReviewScheduleService,
+          wikiReviewDay,
+        } = require('../../dist/src/modules/wiki/wiki-review-schedule.service.js');
+        const schedules = new WikiReviewScheduleStore(
+          database,
+          new DocumentAccessService(),
+        );
+        const accessChecks = {
+          assertCurrent: async () => {},
+          visibilityCheck: () => async () => true,
+        };
+        const planner = new WikiReviewScheduleService(
+          schedules,
+          pages,
+          accessChecks,
+        );
+        const liveHead = await pages.findHead(id);
+        const today = wikiReviewDay();
+        const write = {
+          stateVersion: liveHead.stateVersion,
+          scheduleVersion: 0,
+          dueOn: '9999-12-31',
+        };
+        assert.equal((await planner.save(id, write, owner)).scheduleVersion, 1);
+        assert.deepEqual(await planner.reminder(owner), { due: false });
+        const planned = await planner.save(
+          id,
+          { ...write, scheduleVersion: 1, dueOn: today },
+          owner,
+        );
+        assert.equal(planned.dueOn, today);
+        assert.deepEqual(await planner.reminder(outsider), { due: false });
+        assert.deepEqual(await planner.reminder(owner), { due: true });
+        assert.deepEqual(await planner.reminder(switchedAdmin), { due: false });
+        assert.deepEqual((await planner.due(switchedAdmin)).items, []);
+        await assert.rejects(planner.get(id, switchedAdmin), { status: 404 });
+        await assert.rejects(
+          planner.complete(
+            id,
+            { stateVersion: liveHead.stateVersion, scheduleVersion: 2 },
+            switchedAdmin,
+          ),
+          { status: 404 },
+        );
+        assert.deepEqual(await reviews.list(switchedAdmin), {
+          items: [],
+          next: null,
+        });
+        assert.equal(await tasks.find(switchedAdmin, id, 3), undefined);
+        assert.deepEqual((await planner.due(owner)).items, [
+          { pageId: id, revision: 3, title: newDraft.title, dueOn: today },
+        ]);
+        await database.query(
+          'UPDATE kh_document SET permissions = $2 WHERE id = $1',
+          [newerSource.documentId, { visibility: 'PRIVATE' }],
+        );
+        assert.deepEqual(await planner.reminder(owner), { due: false });
+        assert.deepEqual(await planner.reminder(admin), { due: true });
+        await database.query(
+          'UPDATE kh_document SET permissions = $2 WHERE id = $1',
+          [newerSource.documentId, { visibility: 'TEAM' }],
+        );
+        await assert.rejects(
+          schedules.change(id, liveHead.stateVersion, 2, { reviewedBy: null }),
+          { code: '23514' },
+        );
+        assert.deepEqual(await schedules.find(id), planned);
+        const completions = await Promise.allSettled(
+          Array.from({ length: 2 }, () =>
+            planner.complete(
+              id,
+              {
+                stateVersion: liveHead.stateVersion,
+                scheduleVersion: 2,
+              },
+              owner,
+            ),
+          ),
+        );
+        assert.equal(
+          completions.filter(({ status }) => status === 'fulfilled').length,
+          1,
+        );
+        assert.equal(
+          completions.find(({ status }) => status === 'rejected').reason.status,
+          409,
+        );
+        const completed = await schedules.find(id);
+        assert.deepEqual(completed, {
+          dueOn: null,
+          scheduleVersion: 3,
+          reviewedRevision: 3,
+          reviewedAt: completed.reviewedAt,
+        });
+        assert.ok(completed.reviewedAt instanceof Date);
+        assert.deepEqual(await pages.findHead(id), liveHead);
+        assert.deepEqual(await planner.reminder(owner), { due: false });
+        await planner.save(
+          id,
+          { ...write, scheduleVersion: 3, dueOn: today },
+          owner,
+        );
+        assert.equal(await pages.withdraw(liveHead), true);
+        assert.deepEqual(await planner.reminder(owner), { due: false });
+        assert.equal(
+          await schedules.change(id, liveHead.stateVersion, 4, {
+            reviewedBy: owner.id,
+          }),
+          undefined,
+        );
+        assert.equal((await schedules.find(id)).dueOn, today);
       },
     );
 
@@ -670,18 +1536,18 @@ test(
             },
           },
         );
-        const request = (method, path, token, body) =>
+        const request = (method, path, token, body, workspace) =>
           fetch('http://127.0.0.1:' + port + '/api/v1/' + path, {
             method,
             headers: {
               'content-type': 'application/json',
               ...(token ? { authorization: 'Bearer ' + token } : {}),
+              ...(workspace ? { 'X-Workspace-Id': workspace } : {}),
             },
             body: JSON.stringify(body),
             signal: AbortSignal.timeout(5000),
           });
-        const post = (path, body, token) =>
-          request('POST', path, token, body);
+        const post = (path, body, token) => request('POST', path, token, body);
         const login = await post('auth/login', { username, password });
         assert.equal(login.status, 201);
         const member = await login.json();
@@ -693,6 +1559,147 @@ test(
         };
         const admin = await authenticate('fixture-admin');
         const superAdmin = await authenticate('fixture-super');
+        await subtest.test(
+          'isolates Wiki operations for the same administrator in two workspaces',
+          async () => {
+            const otherSpace = randomUUID();
+            const legacySpace = '00000000-0000-4000-8000-000000000001';
+            const pageId = randomUUID();
+            const unfiledPageId = randomUUID();
+            const privateSource = randomUUID();
+            const missingReference = {
+              version: 1,
+              contentId: randomUUID(),
+              generation: randomUUID(),
+              chunkIndex: 0,
+            };
+            const token = admin.accessToken;
+            await psql(
+              'fixture',
+              '-c',
+              `
+            INSERT INTO kh_workspace (id, name, kind) VALUES ('${otherSpace}', 'Separate Wiki space', 'ORGANIZATION');
+            INSERT INTO kh_workspace_member (workspace_id, user_id, role) VALUES ('${otherSpace}', '${admin.user.id}', 'ADMIN');
+            INSERT INTO kh_user (username, display_name, password_hash) VALUES ('other-wiki-user', 'Other only', 'fixture');
+            INSERT INTO kh_workspace_member (workspace_id, user_id)
+              SELECT '${otherSpace}', id FROM kh_user WHERE username = 'other-wiki-user';
+            INSERT INTO kh_wiki_page (id, author_id, workspace_id, latest_revision, state_version)
+              VALUES ('${pageId}', '${admin.user.id}', '${legacySpace}', 2, 2);
+            INSERT INTO kh_wiki_page (id, author_id, workspace_id) VALUES ('${unfiledPageId}', '${admin.user.id}', '${legacySpace}');
+            INSERT INTO kh_wiki_revision (page_id, revision, title, sections, input_sources)
+              VALUES ('${pageId}', 1, 'Workspace handbook phrase', '[]', '[]'),
+              ('${pageId}', 2, 'Private stale draft', '[]', '${JSON.stringify([{ documentId: privateSource, reference: missingReference }])}');
+            UPDATE kh_wiki_page SET published_revision = 1, draft_revision = 2 WHERE id = '${pageId}';
+          `,
+            );
+            const call = (workspace, method, path, body) =>
+              request(method, `wiki/${path}`, token, body, workspace);
+            const create = await call(legacySpace, 'POST', 'books', {
+              title: 'Workspace book',
+              description: '',
+              pageIds: [pageId],
+            });
+            assert.equal(create.status, 201);
+            const { id: bookId } = await create.json();
+            const searchPath = `books/${bookId}/search?q=handbook`;
+            const pagePath = `pages/${pageId}`;
+            assert.equal(
+              (await call(legacySpace, 'GET', pagePath)).status,
+              200,
+            );
+            assert.equal(
+              (await (await call(legacySpace, 'GET', searchPath)).json())
+                .items[0].pageId,
+              pageId,
+            );
+            assert.equal(
+              (
+                await (await call(legacySpace, 'GET', 'source-reviews')).json()
+              ).items.some((item) => item.pageId === pageId),
+              true,
+            );
+            for (const path of [
+              pagePath,
+              `${pagePath}/versions`,
+              `${pagePath}/versions/1`,
+              `${pagePath}/rebuild`,
+              `${pagePath}/ownership`,
+              `books/${bookId}`,
+              `books/${bookId}/manage`,
+              `review-schedules/${pageId}`,
+            ])
+              assert.equal(
+                (await call(otherSpace, 'GET', path)).status,
+                404,
+                path,
+              );
+            for (const [path, expected] of [
+              [searchPath, { items: [] }],
+              ['books/manage', { items: [], next: null }],
+              ['pages', { items: [], next: null }],
+              [`books/containing/${pageId}`, { book: null }],
+              ['source-reviews', { items: [], next: null }],
+              ['review-schedules/reminder', { due: false }],
+            ])
+              assert.deepEqual(
+                await (await call(otherSpace, 'GET', path)).json(),
+                expected,
+                path,
+              );
+            assert.equal(
+              (
+                await call(otherSpace, 'POST', `${pagePath}/withdraw`, {
+                  stateVersion: 2,
+                })
+              ).status,
+              404,
+            );
+            assert.equal(
+              (
+                await call(otherSpace, 'POST', `${pagePath}/ownership`, {
+                  stateVersion: 2,
+                  username: 'other-wiki-user',
+                })
+              ).status,
+              404,
+            );
+            assert.equal(
+              (
+                await call(legacySpace, 'POST', `${pagePath}/ownership`, {
+                  stateVersion: 2,
+                  username: 'other-wiki-user',
+                })
+              ).status,
+              400,
+            );
+            assert.equal(
+              (
+                await call(otherSpace, 'POST', 'books', {
+                  title: 'Mixed book',
+                  description: '',
+                  pageIds: [pageId],
+                })
+              ).status,
+              404,
+            );
+            const foreignBook = await call(otherSpace, 'POST', 'books', {
+              title: 'Other book',
+              description: '',
+              pageIds: [],
+            });
+            assert.equal(foreignBook.status, 201);
+            const { id: otherBookId } = await foreignBook.json();
+            await assert.rejects(
+              psql(
+                'fixture',
+                '-c',
+                `INSERT INTO kh_wiki_book_entry (workspace_id, book_id, page_id, position)
+            VALUES ('${otherSpace}', '${otherBookId}', '${unfiledPageId}', 1)`,
+              ),
+              /foreign key constraint/,
+            );
+          },
+        );
         await subtest.test(
           'isolates evaluation grants and guards draft writes across sessions',
           () => verifyEvaluationAccess(request, member, admin, superAdmin),
@@ -814,10 +1821,7 @@ test(
           runAlert({ ...deliveryEnv, KNOWBASE_MONITOR_DATABASE_URL: '' }),
           { code: 2 },
         );
-        assert.equal(
-          received[2].alerts[0].check_name,
-          'monitor_unavailable',
-        );
+        assert.equal(received[2].alerts[0].check_name, 'monitor_unavailable');
         await psql(
           'fixture',
           '-c',

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanup,
   fireEvent,
@@ -12,6 +12,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { AuthUser, Workspace } from '@/lib/api';
 import { httpError } from '@/lib/api-error';
 import { AppShell } from '@/components/app-shell';
+import { wikiReviewScheduleChanged } from '@/components/wiki-review-reminder';
 import { ThemeProvider } from './theme-provider';
 
 const auth = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ const auth = vi.hoisted(() => ({
   me: vi.fn(),
   spaces: vi.fn<() => Promise<Workspace[]>>(),
   logout: vi.fn(),
+  reminder: vi.fn(),
   subscribe: vi.fn<(listener: () => void) => () => void>(() => () => {}),
 }));
 vi.mock('@/lib/api', () => ({
@@ -32,6 +34,7 @@ vi.mock('@/lib/api', () => ({
   },
   authApi: { me: auth.me, logout: auth.logout },
   workspaceApi: { list: auth.spaces },
+  wikiReviewSchedulesApi: { reminder: auth.reminder },
 }));
 const admin = {
   id: 'u1',
@@ -40,6 +43,10 @@ const admin = {
   role: 'ADMIN',
   team: '产品团队',
 };
+
+beforeEach(() => {
+  auth.reminder.mockResolvedValue({ due: false });
+});
 
 afterEach(() => {
   cleanup();
@@ -59,6 +66,10 @@ function open(role = 'MEMBER', access: Partial<AuthUser> = {}) {
             <Route path="/dashboard" element={<p>Personal dashboard</p>} />
             <Route path="/documents" element={<p>Document content</p>} />
             <Route path="/search" element={<p>Search content</p>} />
+            <Route
+              path="/wiki/studio/review-schedules"
+              element={<p>Due review content</p>}
+            />
           </Route>
           <Route path="/login" element={<p>Login content</p>} />
         </Routes>
@@ -68,6 +79,24 @@ function open(role = 'MEMBER', access: Partial<AuthUser> = {}) {
 }
 
 describe('template dashboard shell', () => {
+  it('proactively opens due reviews from the global reminder and removes it after completion', async () => {
+    auth.reminder.mockResolvedValueOnce({ due: true });
+    open();
+    const indicator = await screen.findByRole('link', {
+      name: '有知识页已到复核日期',
+    });
+    expect(indicator.getAttribute('href')).toBe(
+      '/wiki/studio/review-schedules',
+    );
+    fireEvent.click(indicator);
+    expect(await screen.findByText('Due review content')).toBeTruthy();
+    window.dispatchEvent(new Event(wikiReviewScheduleChanged));
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: '有知识页已到复核日期' }),
+      ).toBeNull(),
+    );
+  });
   it('preserves admin-only navigation and the real user identity', () => {
     const view = open('MEMBER');
     expect(screen.getByText('Document content')).toBeDefined();
@@ -200,9 +229,7 @@ describe('template dashboard shell', () => {
     const dialog = await screen.findByRole('dialog', {
       name: '工作区导航',
     });
-    expect(
-      within(dialog).getByRole('link', { name: '文档库' }),
-    ).toBeDefined();
+    expect(within(dialog).getByRole('link', { name: '文档库' })).toBeDefined();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await vi.waitFor(() =>
@@ -220,22 +247,17 @@ describe('template dashboard shell', () => {
     });
     fireEvent.submit(screen.getByRole('search'));
     await screen.findByText('Search content');
-    expect(
-      (screen.getByLabelText('全局搜索') as HTMLInputElement).value,
-    ).toBe('团队规范');
+    expect((screen.getByLabelText('全局搜索') as HTMLInputElement).value).toBe(
+      '团队规范',
+    );
   });
   it('uses the account menu to log out', async () => {
     open();
-    fireEvent.pointerDown(
-      screen.getByRole('button', { name: '账号菜单' }),
-      {
-        button: 0,
-        ctrlKey: false,
-      },
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: '退出登录' }),
-    );
+    fireEvent.pointerDown(screen.getByRole('button', { name: '账号菜单' }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: '退出登录' }));
     await screen.findByText('Login content');
     expect(auth.logout).toHaveBeenCalledOnce();
   });

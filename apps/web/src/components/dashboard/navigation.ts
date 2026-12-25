@@ -25,6 +25,7 @@ export const workspaceNavigation: DashboardNavigationItem[] = [
   { to: '/ask', label: 'AI 问答', icon: MessageSquareText, badge: 'AI' },
   { to: '/search', label: '检索工作台', icon: Search },
   { to: '/graph', label: '知识图谱', icon: Network },
+  { to: '/wiki', label: '知识手册', icon: BookOpen },
 ];
 export const adminNavigation: DashboardNavigationItem[] = [
   { to: '/answer-feedback', label: '问答反馈', icon: MessageSquareText },

@@ -55,6 +55,9 @@ const BUSINESS_MESSAGES: Record<string, string> = {
   'only published documents can dispatch pipeline messages':
     '请先发布文档，再重新处理知识索引。',
   'reason is required when rejecting a document': '请填写驳回原因。',
+  'Select an active Wiki owner': '找不到该用户名，或该账号已停用。',
+  'Wiki review date must be today or later': '复核日期不能早于今天（北京时间）。',
+  'Select a different Wiki owner': '该账号已经是此页负责人，请填写其他用户名。',
   'question must be a string': '请输入文字问题。',
   'question must be longer than or equal to 1 characters': '请先输入你的问题。',
   'question must be shorter than or equal to 1000 characters':

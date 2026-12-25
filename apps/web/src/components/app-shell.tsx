@@ -126,6 +126,7 @@ export function AppShell() {
               (user?.superAdmin && !user.workspace),
             )}
             isPlatformAdmin={user?.superAdmin === true}
+            showWikiReminder={Boolean(user)}
             onOpenMobile={() => setMobileOpen(true)}
           />
           <div
