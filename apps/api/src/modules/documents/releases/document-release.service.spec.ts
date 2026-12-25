@@ -38,6 +38,7 @@ function fixture() {
   const releases = {
     find: vi.fn(),
     insertDraft: vi.fn(),
+    submit: vi.fn(),
     remove: vi.fn(),
     review: vi.fn(),
     discard: vi.fn(),
@@ -112,6 +113,21 @@ describe('document release commands', () => {
       f.content.create.mock.calls[0][0].contentId,
     );
     expect(f.content.deleteByContentId).not.toHaveBeenCalledWith('draft');
+  });
+
+  it('rolls back the imported submission and removes its new body if the mapping fails', async () => {
+    const f = fixture();
+    const record = vi.fn().mockRejectedValue(new Error('source lease expired'));
+    await expect(f.service.save('doc', input, user, record)).rejects.toThrow(
+      'source lease expired',
+    );
+    const contentId = f.content.create.mock.calls[0][0].contentId;
+    expect(f.releases.submit).toHaveBeenCalledExactlyOnceWith(f.manager, 'doc');
+    expect(record).toHaveBeenCalledExactlyOnceWith(f.manager, contentId);
+    expect(f.content.deleteByContentId).toHaveBeenCalledExactlyOnceWith(
+      contentId,
+    );
+    expect(f.document.contentId).toBe('published');
   });
 
   it('preserves referenced bodies if the commit outcome is unknown', async () => {

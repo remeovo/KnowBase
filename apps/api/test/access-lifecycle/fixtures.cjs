@@ -34,7 +34,12 @@ async function publish({ env, actors }, doc) {
   await env.published(doc.id, current.version);
   return current;
 }
-async function remove({ env, actors }, doc, extraKeys = []) {
+async function remove(
+  { env, actors },
+  doc,
+  extraKeys = [],
+  actor = actors.owner,
+) {
   const keys = [
     doc.storageKey,
     ...extraKeys,
@@ -42,7 +47,7 @@ async function remove({ env, actors }, doc, extraKeys = []) {
       .collection('document_assets')
       .distinct('objectKey', { documentId: doc.id })),
   ];
-  await actors.owner('DELETE', '/documents/' + doc.id, undefined, 204);
+  await actor('DELETE', '/documents/' + doc.id, undefined, 204);
   await eventually(
     async () => {
       for (const name of [

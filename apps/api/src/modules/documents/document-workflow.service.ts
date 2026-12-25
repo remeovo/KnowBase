@@ -1,3 +1,4 @@
+import { markPendingReview } from './document-review-state';
 import {
   BadRequestException,
   Injectable,
@@ -37,13 +38,15 @@ export class DocumentWorkflowService {
           'only draft or rejected documents can be submitted',
         );
       }
+      if (document.sourceWithdrawn)
+        throw new UnprocessableEntityException(
+          'Document was removed from its source',
+        );
       if (document.parseStatus !== DocumentParseStatus.READY) {
         throw new UnprocessableEntityException('document parsing is not ready');
       }
 
-      document.status = DocumentStatus.PENDING_REVIEW;
-      document.submittedAt = new Date();
-      document.rejectionReason = null;
+      markPendingReview(document);
       await manager.save(Document, document);
     });
   }

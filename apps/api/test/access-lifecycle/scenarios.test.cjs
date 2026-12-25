@@ -45,11 +45,12 @@ ctx.scenario = (name, work) => {
         for (const id of state.waiting) await env.release(id);
         // A failed assertion must not leave an unrelated visible document in
         // the next case's constant-vector candidate pool.
-        const remaining = await ctx.actors.owner(
+        const remaining = await ctx.actors.admin(
           'GET',
           '/documents?pageSize=100',
         );
-        for (const doc of remaining.items) await remove(ctx, doc);
+        for (const doc of remaining.items)
+          await remove(ctx, doc, [], ctx.actors.admin);
       } catch (error) {
         entry.status = 'failed';
         entry.cleanupError = error.message;
@@ -183,6 +184,7 @@ for (const suite of [
   'source-image-cases',
   'lifecycle-cases',
   'release-cases',
+  'github-sync-cases',
   'inflight-cases',
   'parent-context-cases',
   'parent-rebuild-cases',

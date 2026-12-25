@@ -31,6 +31,10 @@ export class DocumentPublishService {
           'only pending documents can be published',
         );
       }
+      if (document.sourceWithdrawn)
+        throw new UnprocessableEntityException(
+          'Document was removed from its source',
+        );
       if (document.parseStatus !== DocumentParseStatus.READY) {
         throw new UnprocessableEntityException('document parsing is not ready');
       }

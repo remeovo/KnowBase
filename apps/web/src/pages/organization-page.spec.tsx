@@ -6,12 +6,14 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { organizationApi, type OrganizationMember } from '@/lib/api';
+import { organizationApi, request, type OrganizationMember } from '@/lib/api';
 import { createApiError } from '@/lib/api-error';
 import { OrganizationPage } from './organization-page';
 
 vi.mock('@/lib/api', () => ({
+  request: vi.fn(),
   organizationApi: {
     teams: vi.fn(),
     members: vi.fn(),
@@ -131,4 +133,70 @@ it('creates a regular account and opens its access editor', async () => {
     role: 'MEMBER',
     team: '研发',
   });
+});
+
+it('configures a GitHub source and displays the completed sync and review link', async () => {
+  const githubRequest = vi.mocked(request);
+  const source = {
+    repository: 'example/handbook',
+    directory: 'docs',
+    editable: true,
+    lastSyncAt: null,
+    lastResult: null,
+  };
+  const result = {
+    commit: 'a'.repeat(40),
+    imported: 1,
+    updated: 2,
+    withdrawn: 1,
+    unchanged: 3,
+    conflicts: ['docs/conflict.md'],
+  };
+  githubRequest
+    .mockResolvedValueOnce({ source: null })
+    .mockResolvedValueOnce({ source })
+    .mockResolvedValueOnce(result)
+    .mockResolvedValueOnce({
+      source: { ...source, editable: false, lastResult: result },
+    });
+  render(
+    <MemoryRouter>
+      <OrganizationPage />
+    </MemoryRouter>,
+  );
+  const open = await screen.findByRole('button', {
+    name: 'GitHub Markdown 同步',
+  });
+  expect(githubRequest).not.toHaveBeenCalled();
+  fireEvent.click(open);
+  fireEvent.change(await screen.findByLabelText('仓库'), {
+    target: { value: source.repository },
+  });
+  fireEvent.change(screen.getByLabelText('目录（可选）'), {
+    target: { value: source.directory },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存来源' }));
+  fireEvent.click(await screen.findByRole('button', { name: '立即同步' }));
+  expect(githubRequest).toHaveBeenNthCalledWith(
+    2,
+    '/organization/github-markdown',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        repository: source.repository,
+        directory: source.directory,
+      }),
+    }),
+  );
+  expect(githubRequest).toHaveBeenNthCalledWith(
+    3,
+    '/organization/github-markdown/sync',
+    { method: 'POST' },
+  );
+  await screen.findByText('新增 1 · 更新 2 · 撤回 1 · 未变更 3');
+  expect(screen.getByText(/docs\/conflict\.md/)).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: '打开审核队列' }).getAttribute('href'),
+  ).toBe('/review');
+  expect(screen.queryByRole('button', { name: '编辑来源' })).toBeNull();
 });

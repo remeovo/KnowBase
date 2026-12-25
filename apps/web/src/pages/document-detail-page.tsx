@@ -155,7 +155,8 @@ export function DocumentDetailPage() {
   const canSubmit =
     canManage &&
     (doc.status === 'DRAFT' || doc.status === 'REJECTED') &&
-    doc.parseStatus === 'READY';
+    doc.parseStatus === 'READY' &&
+    !doc.sourceWithdrawn;
   const canReview = user?.role === 'ADMIN' && doc.status === 'PENDING_REVIEW';
 
   return (
@@ -331,10 +332,16 @@ export function DocumentDetailPage() {
                     >
                       删除文档
                     </Button>
-                    {!canSubmit && (
-                      <p className="text-[12px] text-muted-foreground/70">
-                        仅解析状态为「就绪」的文档可提交审核
+                    {doc.sourceWithdrawn ? (
+                      <p className="text-xs text-muted-foreground">
+                        源文件已移除。恢复到 GitHub 后可重新同步送审。
                       </p>
+                    ) : (
+                      !canSubmit && (
+                        <p className="text-[12px] text-muted-foreground/70">
+                          仅解析状态为「就绪」的文档可提交审核
+                        </p>
+                      )
                     )}
                   </>
                 )}

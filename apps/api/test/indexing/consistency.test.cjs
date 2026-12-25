@@ -157,7 +157,7 @@ after(
 beforeEach(async () => {
   // Keep the infrastructure runtime alive; reset only this isolated database's state.
   await env.source.query(
-    'TRUNCATE kh_index_build_progress, kh_index_generation_retention, kh_document_parse_task, kh_index_head, kh_document, kh_pipeline_outbox, kh_pipeline_receipt',
+    'TRUNCATE kh_index_build_progress, kh_index_generation_retention, kh_document_parse_task, kh_index_head, kh_document_release, kh_github_markdown_file, kh_github_markdown_source, kh_document, kh_pipeline_outbox, kh_pipeline_receipt',
   );
 });
 

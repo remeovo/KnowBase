@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Brackets, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Document, DocumentStatus } from './entities/document.entity';
@@ -208,6 +213,7 @@ export class DocumentQueryService {
       team: document.team,
       tags: document.tags,
       status: document.status,
+      ...(document.sourceWithdrawn ? { sourceWithdrawn: true } : {}),
       parseStatus: document.parseStatus,
       parseError: document.parseError,
       rejectionReason: document.rejectionReason,

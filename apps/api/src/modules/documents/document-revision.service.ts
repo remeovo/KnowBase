@@ -1,5 +1,10 @@
 import { DocumentReleaseStore } from '../indexing/document-release.store';
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import {
@@ -14,6 +19,7 @@ import { UpdateContentDto } from './dto/update-content.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { parseDocumentTags } from './document-tags.util';
 import { ParseTaskStore } from './ingestion/parse-task.store';
+import { markPendingReview } from './document-review-state';
 
 @Injectable()
 export class DocumentRevisionService {
@@ -74,11 +80,24 @@ export class DocumentRevisionService {
     id: string,
     dto: UpdateContentDto,
     user?: AuthUser,
+    sync?: {
+      version: number;
+      record(manager: EntityManager, document: Document): Promise<void>;
+    },
   ): Promise<void> {
     const contentId = randomUUID();
     try {
       await this.source.transaction(async (manager) => {
         const document = await this.lock(manager, id, user);
+        if (
+          sync &&
+          (document.version !== sync.version ||
+            document.status === DocumentStatus.PUBLISHED ||
+            document.status === DocumentStatus.PENDING_REVIEW)
+        )
+          throw new ConflictException(
+            'Document changed during GitHub synchronization',
+          );
         await this.releases?.discard(manager, id);
         await this.parseTasks?.invalidate(manager, id);
         await this.content.create({
@@ -95,7 +114,12 @@ export class DocumentRevisionService {
         document.parseStatus = DocumentParseStatus.READY;
         document.parseError = null;
         this.resetReview(document);
+        if (sync) {
+          document.sourceWithdrawn = false;
+          markPendingReview(document);
+        }
         await manager.save(Document, document);
+        await sync?.record(manager, document);
       });
     } catch (error) {
       // Preserve content if the COMMIT outcome cannot be established.

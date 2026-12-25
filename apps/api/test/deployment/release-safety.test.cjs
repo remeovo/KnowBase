@@ -348,6 +348,8 @@ test(
       'kh_wiki_source_review',
       'kh_wiki_review_schedule',
       'kh_document_release',
+      'kh_github_markdown_source',
+      'kh_github_markdown_file',
     ];
     const catalog = (database) =>
       psql(

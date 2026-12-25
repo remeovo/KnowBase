@@ -32,7 +32,15 @@ export class DocumentReleaseService {
     private readonly parseTasks: ParseTaskStore,
   ) {}
 
-  async save(id: string, input: SaveDocumentReleaseDto, user: AuthUser) {
+  async save(
+    id: string,
+    input: SaveDocumentReleaseDto,
+    user: AuthUser,
+    recordSubmission?: (
+      manager: EntityManager,
+      contentId: string,
+    ) => Promise<void>,
+  ) {
     if (!input.markdown.trim())
       throw new BadRequestException('revision content is required');
     const contentId = randomUUID();
@@ -65,6 +73,10 @@ export class DocumentReleaseService {
           await this.releases.remove(manager, id);
         }
         await this.releases.insertDraft(manager, document, contentId);
+        if (recordSubmission) {
+          await this.releases.submit(manager, id);
+          await recordSubmission(manager, contentId);
+        }
         writesFinished = true;
       });
     } catch (error) {

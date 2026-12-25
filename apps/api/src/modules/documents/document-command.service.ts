@@ -41,6 +41,7 @@ export class DocumentCommandService {
     file: Express.Multer.File | undefined,
     dto: CreateDocumentDto,
     user: AuthUser,
+    persistReady?: (document: Document) => Promise<void>,
   ): Promise<string> {
     if (!file) {
       throw new BadRequestException({
@@ -150,11 +151,12 @@ export class DocumentCommandService {
           : DocumentParseStatus.PENDING;
       document.parseError = parsed.error ?? null;
 
-      await this.documentRepository.save(document);
+      if (persistReady) await persistReady(document);
+      else await this.documentRepository.save(document);
       persistedDocument = true;
       return document.id;
     } catch (error) {
-      if (this.parseTasks.enabled && !dto.markdown?.trim()) {
+      if (persistReady || (this.parseTasks.enabled && !dto.markdown?.trim())) {
         // A lost COMMIT reply must not remove the original used by a live task.
         try {
           if (

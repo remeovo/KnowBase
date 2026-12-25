@@ -76,6 +76,7 @@ export interface DocumentMeta {
   team: string | null;
   tags: string[];
   status: DocumentStatus;
+  sourceWithdrawn?: boolean;
   parseStatus: DocumentParseStatus;
   parseError: string | null;
   rejectionReason: string | null;
