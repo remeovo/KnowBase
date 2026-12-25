@@ -21,7 +21,12 @@ import { AnswerFeedbackPage } from './answer-feedback-page';
 
 vi.mock('@/lib/api', () => ({
   answerApi: { answer: vi.fn() },
-  answerFeedbackApi: { list: vi.fn(), diagnose: vi.fn(), verify: vi.fn() },
+  answerFeedbackApi: {
+    list: vi.fn(),
+    diagnose: vi.fn(),
+    verify: vi.fn(),
+    exportRegressionCase: vi.fn(),
+  },
   documentsApi: { resolveSource: vi.fn() },
   searchApi: { hybrid: vi.fn() },
 }));
@@ -40,6 +45,7 @@ const pendingCase: FeedbackCase = {
   note: '新版已变更',
   sources: [],
   createdAt: '2026-12-23T00:00:00Z',
+  regressionAddedAt: null,
   revision: 1,
   cause: null,
   repair: null,
@@ -293,4 +299,110 @@ it('keeps the selected filter when retrying and returns to the first page if the
     { offset: 0, status: 'needs_diagnosis' },
   ]);
   expect(screen.queryByRole('button', { name: '上一页' })).toBeNull();
+});
+
+it('loads automatically collected cases in the regression queue', async () => {
+  const list = vi.mocked(answerFeedbackApi.list);
+  list.mockResolvedValueOnce({ items: [], hasMore: false });
+  list.mockResolvedValueOnce({
+    items: [
+      {
+        ...pendingCase,
+        note: '',
+        regressionAddedAt: pendingCase.createdAt,
+      },
+    ],
+    hasMore: false,
+  });
+  render(
+    <MemoryRouter>
+      <AnswerFeedbackPage />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '回归用例' }));
+  const collected = await screen.findByRole('button', {
+    name: /住宿上限.*已收录/,
+  });
+  expect(collected.textContent).toContain('待归因');
+  expect(list).toHaveBeenLastCalledWith(
+    { offset: 0, status: 'regression' },
+    expect.any(AbortSignal),
+  );
+});
+
+it('downloads a synthetic regression case only from a verified collected ticket', async () => {
+  const record = {
+    ...pendingCase,
+    revision: 3,
+    regressionAddedAt: pendingCase.createdAt,
+    verifiedAt: pendingCase.createdAt,
+  };
+  vi.mocked(answerFeedbackApi.list).mockResolvedValue({
+    items: [record],
+    hasMore: false,
+  });
+  vi.mocked(answerFeedbackApi.exportRegressionCase).mockResolvedValue({
+    id: 'feedback-stay-limit',
+  });
+  const createUrl = vi
+    .spyOn(URL, 'createObjectURL')
+    .mockReturnValue('blob:fixture');
+  const revokeUrl = vi
+    .spyOn(URL, 'revokeObjectURL')
+    .mockImplementation(() => {});
+  let filename = '';
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download;
+    });
+  try {
+    render(
+      <MemoryRouter>
+        <AnswerFeedbackPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /住宿上限.*已复验/ }),
+    );
+    fireEvent.click(screen.getByText('生成换版回归用例'));
+    const form = screen.getByRole('form', { name: '生成换版回归用例' });
+    expect(within(form).getByLabelText('脱敏后的问题')).toHaveProperty(
+      'value',
+      '',
+    );
+    for (const [label, value] of Object.entries({
+      用例标识: 'stay-limit',
+      脱敏后的问题: '试验宿舍每晚限额是多少？',
+      旧版文档片段: '旧版每晚 90 元。',
+      新版文档片段: '新版每晚 120 元。',
+      预期引用原句: '新版每晚 120 元。',
+      预期结论: '每晚 120 元。',
+      模拟文档权限: 'TEAM',
+    }))
+      fireEvent.change(within(form).getByLabelText(label), {
+        target: { value },
+      });
+    fireEvent.submit(form);
+    expect(await screen.findByText('已生成用例 JSON')).toBeDefined();
+    expect(answerFeedbackApi.exportRegressionCase).toHaveBeenCalledWith(
+      record.id,
+      {
+        revision: 3,
+        slug: 'stay-limit',
+        question: '试验宿舍每晚限额是多少？',
+        previousExcerpt: '旧版每晚 90 元。',
+        currentExcerpt: '新版每晚 120 元。',
+        quote: '新版每晚 120 元。',
+        expectedAnswer: '每晚 120 元。',
+        visibility: 'TEAM',
+      },
+    );
+    expect(filename).toBe('feedback-stay-limit.json');
+    expect(revokeUrl).toHaveBeenCalledWith('blob:fixture');
+  } finally {
+    click.mockRestore();
+    revokeUrl.mockRestore();
+    createUrl.mockRestore();
+  }
 });

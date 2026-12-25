@@ -280,3 +280,172 @@ test('filters before paginating and preserves newest-first ordering', async () =
     );
   }
 });
+
+test('a member can add their answer with one request and retries reuse the feedback row', async () => {
+  const reader = await env.login('reader');
+  const admin = await env.login('admin');
+  const outsider = await env.login('outsider');
+  const api = '/answer-feedback';
+  const add = `${api}/regression`;
+  const list = () => admin('GET', `${api}?status=regression`);
+  const first = await ask(reader, '试验仓库的日常维护窗口是什么？', 2);
+  const input = {
+    receipt: first.feedbackReceipt,
+    question: first.question,
+  };
+
+  await outsider('POST', add, input, 400);
+  await reader('POST', add, { ...input, question: '另一个问题' }, 400);
+  await reader('POST', add, { ...input, question: ' ' }, 400);
+  await reader('GET', `${api}?status=regression`, undefined, 403);
+  assert.deepEqual((await list()).items, []);
+
+  const [saved, duplicate] = await Promise.all([
+    reader('POST', add, input, 201),
+    reader('POST', add, input, 201),
+  ]);
+  assert.deepEqual(saved, duplicate);
+  const [{ id, question, topK, regressionAddedAt, verifiedAt, note }] = (
+    await list()
+  ).items;
+  assert.equal(id, saved.id);
+  assert.equal(question, first.question);
+  assert.equal(topK, 2);
+  assert.ok(regressionAddedAt);
+  assert.equal(verifiedAt, null);
+  assert.equal(note, '');
+
+  const details = {
+    ...input,
+    category: 'missing_material',
+    note: '缺少维护窗口说明',
+  };
+  assert.deepEqual(await reader('POST', api, details, 201), saved);
+  const [updated] = (await list()).items;
+  assert.equal(updated.regressionAddedAt, regressionAddedAt);
+  assert.equal(updated.note, details.note);
+  assert.equal(updated.category, details.category);
+
+  const second = await ask(reader, '试验仓库的库管交接时间是什么？');
+  const secondInput = {
+    receipt: second.feedbackReceipt,
+    question: second.question,
+  };
+  const feedback = await reader(
+    'POST',
+    api,
+    {
+      ...secondInput,
+      category: 'answer_wrong',
+      note: '应引用仓库交接制度',
+    },
+    201,
+  );
+  assert.deepEqual(await reader('POST', add, secondInput, 201), feedback);
+  const collected = (await list()).items;
+  assert.deepEqual(
+    collected.map(({ id }) => id),
+    [feedback.id, saved.id],
+  );
+  assert.equal(collected[0].note, '应引用仓库交接制度');
+});
+
+test('exports a verified synthetic case and reopens the ticket when the reporter adds a note', async () => {
+  const reader = await env.login('reader');
+  const admin = await env.login('admin');
+  const api = '/answer-feedback';
+  const answer = await ask(reader, '测试仓库的原始问题是什么？', 2);
+  const request = {
+    receipt: answer.feedbackReceipt,
+    question: answer.question,
+  };
+  const { id } = await reader('POST', `${api}/regression`, request, 201);
+  const exportUrl = `${api}/${id}/regression-case`;
+  const input = {
+    revision: 1,
+    slug: 'shipping-limit',
+    question: '虚构运输制度的重量上限是多少？',
+    previousExcerpt: '旧版上限为 12 公斤。',
+    currentExcerpt: '现行上限为 18 公斤。',
+    quote: '现行上限为 18 公斤。',
+    expectedAnswer: '重量上限为 18 公斤。',
+    visibility: 'TEAM',
+  };
+  await reader('POST', exportUrl, input, 403);
+  await admin('POST', exportUrl, input, 409);
+  const diagnosis = await admin(
+    'POST',
+    `${api}/${id}/diagnosis`,
+    {
+      revision: 1,
+      cause: 'retrieval',
+      repair: '确认版本过滤',
+    },
+    201,
+  );
+  const recheck = await ask(admin, answer.question, 2);
+  const verification = {
+    revision: diagnosis.revision,
+    receipt: recheck.feedbackReceipt,
+    note: '复验完成',
+  };
+  const verified = await admin(
+    'POST',
+    `${api}/${id}/verification`,
+    verification,
+    201,
+  );
+  const exportInput = { ...input, revision: verified.revision };
+  await admin(
+    'POST',
+    exportUrl,
+    { ...exportInput, quote: '不存在的原句' },
+    400,
+  );
+  const exported = await admin('POST', exportUrl, exportInput, 201);
+  assert.equal(exported.id, 'feedback-shipping-limit');
+  assert.equal(exported.question, input.question);
+  assert.equal(exported.topK, 2);
+  assert.equal(exported.documents[0].visibility, 'TEAM');
+  assert.deepEqual(exported.expected.excluded, ['stale-clause']);
+  assert.ok(!JSON.stringify(exported).includes(answer.question));
+  assert.ok(!JSON.stringify(exported).includes(id));
+
+  const feedback = {
+    ...request,
+    category: 'missing_material',
+    note: '补充一个现象',
+  };
+  const replies = await Promise.all([
+    reader('POST', api, feedback, 201),
+    reader('POST', api, feedback, 201),
+  ]);
+  assert.deepEqual(replies, [{ id }, { id }]);
+  const { items } = await admin('GET', `${api}?status=regression`);
+  const reopened = items.find((item) => item.id === id);
+  assert.equal(reopened.revision, verified.revision + 1);
+  assert.equal(reopened.note, feedback.note);
+  assert.equal(reopened.category, feedback.category);
+  assert.equal(reopened.regressionAddedAt, verified.regressionAddedAt);
+  for (const key of [
+    'cause',
+    'repair',
+    'diagnosedAt',
+    'verifiedAt',
+    'recheckRequestId',
+    'recheckSources',
+    'verificationNote',
+  ])
+    assert.equal(reopened[key], null, key);
+  await admin('POST', exportUrl, exportInput, 409);
+  await admin(
+    'POST',
+    `${api}/${id}/diagnosis`,
+    {
+      revision: verified.revision,
+      cause: 'retrieval',
+      repair: '旧页面保存',
+    },
+    409,
+  );
+});

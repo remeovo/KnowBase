@@ -10,6 +10,7 @@ import { AnswerFeedbackStore } from './answer-feedback.store';
 import {
   CreateFeedbackDto,
   DiagnoseFeedbackDto,
+  FeedbackAnswerDto,
   VerifyFeedbackDto,
 } from './answer-feedback.dto';
 import {
@@ -24,7 +25,7 @@ export class AnswerFeedbackService {
     private readonly receipts: AnswerFeedbackReceiptService,
   ) {}
 
-  create(user: AuthUser, input: CreateFeedbackDto) {
+  async create(user: AuthUser, input: CreateFeedbackDto) {
     const receipt = this.receipts.read(
       input.receipt,
       user.id,
@@ -39,7 +40,7 @@ export class AnswerFeedbackService {
       throw new BadRequestException(
         'Feedback citation was not part of this answer',
       );
-    return this.store.create({
+    const result = await this.store.create({
       requestId: receipt.requestId,
       reporterId: user.id,
       sourceId,
@@ -49,6 +50,30 @@ export class AnswerFeedbackService {
       note: input.note.trim(),
       sources: receipt.sources,
     });
+    if (!result) throw new ConflictException('Feedback could not be saved');
+    return result;
+  }
+
+  async addRegressionCase(user: AuthUser, input: FeedbackAnswerDto) {
+    const receipt = this.receipts.read(
+      input.receipt,
+      user.id,
+      input.question,
+    );
+    const result = await this.store.create({
+      requestId: receipt.requestId,
+      reporterId: user.id,
+      sourceId: '',
+      category: FeedbackCategory.AnswerWrong,
+      question: input.question.trim(),
+      topK: receipt.topK,
+      note: '',
+      sources: receipt.sources,
+      addToRegression: true,
+    });
+    if (!result)
+      throw new ConflictException('Regression case could not be saved');
+    return result;
   }
 
   page(offset: number, status?: FeedbackStatus) {
@@ -61,6 +86,8 @@ export class AnswerFeedbackService {
       input.revision,
       input.cause,
       input.repair.trim(),
+      // The answer receipt and the diagnosis must use the same clock.
+      new Date(),
     );
     if (!result)
       throw new ConflictException(
@@ -87,7 +114,7 @@ export class AnswerFeedbackService {
     );
     if (
       receipt.topK !== item.topK ||
-      receipt.issuedAtMs < item.diagnosedAt.getTime() ||
+      receipt.issuedAtMs <= item.diagnosedAt.getTime() ||
       receipt.requestId === item.requestId
     )
       throw new BadRequestException(

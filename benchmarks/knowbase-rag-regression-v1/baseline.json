@@ -1,0 +1,203 @@
+{
+  "schema": "knowbase-rag-regression-baseline-v1",
+  "commit": "f8d3a2b7172097a3a3fb46a0907d7c13098963c0",
+  "caseDigest": "2dab83545f74965d3267c568a70fa740bee34c10eb4552320dbd18e905ae12d8",
+  "results": [
+    {
+      "id": "travel-revised",
+      "passed": true
+    },
+    {
+      "id": "north-evidence",
+      "passed": true
+    },
+    {
+      "id": "quarterly-ranking",
+      "passed": true
+    },
+    {
+      "id": "training-control",
+      "passed": true
+    },
+    {
+      "id": "team-excluded",
+      "passed": true
+    },
+    {
+      "id": "private-excluded",
+      "passed": true
+    },
+    {
+      "id": "deleted-excluded",
+      "passed": true
+    },
+    {
+      "id": "draft-excluded",
+      "passed": true
+    },
+    {
+      "id": "revoked-before-publish",
+      "passed": true
+    },
+    {
+      "id": "revised-before-publish",
+      "passed": true
+    },
+    {
+      "id": "missing-evidence",
+      "passed": true
+    },
+    {
+      "id": "fabricated-quote",
+      "passed": true
+    },
+    {
+      "id": "refund-not-reimbursement",
+      "passed": true
+    },
+    {
+      "id": "reimbursement-not-refund",
+      "passed": true
+    },
+    {
+      "id": "visitor-not-contractor",
+      "passed": true
+    },
+    {
+      "id": "contractor-not-visitor",
+      "passed": true
+    },
+    {
+      "id": "filing-two-routes",
+      "passed": true
+    },
+    {
+      "id": "incident-source-diversity",
+      "passed": true
+    },
+    {
+      "id": "filing-second-source-revoked",
+      "passed": true
+    },
+    {
+      "id": "warehouse-team-can-answer",
+      "passed": true
+    },
+    {
+      "id": "warehouse-outsider-cannot-answer",
+      "passed": true
+    },
+    {
+      "id": "invoice-wrong-source-binding",
+      "passed": true
+    },
+    {
+      "id": "cold-room-missing-duration",
+      "passed": true
+    },
+    {
+      "id": "remote-contractor-no-policy",
+      "passed": true
+    },
+    {
+      "id": "keyword-outage-fallback",
+      "passed": true
+    },
+    {
+      "id": "semantic-outage-fallback",
+      "passed": true
+    },
+    {
+      "id": "both-recall-routes-unavailable",
+      "passed": true
+    },
+    {
+      "id": "outage-no-usable-hit",
+      "passed": true
+    },
+    {
+      "id": "outage-remaining-hit-forbidden",
+      "passed": true
+    },
+    {
+      "id": "healthy-empty-recall",
+      "passed": true
+    },
+    {
+      "id": "named-user-allows-current-source",
+      "passed": true
+    },
+    {
+      "id": "named-user-denies-other-reader",
+      "passed": true
+    },
+    {
+      "id": "owner-allows-current-source",
+      "passed": true
+    },
+    {
+      "id": "owner-denies-other-reader",
+      "passed": true
+    },
+    {
+      "id": "team-allowlist-allows-current-source",
+      "passed": true
+    },
+    {
+      "id": "team-allowlist-denies-same-team-reader",
+      "passed": true
+    },
+    {
+      "id": "same-document-distinct-chunk-index",
+      "passed": true
+    },
+    {
+      "id": "wrong-chunk-within-same-document",
+      "passed": true
+    },
+    {
+      "id": "currency-rendering-keeps-exact-quote",
+      "passed": true
+    },
+    {
+      "id": "same-position-new-revision",
+      "passed": true
+    },
+    {
+      "id": "contract-nda",
+      "passed": true
+    },
+    {
+      "id": "contract-pilot",
+      "passed": true
+    },
+    {
+      "id": "school-make-up",
+      "passed": true
+    },
+    {
+      "id": "school-withdrawal",
+      "passed": true
+    },
+    {
+      "id": "energy-offpeak",
+      "passed": true
+    },
+    {
+      "id": "energy-peak",
+      "passed": true
+    },
+    {
+      "id": "customer-exchange",
+      "passed": true
+    },
+    {
+      "id": "customer-sealed-return",
+      "passed": true
+    },
+    {
+      "id": "feedback-warehouse-freezer-temperature",
+      "passed": true
+    }
+  ]
+}

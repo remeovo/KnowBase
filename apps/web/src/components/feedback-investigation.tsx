@@ -15,6 +15,7 @@ import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { RequestFailure } from './request-failure';
 import { FeedbackSourceList } from './feedback-source-list';
+import { FeedbackRegressionExport } from './feedback-regression-export';
 
 const causes: Record<FeedbackCause, string> = {
   materials: '资料缺失或过期',
@@ -91,9 +92,11 @@ export function FeedbackInvestigation({
         <h2 className="break-words text-lg font-semibold">
           {item.question}
         </h2>
-        <p className="whitespace-pre-wrap break-words text-sm">
-          {item.note}
-        </p>
+        {item.note && (
+          <p className="whitespace-pre-wrap break-words text-sm">
+            {item.note}
+          </p>
+        )}
         <p className="break-all text-xs text-muted-foreground">
           请求 {item.requestId} · Top {item.topK}
           {item.sourceId ? ` · 引用 [${item.sourceId}]` : ''}
@@ -284,6 +287,9 @@ export function FeedbackInvestigation({
             </section>
           )}
         </>
+      )}
+      {item.regressionAddedAt && item.verifiedAt && (
+        <FeedbackRegressionExport item={item} />
       )}
       {failure && (
         <RequestFailure title="无法完成此次操作" failure={failure} />

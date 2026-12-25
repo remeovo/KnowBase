@@ -16,7 +16,7 @@ import {
   FeedbackStatus,
 } from './answer-feedback.types';
 
-export class CreateFeedbackDto {
+export class FeedbackAnswerDto {
   @IsString()
   @MaxLength(12000)
   @MinLength(1)
@@ -26,7 +26,9 @@ export class CreateFeedbackDto {
   @MaxLength(1000)
   @Matches(/\S/)
   question!: string;
+}
 
+export class CreateFeedbackDto extends FeedbackAnswerDto {
   @IsEnum(FeedbackCategory)
   category!: FeedbackCategory;
 

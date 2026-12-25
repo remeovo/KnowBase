@@ -1,4 +1,5 @@
 import { AnswerFeedbackAction } from '@/components/answer-feedback-action';
+import { AnswerRegressionAction } from '@/components/answer-regression-action';
 import { AnswerSourceImages } from '@/components/answer-source-images';
 import { AnswerDecisionNotice } from '@/components/answer-decision-notice';
 import { sourceHref } from '@/lib/source-href';
@@ -241,7 +242,13 @@ export function AskPage() {
                             citations={item.result.citations}
                           />
                           {item.result.feedbackReceipt && (
-                            <AnswerFeedbackAction result={item.result} />
+                            <div className="flex flex-wrap items-start gap-1">
+                              <AnswerFeedbackAction result={item.result} />
+                              <AnswerRegressionAction
+                                question={item.result.question}
+                                receipt={item.result.feedbackReceipt}
+                              />
+                            </div>
                           )}
                         </>
                       )}

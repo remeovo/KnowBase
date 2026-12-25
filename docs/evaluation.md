@@ -2,6 +2,8 @@
 
 检索评测的初始基线集是项目原创的 `knowbase-retrieval-v1`：14 篇 Markdown 文档、40 道中文问题，覆盖多主题来源、同义改写、流程、参数表、版本、多文档和跨 Chunk 证据。每道可回答问题标注标准来源、参考答案和原文证据；4 道无答案问题单独统计。指标由 [`ir_measures`](https://github.com/terrierteam/ir_measures) 计算。语料和计分口径固定，运行记录保存被测检索实现的提交与策略。
 
+PR 的固定错例回放入口见 [RAG 离线回归](rag-offline-regression.md)。
+
 ## 当前状态与结果入口
 
 后续工作的阶段顺序、完成标准与提交状态统一见 [RAG 迭代执行路线](rag-iteration-roadmap.md)。

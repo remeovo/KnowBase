@@ -6,6 +6,7 @@ import { AnswerFeedbackController } from './answer-feedback.controller';
 import { AnswerFeedbackReceiptService } from './answer-feedback-receipt.service';
 import { AnswerFeedbackService } from './answer-feedback.service';
 import { AnswerFeedbackStore } from './answer-feedback.store';
+import { RegressionCaseExportService } from './regression-case-export.service';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { AnswerFeedbackStore } from './answer-feedback.store';
     AnswerFeedbackReceiptService,
     AnswerFeedbackStore,
     AnswerFeedbackService,
+    RegressionCaseExportService,
   ],
   exports: [AnswerFeedbackReceiptService],
 })

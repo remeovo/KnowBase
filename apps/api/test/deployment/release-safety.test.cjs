@@ -142,12 +142,18 @@ test(
           '/schema/init/001_document_schema.sql',
           '-f',
           '/schema/migrations/012_vector_backend.sql',
+          '-f',
+          '/schema/migrations/015_answer_feedback.sql',
         );
         await psql(
           'upgrade',
           '-c',
           `INSERT INTO kh_user (username, display_name, password_hash)
-      VALUES ('legacy', 'Legacy user', 'fixture')`,
+      VALUES ('legacy', 'Legacy user', 'fixture');
+      INSERT INTO kh_answer_feedback
+        (request_id, reporter_id, category, question, top_k, note, sources)
+      SELECT gen_random_uuid(), id, 'answer_wrong', 'Legacy question', 3, 'Legacy feedback', '[]'
+      FROM kh_user WHERE username = 'legacy'`,
         );
         await migration('upgrade');
         await psql(
@@ -158,6 +164,25 @@ test(
         );
         await migration('upgrade');
         assert.deepEqual((await catalog('upgrade')).split('\n'), fresh);
+        for (const database of ['fixture', 'upgrade']) {
+          assert.equal(
+            await psql(
+              database,
+              '-c',
+              `SELECT data_type FROM information_schema.columns
+              WHERE table_name = 'kh_answer_feedback' AND column_name = 'regression_added_at'`,
+            ),
+            'timestamp with time zone',
+          );
+        }
+        assert.equal(
+          await psql(
+            'upgrade',
+            '-c',
+            'SELECT note FROM kh_answer_feedback WHERE regression_added_at IS NULL',
+          ),
+          'Legacy feedback',
+        );
         assert.equal(
           await psql(
             'upgrade',
@@ -174,7 +199,9 @@ test(
       async (subtest) => {
         const directory = await mkdtemp(join(tmpdir(), 'knowbase-migration-'));
         subtest.after(() => rm(directory, { recursive: true, force: true }));
-        await cp(join(root, 'deploy/postgres'), directory, { recursive: true });
+        await cp(join(root, 'deploy/postgres'), directory, {
+          recursive: true,
+        });
         await psql('fixture', '-c', 'CREATE DATABASE interrupted');
         await psql('interrupted', '-f', '/schema/init/001_document_schema.sql');
         const duplicate = join(directory, 'migrations/013_duplicate.sql');
@@ -199,7 +226,7 @@ test(
         );
         await rm(duplicate);
         await writeFile(
-          join(directory, 'migrations/016_invalid.sql'),
+          join(directory, 'migrations/999_invalid.sql'),
           'SELECT missing_column;\n',
         );
         await assert.rejects(
