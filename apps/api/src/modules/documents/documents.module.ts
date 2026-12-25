@@ -1,3 +1,6 @@
+import { DocumentReleaseController } from './releases/document-release.controller';
+import { DocumentReleaseQueryService } from './releases/document-release-query.service';
+import { DocumentReleaseService } from './releases/document-release.service';
 import { DocumentIndexStatusController } from './indexing/document-index-status.controller';
 import { DocumentIndexStatusService } from './indexing/document-index-status.service';
 import { SupplementaryParsers } from './parsing/supplementary-parsers';
@@ -78,10 +81,13 @@ import { ParseMaintenanceService } from './ingestion/parse-maintenance.service';
     DocumentsController,
     DocumentEvidenceController,
     DocumentIndexStatusController,
+    DocumentReleaseController,
   ],
   providers: [
     DocumentsService,
     DocumentIndexStatusService,
+    DocumentReleaseQueryService,
+    DocumentReleaseService,
     DocumentContentStore,
     DocumentEvidenceStore,
     DocumentArtifactVerifier,

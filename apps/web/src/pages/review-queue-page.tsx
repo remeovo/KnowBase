@@ -1,3 +1,8 @@
+import {
+  documentReleaseApi,
+  type ReleaseReviewItem,
+} from '@/lib/document-release-api';
+import { isMockEnabled } from '@/lib/mock-api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 import { RequestFailure } from '@/components/request-failure';
 import { PageHeader } from '@/components/page-header';
@@ -22,6 +27,7 @@ import { formatBytes, formatDateTime } from '@/lib/format';
 
 export function ReviewQueuePage() {
   const [items, setItems] = useState<DocumentMeta[]>([]);
+  const [releases, setReleases] = useState<ReleaseReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<RequestFailureInfo | null>(null);
   const [rejectTarget, setRejectTarget] = useState<DocumentMeta | null>(null);
@@ -32,14 +38,16 @@ export function ReviewQueuePage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await documentsApi.list({
-        status: 'PENDING_REVIEW',
-        pageSize: 100,
-      });
+      const [result, pending] = await Promise.all([
+        documentsApi.list({ status: 'PENDING_REVIEW', pageSize: 100 }),
+        isMockEnabled() ? [] : documentReleaseApi.pending(),
+      ]);
       setItems(result.items);
+      setReleases(pending);
     } catch (e) {
       setError(requestFailure(e));
       setItems([]);
+      setReleases([]);
     } finally {
       setLoading(false);
     }
@@ -90,7 +98,7 @@ export function ReviewQueuePage() {
         description="让每一份发布的知识，都值得团队信赖。"
         actions={
           <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
-            {items.length} 篇待审核
+            {items.length + releases.length} 项待审核
           </span>
         }
       />
@@ -108,7 +116,7 @@ export function ReviewQueuePage() {
           onRefresh={load}
         />
       )}
-      {!loading && !error && items.length === 0 && (
+      {!loading && !error && items.length + releases.length === 0 && (
         <EmptyState
           icon="check"
           title="所有审核已处理"
@@ -117,6 +125,25 @@ export function ReviewQueuePage() {
       )}
 
       <div className="flex flex-col gap-2.5">
+        {releases.map((revision) => (
+          <div
+            key={revision.id}
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-background px-5 py-4"
+          >
+            <div>
+              <h2 className="text-sm font-semibold">{revision.title}</h2>
+              <p className="text-xs text-muted-foreground">
+                换版审核 · v{revision.version} ·{' '}
+                {formatDateTime(revision.submittedAt)}
+              </p>
+            </div>
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/documents/${revision.id}#document-release`}>
+                审核新版
+              </Link>
+            </Button>
+          </div>
+        ))}
         {items.map((doc) => (
           <div
             key={doc.id}

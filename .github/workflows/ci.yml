@@ -80,7 +80,7 @@ jobs:
         run: node --test --test-concurrency=1 --test-name-pattern='explicit route HTTP' apps/api/test/indexing/consistency.test.cjs
       - name: Workspace isolation against local fixtures
         if: matrix.node-version == '24'
-        run: node --test --test-concurrency=1 --test-name-pattern='workspace-isolation' apps/api/test/access-lifecycle/scenarios.test.cjs
+        run: node --test --test-concurrency=1 --test-name-pattern='workspace-isolation|document-release-keeps-old-policy' apps/api/test/access-lifecycle/scenarios.test.cjs
 
   model-gateway-contract:
     runs-on: ubuntu-latest

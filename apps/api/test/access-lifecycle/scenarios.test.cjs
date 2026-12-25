@@ -182,6 +182,7 @@ for (const suite of [
   'source-cases',
   'source-image-cases',
   'lifecycle-cases',
+  'release-cases',
   'inflight-cases',
   'parent-context-cases',
   'parent-rebuild-cases',

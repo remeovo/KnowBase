@@ -103,3 +103,100 @@ describe('IndexGenerationStore', () => {
     );
   });
 });
+
+describe('document release index completion', () => {
+  function releaseFixture() {
+    const f = fixture();
+    const release = {
+      document_id: 'doc',
+      base_version: 2,
+      content_id: 'candidate',
+      state: 'BUILDING',
+      search_generation: 'search-gen',
+      rag_generation: 'rag-gen',
+      kg_generation: null as string | null,
+    };
+    const releases = {
+      find: vi.fn().mockResolvedValue(release),
+      stage: vi.fn(async (_manager, _release, pipeline, generation) => {
+        if (pipeline === 'kg') release.kg_generation = generation;
+      }),
+      remove: vi.fn(),
+    };
+    const proofs = { activation: vi.fn() };
+    const retention = { activated: vi.fn() };
+    const manager = Object.assign(f.manager, { save: vi.fn() });
+    const store = new IndexGenerationStore(
+      f.source as any,
+      retention as any,
+      proofs as any,
+      releases as any,
+    );
+    manager.findOne.mockImplementation(async () => ({ ...snapshot }));
+    return { store, manager, release, releases, proofs, retention };
+  }
+
+  it('allows only a matching worker message to capture an approved candidate', async () => {
+    const f = releaseFixture();
+    expect(await f.store.capture('doc', 3)).toBeNull();
+    expect(await f.store.capture('doc', 3, 'different')).toBeNull();
+    expect(await f.store.capture('doc', 3, 'candidate')).toMatchObject({
+      version: 3,
+      contentId: 'candidate',
+    });
+    f.releases.find.mockResolvedValue(undefined);
+    expect(await f.store.capture('doc', 3, 'candidate')).toBeNull();
+  });
+
+  it('stages partial builds without changing any current heads', async () => {
+    const f = releaseFixture();
+    const candidate = (await f.store.capture('doc', 3, 'candidate'))!;
+    expect(await f.store.activate(candidate, 'search', 'search-gen')).toBe(
+      true,
+    );
+    expect(f.releases.stage).toHaveBeenCalledWith(
+      f.manager,
+      f.release,
+      'search',
+      'search-gen',
+    );
+    expect(f.manager.query).not.toHaveBeenCalled();
+    expect(f.manager.save).not.toHaveBeenCalled();
+  });
+
+  it('verifies the staged vector when the final pipeline completes and publishes all heads together', async () => {
+    const f = releaseFixture();
+    const candidate = (await f.store.capture('doc', 3, 'candidate'))!;
+    expect(await f.store.activate(candidate, 'kg', 'kg-gen')).toBe(true);
+    expect(f.proofs.activation).toHaveBeenCalledWith(
+      f.manager,
+      expect.objectContaining({
+        version: 3,
+        contentId: 'candidate',
+        generation: 'rag-gen',
+      }),
+    );
+    expect(f.manager.query.mock.calls.map((call) => call[1])).toEqual([
+      ['doc', 'search', 'search-gen', 3],
+      ['doc', 'rag', 'rag-gen', 3],
+      ['doc', 'kg', 'kg-gen', 3],
+    ]);
+    expect(f.manager.save).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ version: 3, contentId: 'candidate' }),
+    );
+    expect(f.releases.remove).toHaveBeenCalledWith(f.manager, 'doc');
+  });
+
+  it('leaves current heads untouched when the vector route proof no longer matches', async () => {
+    const f = releaseFixture();
+    const candidate = (await f.store.capture('doc', 3, 'candidate'))!;
+    f.proofs.activation.mockRejectedValue(new Error('vector route changed'));
+    await expect(f.store.activate(candidate, 'kg', 'kg-gen')).rejects.toThrow(
+      'vector route changed',
+    );
+    expect(f.manager.query).not.toHaveBeenCalled();
+    expect(f.manager.save).not.toHaveBeenCalled();
+    expect(f.releases.remove).not.toHaveBeenCalled();
+  });
+});

@@ -166,6 +166,15 @@ async function bootstrap() {
       return scope;
     };
   }
+  const graphIndex = service(
+    'pipeline/kg/graph-index.service.js',
+    'GraphIndexService',
+  );
+  const stageGraph = graphIndex.stageDocument.bind(graphIndex);
+  graphIndex.stageDocument = async (...args) => {
+    await control.hit('graph.stage.before', args[0]);
+    return stageGraph(...args);
+  };
   const activate = heads.activate.bind(heads);
   heads.activate = async (document, pipeline, ...args) => {
     await control.hit('activate.' + pipeline + '.before', document.id);

@@ -12,17 +12,28 @@ export class DocumentPipelinePublisher {
     private readonly contentStore: DocumentContentStore,
   ) {}
 
-  async publishDocument(
+  publishDocument(document: Document, manager: EntityManager) {
+    return this.enqueue(document, manager);
+  }
+
+  publishRevision(document: Document, manager: EntityManager) {
+    return this.enqueue(document, manager, document.contentId);
+  }
+
+  private async enqueue(
     document: Document,
     manager: EntityManager,
+    releaseContentId?: string,
   ): Promise<void> {
     const content = await this.contentStore.findByContentId(document.contentId);
     if (!content)
       throw new Error(`document content not found: ${document.contentId}`);
+    const revision = releaseContentId ? { releaseContentId } : {};
     const command = {
       type: 'DOCUMENT_PIPELINE_COMMAND',
       documentId: document.id,
       version: document.version,
+      ...revision,
     };
     // Use the same transaction manager as the document state update. No broker
     // connection is required for a successful publication transaction.
@@ -30,6 +41,7 @@ export class DocumentPipelinePublisher {
       type: 'DOCUMENT_INDEX',
       documentId: document.id,
       version: document.version,
+      ...revision,
       metadata: document,
       markdown: content.markdown,
     });

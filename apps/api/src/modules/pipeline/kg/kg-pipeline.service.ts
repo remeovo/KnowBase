@@ -25,6 +25,7 @@ export class KgPipelineService {
     documentId: string,
     expectedVersion: number,
     options?: IndexBuildOptions,
+    releaseContentId?: string,
   ): Promise<{
     chunks: number;
     entities: number;
@@ -34,6 +35,7 @@ export class KgPipelineService {
     const document = await this.generations.capture(
       documentId,
       expectedVersion,
+      ...(releaseContentId ? [releaseContentId] : []),
     );
     if (!document || (options && document.contentId !== options.contentId)) {
       return { chunks: 0, entities: 0, relations: 0, skipped: true };

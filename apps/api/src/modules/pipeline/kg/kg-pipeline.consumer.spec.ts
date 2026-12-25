@@ -81,7 +81,12 @@ describe('KgPipelineConsumer', () => {
 
     await consumer.consume();
 
-    expect(pipeline.rebuildDocument).toHaveBeenCalledWith('document-1', 3);
+    expect(pipeline.rebuildDocument).toHaveBeenCalledWith(
+      'document-1',
+      3,
+      undefined,
+      undefined,
+    );
     expect(pipeline.deleteDocument).not.toHaveBeenCalled();
   });
 });

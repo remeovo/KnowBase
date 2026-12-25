@@ -1,3 +1,5 @@
+import { DocumentReleasePanel } from '@/components/document-release-panel';
+import { isMockEnabled } from '@/lib/mock-api';
 import { DocumentIndexStatus } from '@/components/document-index-status';
 import { DocumentParseReview } from '@/components/document-parse-review';
 import { DocumentEvidencePanel } from '@/components/document-evidence-panel';
@@ -143,11 +145,13 @@ export function DocumentDetailPage() {
   const canManage =
     doc.ingestion?.canManage ??
     (user?.role === 'ADMIN' || user?.id === doc.uploaderId);
+  const canRelease =
+    canManage && doc.status === 'PUBLISHED' && !isMockEnabled();
   const canEditContent =
     canManage &&
     (doc.status === 'DRAFT' ||
       doc.status === 'REJECTED' ||
-      doc.status === 'PUBLISHED');
+      (doc.status === 'PUBLISHED' && !canRelease));
   const canSubmit =
     canManage &&
     (doc.status === 'DRAFT' || doc.status === 'REJECTED') &&
@@ -200,6 +204,14 @@ export function DocumentDetailPage() {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_260px] items-start gap-6 max-lg:grid-cols-1">
+        {canRelease && (
+          <DocumentReleasePanel
+            key={`${doc.id}:${doc.version}`}
+            doc={doc}
+            admin={user?.role === 'ADMIN'}
+            onRefresh={load}
+          />
+        )}
         {doc.ingestion && (
           <div className="col-span-full">
             <DocumentParseProgress document={doc} onRefresh={load} />
@@ -282,7 +294,7 @@ export function DocumentDetailPage() {
             )}
           </div>
 
-          {canManage && (
+          {canManage && doc.status !== 'PUBLISHED' && (
             <div className="rounded-lg border border-border bg-background">
               <div className="px-4 pt-3 text-[12px] font-medium text-muted-foreground">
                 操作
@@ -355,12 +367,6 @@ export function DocumentDetailPage() {
                 {doc.status === 'PENDING_REVIEW' && !canReview && (
                   <p className="text-[12px] text-muted-foreground/70">
                     已提交审核，等待管理员处理。
-                  </p>
-                )}
-                {doc.status === 'PUBLISHED' && (
-                  <p className="text-[12px] text-muted-foreground/70">
-                    已发布文档可通过「编辑正文」产生新版本，版本号 +1
-                    并回到草稿。
                   </p>
                 )}
               </div>

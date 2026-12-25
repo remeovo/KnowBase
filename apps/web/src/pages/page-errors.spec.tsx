@@ -26,6 +26,9 @@ const api = vi.hoisted(() => ({
   answerApi: { answer: vi.fn() },
 }));
 vi.mock('@/lib/api', () => api);
+vi.mock('@/lib/document-release-api', () => ({
+  documentReleaseApi: { pending: async () => [] },
+}));
 vi.mock('@/lib/mock-api', () => ({ isMockEnabled: () => false }));
 vi.mock('@/components/knowledge-graph-diagram', () => ({
   KnowledgeGraphDiagram: () => <div>关系画布</div>,

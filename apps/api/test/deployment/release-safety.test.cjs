@@ -347,6 +347,7 @@ test(
       'kh_wiki_ownership_transfer',
       'kh_wiki_source_review',
       'kh_wiki_review_schedule',
+      'kh_document_release',
     ];
     const catalog = (database) =>
       psql(

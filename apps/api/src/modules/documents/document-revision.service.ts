@@ -1,3 +1,4 @@
+import { DocumentReleaseStore } from '../indexing/document-release.store';
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +22,7 @@ export class DocumentRevisionService {
     private readonly content: DocumentContentStore,
     private readonly access: DocumentAccessService,
     @Optional() private readonly parseTasks?: ParseTaskStore,
+    @Optional() private readonly releases?: DocumentReleaseStore,
   ) {}
 
   async updateMetadata(
@@ -55,6 +57,7 @@ export class DocumentRevisionService {
       )
         return;
       Object.assign(document, patch);
+      await this.releases?.discard(manager, id);
       await this.parseTasks?.invalidate(manager, id);
       if (document.parseStatus === DocumentParseStatus.PENDING) {
         document.parseStatus = DocumentParseStatus.FAILED;
@@ -76,6 +79,7 @@ export class DocumentRevisionService {
     try {
       await this.source.transaction(async (manager) => {
         const document = await this.lock(manager, id, user);
+        await this.releases?.discard(manager, id);
         await this.parseTasks?.invalidate(manager, id);
         await this.content.create({
           contentId,

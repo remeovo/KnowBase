@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { authStorage, documentsApi, type DocumentDetail } from '@/lib/api';
 import { documentFixture } from '@/test-fixtures/document';
 import { httpError } from '@/lib/api-error';
+import { documentReleaseApi } from '@/lib/document-release-api';
 import { DocumentDetailPage } from './document-detail-page';
 
 vi.mock('@/lib/api', () => ({
@@ -12,7 +13,12 @@ vi.mock('@/lib/api', () => ({
   authStorage: { getUser: vi.fn() },
 }));
 
+vi.mock('@/lib/document-release-api', () => ({
+  documentReleaseApi: { read: vi.fn() },
+}));
+
 beforeEach(() => {
+  vi.mocked(documentReleaseApi.read).mockResolvedValue(null);
   vi.mocked(authStorage.getUser).mockReturnValue({
     id: 'user-1',
     username: 'owner',
@@ -202,6 +208,8 @@ describe('document action permissions', () => {
     );
     openDocument();
     await screen.findByRole('button', { name: '编辑元数据' });
-    expect(screen.getByRole('button', { name: '编辑正文' })).toBeDefined();
+    expect(
+      await screen.findByRole('button', { name: '编辑正文' }),
+    ).toBeDefined();
   });
 });
