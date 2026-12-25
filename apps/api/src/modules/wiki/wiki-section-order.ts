@@ -4,6 +4,7 @@ import {
   type EditWikiSectionDto,
   type WikiStoredSection,
 } from './wiki-draft.dto';
+import { wikiCitationKey } from './wiki-citation-key';
 
 export function wikiSectionId(section: WikiStoredSection, index: number) {
   return section.sectionId ?? index + 1;
@@ -22,11 +23,11 @@ export function newWikiSectionIds(
 export function editWikiSections(
   existing: readonly WikiStoredSection[],
   edits: readonly EditWikiSectionDto[],
+  latestRevision: number,
 ): WikiStoredSection[] {
-  if (existing.length !== edits.length)
-    throw new BadRequestException('Editing cannot change the cited sections');
-
-  if (edits.every(({ sectionId }) => sectionId === undefined)) {
+  if (edits.every(({ sectionId, citations }) => !sectionId && !citations)) {
+    if (existing.length !== edits.length)
+      throw new BadRequestException('Provide section IDs to remove sections');
     return existing.map((section, index) => ({
       ...section,
       heading: edits[index].heading,
@@ -37,14 +38,33 @@ export function editWikiSections(
   const available = new Map(
     existing.map((section, index) => [wikiSectionId(section, index), section]),
   );
-  return edits.map(({ sectionId, heading, text }) => {
-    const prior =
-      sectionId === undefined ? undefined : available.get(sectionId);
-    if (!prior || sectionId === undefined)
+  return edits.map(({ sectionId, heading, text, citations }, index) => {
+    if (
+      citations &&
+      new Set(citations.map(wikiCitationKey)).size !== citations.length
+    )
+      throw new BadRequestException('Wiki section sources must be distinct');
+    if (sectionId === undefined) {
+      if (!citations)
+        throw new BadRequestException('New Wiki sections require sources');
+      return {
+        sectionId: latestRevision * maxWikiSections + index + 1,
+        heading,
+        text,
+        citations,
+      };
+    }
+    const prior = available.get(sectionId);
+    if (!prior)
       throw new BadRequestException(
-        'Provide each existing Wiki section ID exactly once',
+        'Wiki section IDs must be existing and distinct',
       );
     available.delete(sectionId);
-    return { sectionId, heading, text, citations: prior.citations };
+    return {
+      sectionId,
+      heading,
+      text,
+      citations: citations ?? prior.citations,
+    };
   });
 }

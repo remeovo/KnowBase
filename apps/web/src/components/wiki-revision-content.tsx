@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { WikiRevision } from '@/lib/api';
+import type { WikiCitation, WikiRevision } from '@/lib/api';
 import { sourceHref } from '@/lib/source-href';
 
 export function WikiRevisionContent({
@@ -17,37 +17,57 @@ export function WikiRevisionContent({
           <p className="whitespace-pre-wrap break-words text-sm leading-7">
             {text}
           </p>
-          <div className="flex flex-wrap gap-3">
-            {citations.map(({ documentId, reference }, cite) => (
-              <Link
-                key={cite}
-                to={sourceHref(documentId, undefined, reference)}
-                target="_blank"
-                rel="noopener"
-                className="rounded border border-border px-2 py-1 text-xs text-primary hover:underline"
-              >
-                查看原文 {cite + 1}
-              </Link>
-            ))}
-          </div>
+          <WikiCitationLinks citations={citations} />
         </section>
       ))}
       {showInputs && revision.inputSources.length > 0 && (
-        <div className="flex flex-wrap gap-3 p-5 text-xs">
-          <span>模型使用的全部原文：</span>
-          {revision.inputSources.map(({ documentId, reference }, index) => (
-            <Link
-              key={index}
-              to={sourceHref(documentId, undefined, reference)}
-              target="_blank"
-              rel="noopener"
-              className="text-primary underline"
-            >
-              来源 {index + 1}
-            </Link>
-          ))}
+        <div className="p-5">
+          <WikiRevisionSources sources={revision.inputSources} />
         </div>
       )}
     </div>
+  );
+}
+
+export function WikiCitationLinks({
+  citations,
+}: {
+  citations: WikiCitation[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      {citations.map(({ documentId, reference }, index) => (
+        <Link
+          key={index}
+          to={sourceHref(documentId, undefined, reference)}
+          target="_blank"
+          rel="noopener"
+          className="rounded border border-border px-2 py-1 text-xs text-primary hover:underline"
+        >
+          查看原文 {index + 1}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function WikiRevisionSources({ sources }: { sources: WikiCitation[] }) {
+  return sources.length > 0 ? (
+    <div className="flex flex-wrap gap-3 text-xs">
+      <span>保留来源（模型输入或历史引用）：</span>
+      {sources.map(({ documentId, reference }, index) => (
+        <Link
+          key={index}
+          to={sourceHref(documentId, undefined, reference)}
+          target="_blank"
+          rel="noopener"
+          className="text-primary underline"
+        >
+          来源 {index + 1}
+        </Link>
+      ))}
+    </div>
+  ) : (
+    <p className="text-xs text-muted-foreground">没有单独保留的来源</p>
   );
 }

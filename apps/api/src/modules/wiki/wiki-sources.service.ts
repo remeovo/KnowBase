@@ -2,17 +2,7 @@ import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { SourceQueryService } from '../rag/source-query.service';
 import type { WikiCitationDto, WikiDraftDto } from './wiki-draft.dto';
-
-export function wikiCitationKey({ documentId, reference }: WikiCitationDto) {
-  const { version, contentId, generation, chunkIndex } = reference;
-  return JSON.stringify([
-    documentId,
-    version,
-    contentId,
-    generation,
-    chunkIndex,
-  ]);
-}
+import { wikiCitationKey } from './wiki-citation-key';
 
 @Injectable()
 export class WikiSourcesService {

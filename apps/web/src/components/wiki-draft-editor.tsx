@@ -1,12 +1,23 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import type { WikiLinkChanges, WikiPage, WikiSectionEdit } from '@/lib/api';
+import {
+  WikiDraftSectionEditor,
+  wikiDraftField,
+} from '@/components/wiki-draft-section-editor';
+import type {
+  WikiCitation,
+  WikiLinkChanges,
+  WikiPage,
+  WikiSectionEdit,
+} from '@/lib/api';
 import { WikiRelatedPagePicker } from '@/components/wiki-related-pages';
-import { sourceHref } from '@/lib/source-href';
 
-const field =
-  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm';
+const maxSections = 8;
+type DraftSection = WikiSectionEdit & {
+  key: number;
+  citations: WikiCitation[];
+  citationsChanged?: boolean;
+};
 
 export function WikiDraftEditor({
   page,
@@ -24,29 +35,37 @@ export function WikiDraftEditor({
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(page.title);
-  const [sections, setSections] = useState(() =>
+  const sequence = useRef(0);
+  const [sections, setSections] = useState<DraftSection[]>(() =>
     page.sections.map((section, index) => ({
       ...section,
       sectionId: section.sectionId ?? index + 1,
+      key: index + 1,
     })),
   );
   const [related, setRelated] = useState(page.relatedPages ?? []);
 
-  function change(sectionId: number, field: 'heading' | 'text', value: string) {
+  const incomplete = sections.some(
+    ({ heading, text, citations }) =>
+      !heading.trim() || !text.trim() || !citations.length,
+  );
+
+  function change(
+    key: number,
+    fields: Partial<
+      Pick<DraftSection, 'heading' | 'text' | 'citations' | 'citationsChanged'>
+    >,
+  ) {
     setSections((previous) =>
       previous.map((section) =>
-        section.sectionId === sectionId
-          ? { ...section, [field]: value }
-          : section,
+        section.key === key ? { ...section, ...fields } : section,
       ),
     );
   }
 
-  function move(sectionId: number, offset: number) {
+  function move(key: number, offset: number) {
     setSections((previous) => {
-      const index = previous.findIndex(
-        (section) => section.sectionId === sectionId,
-      );
+      const index = previous.findIndex((section) => section.key === key);
       const target = index + offset;
       if (index < 0 || target < 0 || target >= previous.length) return previous;
       const reordered = [...previous];
@@ -58,25 +77,32 @@ export function WikiDraftEditor({
     });
   }
 
+  function addSection() {
+    const key = --sequence.current;
+    setSections((previous) =>
+      previous.length < maxSections
+        ? [...previous, { key, heading: '', text: '', citations: [] }]
+        : previous,
+    );
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (
-      busy ||
-      !title.trim() ||
-      sections.some(({ heading, text }) => !heading.trim() || !text.trim())
-    )
-      return;
+    if (busy || !title.trim() || incomplete) return;
     const original = new Set(page.relatedPages?.map(({ id }) => id));
     const current = new Set(related.map(({ id }) => id));
     const addRelatedPageIds = [...current].filter((id) => !original.has(id));
     const removeRelatedPageIds = [...original].filter((id) => !current.has(id));
     onSave(
       title,
-      sections.map(({ sectionId, heading, text }) => ({
-        sectionId,
-        heading,
-        text,
-      })),
+      sections.map(
+        ({ sectionId, heading, text, citations, citationsChanged }) => ({
+          ...(sectionId === undefined ? {} : { sectionId }),
+          heading,
+          text,
+          ...(sectionId === undefined || citationsChanged ? { citations } : {}),
+        }),
+      ),
       addRelatedPageIds.length || removeRelatedPageIds.length
         ? { addRelatedPageIds, removeRelatedPageIds }
         : undefined,
@@ -90,98 +116,62 @@ export function WikiDraftEditor({
     >
       <h2 className="font-semibold">编辑草稿</h2>
       <p className="text-sm text-muted-foreground">
-        保存会创建新版本，不影响已发布版本。小节移动时，原文引用和旧链接仍跟随这一节。
+        保存不会改变阅读版。移动小节保留原链接；增删或替换引用后，历史来源仍须授权。
       </p>
       <fieldset className="space-y-4" disabled={busy}>
         <label className="block space-y-1 text-sm">
           <span>知识页标题</span>
           <input
-            className={field}
+            className={wikiDraftField}
             required
             maxLength={140}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        {sections.map(({ heading, text, sectionId, citations }, index) => (
-          <div
-            key={sectionId}
-            className="space-y-2 border-t border-border pt-4"
-            role="group"
-            aria-label={`第 ${index + 1} 节`}
-          >
-            {sections.length > 1 && (
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={index === 0}
-                  aria-label={`上移第 ${index + 1} 节`}
-                  onClick={() => move(sectionId, -1)}
-                >
-                  上移
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={index === sections.length - 1}
-                  aria-label={`下移第 ${index + 1} 节`}
-                  onClick={() => move(sectionId, 1)}
-                >
-                  下移
-                </Button>
-              </div>
-            )}
-            <label className="block space-y-1 text-sm">
-              <span>第 {index + 1} 节标题</span>
-              <input
-                className={field}
-                required
-                maxLength={100}
-                value={heading}
-                onChange={(event) =>
-                  change(sectionId, 'heading', event.target.value)
-                }
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span>第 {index + 1} 节正文</span>
-              <textarea
-                className={field}
-                rows={4}
-                required
-                maxLength={2000}
-                value={text}
-                onChange={(event) =>
-                  change(sectionId, 'text', event.target.value)
-                }
-              />
-            </label>
-            <ul className="flex flex-wrap gap-3" aria-label="本节原文">
-              {citations.map(({ documentId, reference }, cite) => (
-                <li key={cite}>
-                  <Link
-                    to={sourceHref(documentId, undefined, reference)}
-                    target="_blank"
-                    rel="noopener"
-                    className="text-xs text-primary hover:underline"
-                  >
-                    查看原文 {cite + 1}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {sections.map((section, index) => (
+          <WikiDraftSectionEditor
+            key={section.key}
+            section={section}
+            index={index}
+            count={sections.length}
+            onText={(field, value) => change(section.key, { [field]: value })}
+            onMove={(offset) => move(section.key, offset)}
+            onRemove={() =>
+              setSections((previous) =>
+                previous.length > 1
+                  ? previous.filter(({ key }) => key !== section.key)
+                  : previous,
+              )
+            }
+            onCitations={(citations) =>
+              change(section.key, { citations, citationsChanged: true })
+            }
+          />
         ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={sections.length >= maxSections}
+            onClick={addSection}
+          >
+            新增小节
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {sections.length} / {maxSections} 节
+          </span>
+        </div>
         <WikiRelatedPagePicker
           sourceId={page.id}
           entries={related}
           onChange={setRelated}
         />
         <div className="flex gap-2">
-          <Button type="submit">保存为新草稿</Button>
+          <Button type="submit" disabled={!title.trim() || incomplete}>
+            保存为新草稿
+          </Button>
           <Button type="button" variant="outline" onClick={onCancel}>
             取消编辑
           </Button>

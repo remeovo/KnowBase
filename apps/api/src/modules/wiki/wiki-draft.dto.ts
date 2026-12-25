@@ -20,6 +20,7 @@ import {
 import type { SourceReference } from '../rag/source-reference';
 
 export const maxWikiSections = 8;
+export const maxWikiSectionCitations = 2;
 const maxWikiRevision = 2147483647;
 
 class WikiSourceReferenceDto implements SourceReference {
@@ -62,13 +63,19 @@ class WikiSectionTextDto {
   text!: string;
 }
 
+function SectionCitations(): PropertyDecorator {
+  return (target, property) => {
+    IsArray()(target, property);
+    ArrayMinSize(1)(target, property);
+    ArrayMaxSize(maxWikiSectionCitations)(target, property);
+    IsObject({ each: true })(target, property);
+    ValidateNested({ each: true })(target, property);
+    Type(() => WikiCitationDto)(target, property);
+  };
+}
+
 class WikiSectionDto extends WikiSectionTextDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(2)
-  @IsObject({ each: true })
-  @ValidateNested({ each: true })
-  @Type(() => WikiCitationDto)
+  @SectionCitations()
   citations!: WikiCitationDto[];
 }
 
@@ -78,6 +85,10 @@ export class EditWikiSectionDto extends WikiSectionTextDto {
   @Min(1)
   @Max(maxWikiSections * maxWikiRevision)
   sectionId?: number;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @SectionCitations()
+  citations?: WikiCitationDto[];
 }
 
 export type WikiStoredSection = WikiSectionDto & { sectionId?: number };

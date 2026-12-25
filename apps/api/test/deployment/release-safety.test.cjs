@@ -866,6 +866,7 @@ test(
             heading: `Updated ${reimbursementSections[sectionId - 1].heading}`,
             text: reimbursementSections[sectionId - 1].text,
           })),
+          original.latestRevision,
         );
         assert.equal(
           await pages.append(

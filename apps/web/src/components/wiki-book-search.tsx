@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { RequestFailure } from '@/components/request-failure';
@@ -9,41 +9,67 @@ import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 import { wikiChapterAnchor, wikiReadingHref } from '@/lib/wiki-navigation';
 
 export function WikiBookSearch({ bookId }: { bookId: string }) {
-  const [query, setQuery] = useState('');
-  const [searched, setSearched] = useState('');
-  const [items, setItems] = useState<WikiBookHit[]>();
-  const [failure, setFailure] = useState<RequestFailureInfo>();
-  const [loading, setLoading] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), [bookId]);
+  const [params, setParams] = useSearchParams();
+  const term = (params.get('q') ?? '').trim().slice(0, 80);
+  return (
+    <WikiBookSearchPanel
+      key={`${bookId}:${term}`}
+      bookId={bookId}
+      term={term}
+      onSearch={(next) =>
+        setParams((current) => {
+          const updated = new URLSearchParams(current);
+          if (next) updated.set('q', next);
+          else updated.delete('q');
+          return updated;
+        })
+      }
+    />
+  );
+}
 
-  function stop() {
-    pending.current?.abort();
-    setItems(undefined);
-    setFailure(undefined);
-    setLoading(false);
-  }
+function WikiBookSearchPanel({
+  bookId,
+  term,
+  onSearch,
+}: {
+  bookId: string;
+  term: string;
+  onSearch: (term: string) => void;
+}) {
+  const [query, setQuery] = useState(term);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<
+    { items: WikiBookHit[] } | { failure: RequestFailureInfo }
+  >();
+  useEffect(() => {
+    if (!term) return;
+    const pending = new AbortController();
+    wikiBooksApi.search(bookId, term, pending.signal).then(
+      (response) => {
+        if (!pending.signal.aborted) setResult({ items: response.items });
+      },
+      (error: unknown) => {
+        if (!pending.signal.aborted)
+          setResult({ failure: requestFailure(error) });
+      },
+    );
+    return () => pending.abort();
+  }, [bookId, term, attempt]);
+
+  const loading = Boolean(term && !result);
+  const items = result && 'items' in result ? result.items : undefined;
+  const failure = result && 'failure' in result ? result.failure : undefined;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    search(query.trim());
+    if (query.trim() === term) retry();
+    else onSearch(query.trim());
   }
 
-  async function search(term: string) {
-    if (!term) return;
-    stop();
-    const controller = new AbortController();
-    pending.current = controller;
-    setSearched(term);
-    setLoading(true);
-    try {
-      const result = await wikiBooksApi.search(bookId, term, controller.signal);
-      if (!controller.signal.aborted) setItems(result.items);
-    } catch (reason) {
-      if (!controller.signal.aborted) setFailure(requestFailure(reason));
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
-    }
+  function retry() {
+    setResult(undefined);
+    setAttempt((value) => value + 1);
   }
 
   return (
@@ -58,27 +84,36 @@ export function WikiBookSearch({ bookId }: { bookId: string }) {
         onSubmit={submit}
         className="space-y-2"
       >
-        <label
-          htmlFor="wiki-book-search-term"
-          className="text-sm font-semibold"
-        >
-          搜索本手册
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="wiki-book-search-term"
+            className="text-sm font-semibold"
+          >
+            搜索本手册
+          </label>
+          {term && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onSearch('')}
+            >
+              清除搜索
+            </Button>
+          )}
+        </div>
         <div className="flex gap-2">
           <Input
             id="wiki-book-search-term"
             value={query}
             maxLength={80}
             placeholder="输入标题、章节或正文关键词"
-            onChange={(event) => {
-              setQuery(event.target.value);
-              stop();
-            }}
+            onChange={(event) => setQuery(event.target.value)}
           />
           <Button
             type="submit"
             variant="outline"
-            disabled={!query.trim() || loading}
+            disabled={!query.trim() || (loading && query.trim() === term)}
           >
             <Search size={15} aria-hidden="true" /> 搜索
           </Button>
@@ -93,7 +128,7 @@ export function WikiBookSearch({ bookId }: { bookId: string }) {
         <RequestFailure
           title="无法搜索手册"
           failure={failure}
-          onRetry={() => void search(searched)}
+          onRetry={retry}
         />
       )}
       {items && !items.length && (

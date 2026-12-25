@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   authStorage,
@@ -97,7 +97,12 @@ const draft: WikiPage = {
   ],
 };
 
-function open(path: string, role: 'MEMBER' | 'ADMIN') {
+function BrowserBack() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>模拟浏览器返回</button>;
+}
+
+function open(path: string, role: 'MEMBER' | 'ADMIN', withBack = false) {
   vi.mocked(authStorage.getUser).mockReturnValue({
     id: 'reader',
     username: 'reader',
@@ -107,6 +112,7 @@ function open(path: string, role: 'MEMBER' | 'ADMIN') {
   });
   render(
     <MemoryRouter initialEntries={[path]}>
+      {withBack && <BrowserBack />}
       <Routes>
         <Route path="/wiki" element={<WikiReadingPage />} />
         <Route path="/wiki/pages/:id" element={<WikiReadingPage />} />
@@ -552,8 +558,12 @@ it('compares two full snapshots and confirms restoration as a separate draft', a
   open('/wiki/studio/draft', 'ADMIN');
   fireEvent.click(await screen.findByRole('button', { name: '版本管理' }));
   fireEvent.click(await screen.findByRole('button', { name: '对比版本' }));
-  expect(await screen.findByText('旧版本正文。')).toBeTruthy();
-  expect(await screen.findByText('当前版本正文。')).toBeTruthy();
+  const changes = await screen.findByRole('article', { name: '小节差异' });
+  expect(changes.textContent).toContain('旧版本正文。');
+  expect(changes.textContent).toContain('当前版本正文。');
+  expect(within(changes).getByText('文字修改')).toBeTruthy();
+  expect(changes.querySelector('del')).toBeTruthy();
+  expect(changes.querySelector('ins')).toBeTruthy();
   expect(wikiApi.revision).toHaveBeenCalledWith(
     draft.id,
     1,
@@ -721,15 +731,10 @@ it('searches only the open book and jumps to the returned section anchor', async
       { ...firstBook.sections[0], sectionId: 1 },
     ],
   });
-  open('/wiki/books/operations', 'MEMBER');
+  open('/wiki/books/operations', 'MEMBER', true);
   const query = await screen.findByRole('textbox', { name: '搜索本手册' });
   fireEvent.change(query, { target: { value: '异常' } });
   fireEvent.click(screen.getByRole('button', { name: '搜索' }));
-  expect(wikiBooksApi.search).toHaveBeenCalledWith(
-    assembledBook.id,
-    '异常',
-    expect.any(AbortSignal),
-  );
   const result = within(
     await screen.findByRole('list', { name: '书内搜索结果' }),
   );
@@ -741,6 +746,50 @@ it('searches only the open book and jumps to the returned section anchor', async
   await waitFor(() =>
     expect(document.activeElement?.id).toBe('wiki-chapter-2'),
   );
+  expect(wikiBooksApi.search).toHaveBeenCalledWith(
+    assembledBook.id,
+    '异常',
+    expect.any(AbortSignal),
+  );
+  vi.mocked(wikiBooksApi.search).mockResolvedValue({
+    items: [
+      {
+        pageId: firstBook.id,
+        title: firstBook.title,
+        section: null,
+        excerpt: '返回后重新核对可见结果。',
+      },
+    ],
+  });
+  fireEvent.click(screen.getByRole('button', { name: '模拟浏览器返回' }));
+  expect(
+    (
+      await screen.findByRole<HTMLInputElement>('textbox', {
+        name: '搜索本手册',
+      })
+    ).value,
+  ).toBe('异常');
+  expect(await screen.findByText('返回后重新核对可见结果。')).toBeTruthy();
+  expect(wikiBooksApi.search).toHaveBeenCalledTimes(2);
+});
+
+it('runs a deep-linked book search and replaces failed results on retry', async () => {
+  vi.mocked(wikiBooksApi.get).mockResolvedValue(assembledBook);
+  vi.mocked(wikiBooksApi.search)
+    .mockRejectedValueOnce(httpError(503, {}))
+    .mockResolvedValueOnce({ items: [] });
+  open('/wiki/books/operations?q=电子发票', 'MEMBER');
+  expect(
+    (
+      await screen.findByRole<HTMLInputElement>('textbox', {
+        name: '搜索本手册',
+      })
+    ).value,
+  ).toBe('电子发票');
+  const failure = await screen.findByRole('alert');
+  fireEvent.click(within(failure).getByRole('button', { name: '重新尝试' }));
+  expect(await screen.findByText(/没有找到可阅读的结果/)).toBeTruthy();
+  expect(wikiBooksApi.search).toHaveBeenCalledTimes(2);
 });
 
 it('moves a draft section and its original evidence without sending client citations', async () => {
@@ -772,6 +821,78 @@ it('moves a draft section and its original evidence without sending client citat
     },
   ]);
   expect(await screen.findByText('已保存为新草稿。')).toBeTruthy();
+});
+
+it('removes a section, adds a cited one and replaces an existing source in a single draft save', async () => {
+  const extra = { heading: '旧小节', text: '旧内容。', citations: [citation] };
+  const updatedCitation = {
+    documentId: 'new-file',
+    reference: { ...reference, chunkIndex: 2 },
+  };
+  vi.mocked(wikiApi.get).mockResolvedValue({
+    ...draft,
+    sections: [...draft.sections, extra],
+  });
+  vi.mocked(wikiApi.edit).mockResolvedValue({ id: draft.id, status: 'draft' });
+  vi.mocked(searchApi.hybrid).mockResolvedValue({
+    query: '新规',
+    topK: 8,
+    items: [
+      {
+        documentId: updatedCitation.documentId,
+        title: '新规',
+        content: '新规正文。',
+        sourceReference: updatedCitation.reference,
+      } as HybridSearchItem,
+    ],
+  });
+  open('/wiki/studio/draft?view=draft', 'MEMBER');
+  fireEvent.click(await screen.findByRole('button', { name: '编辑草稿' }));
+  fireEvent.click(screen.getByRole('button', { name: '删除第 2 节' }));
+  expect(
+    screen
+      .getByRole('button', { name: '删除第 1 节' })
+      .hasAttribute('disabled'),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '新增小节' }));
+  const added = within(screen.getByRole('group', { name: '第 2 节' }));
+  fireEvent.change(added.getByLabelText('第 2 节标题'), {
+    target: { value: '新小节' },
+  });
+  fireEvent.change(added.getByLabelText('第 2 节正文'), {
+    target: { value: '新规正文。' },
+  });
+  expect(
+    screen
+      .getByRole('button', { name: '保存为新草稿' })
+      .hasAttribute('disabled'),
+  ).toBe(true);
+  const existing = within(screen.getByRole('group', { name: '第 1 节' }));
+  fireEvent.click(existing.getByRole('button', { name: '移除原文 1' }));
+  for (const group of [existing, added]) {
+    fireEvent.click(group.getByRole('button', { name: '选择原文片段' }));
+    fireEvent.change(group.getByLabelText('检索本节原文'), {
+      target: { value: '新规' },
+    });
+    fireEvent.click(group.getByRole('button', { name: '查找片段' }));
+    fireEvent.click(await group.findByRole('button', { name: '引用此片段' }));
+    expect(
+      group.getByRole('button', { name: '已引用' }).hasAttribute('disabled'),
+    ).toBe(true);
+  }
+  fireEvent.click(screen.getByRole('button', { name: '保存为新草稿' }));
+  expect(wikiApi.edit).toHaveBeenCalledWith(draft.id, 3, draft.title, [
+    {
+      sectionId: 1,
+      heading: draft.sections[0].heading,
+      text: draft.sections[0].text,
+      citations: [updatedCitation],
+    },
+    { heading: '新小节', text: '新规正文。', citations: [updatedCitation] },
+  ]);
+  expect(await screen.findByText('已保存为新草稿。')).toBeTruthy();
+  expect(wikiApi.generate).not.toHaveBeenCalled();
+  expect(wikiApi.publish).not.toHaveBeenCalled();
 });
 
 it('keeps a legacy chapter URL on the same content after the chapter moves', async () => {

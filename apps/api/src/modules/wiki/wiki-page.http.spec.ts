@@ -783,8 +783,13 @@ it('keeps section identities and citations across reordering, publication and re
     [moved[0], { ...moved[1], sectionId: undefined }],
     [moved[0], { ...moved[1], sectionId: 3 }],
     [moved[0], { ...moved[1], sectionId: null }],
-    [moved[0], { ...moved[1], citations: second.citations }],
-    [moved[0]],
+    [moved[0], { ...moved[1], citations: [] }],
+    [moved[0], { ...moved[1], citations: null }],
+    [
+      moved[0],
+      { ...moved[1], citations: [...first.citations, ...first.citations] },
+    ],
+    [{ heading: first.heading, text: first.text }],
   ])
     expect((await change(invalid)).status).toBe(400);
   expect(append).not.toHaveBeenCalled();
@@ -834,6 +839,83 @@ it('keeps section identities and citations across reordering, publication and re
   expect((await (await request(reader, path)).json()).sections).toEqual(
     reordered,
   );
+});
+
+it('edits the section set without reusing deleted anchors or dropping source permissions', async () => {
+  const { request, append, resolve } = await fixture();
+  const path = `/${pageId}`;
+  const original = draft.sections[0];
+  const removed = { documentId: randomUUID(), reference };
+  const replacement = { documentId: randomUUID(), reference };
+  const newSource = { documentId: randomUUID(), reference };
+  const sections = [
+    original,
+    {
+      heading: 'Legacy procedure',
+      text: 'Original steps.',
+      citations: [removed],
+    },
+  ];
+  expect((await request(author, '', { ...draft, sections })).status).toBe(201);
+  expect(
+    (await request(admin, `${path}/publish`, { stateVersion: 1 })).status,
+  ).toBe(201);
+
+  const edited = {
+    title: draft.title,
+    stateVersion: 2,
+    sections: [
+      {
+        heading: 'New procedure',
+        text: 'Updated steps.',
+        citations: [newSource],
+      },
+      {
+        sectionId: 1,
+        heading: original.heading,
+        text: original.text,
+        citations: [replacement],
+      },
+    ],
+  };
+  resolve.mockImplementation(async (id) => {
+    if (id === replacement.documentId) throw new ForbiddenException();
+    return { excerpt: 'accessible' };
+  });
+  expect((await request(author, `${path}/edit`, edited)).status).toBe(404);
+  expect(append).not.toHaveBeenCalled();
+  expect((await (await request(reader, path)).json()).sections).toEqual(
+    sections,
+  );
+  resolve.mockResolvedValue({ excerpt: 'accessible' });
+
+  expect((await request(author, `${path}/edit`, edited)).status).toBe(201);
+  expect((await request(author, `${path}/edit`, edited)).status).toBe(409);
+  expect(
+    await (await request(author, `${path}?view=draft`)).json(),
+  ).toMatchObject({
+    sections: [{ ...edited.sections[0], sectionId: 9 }, edited.sections[1]],
+    inputSources: [...original.citations, removed],
+  });
+  expect((await (await request(reader, path)).json()).sections).toEqual(
+    sections,
+  );
+  expect(
+    (await request(admin, `${path}/publish`, { stateVersion: 3 })).status,
+  ).toBe(201);
+  expect(
+    (await (await request(reader, path)).json()).sections.map(
+      ({ sectionId }: { sectionId: number }) => sectionId,
+    ),
+  ).toEqual([9, 1]);
+
+  resolve.mockImplementation(async (id, _reference, viewer) => {
+    if (id === removed.documentId && viewer.id === reader.id)
+      throw new ForbiddenException();
+    return { excerpt: 'accessible' };
+  });
+  expect((await request(reader, path)).status).toBe(404);
+  expect((await request(author, `${path}?view=published`)).status).toBe(200);
 });
 
 it('keeps links private until publication and removes unreadable targets without changing the source page', async () => {
@@ -933,7 +1015,15 @@ it('keeps the published version stable across editing and restores an older revi
   expect(
     await post(
       'edit',
-      { ...revisionInput(2), sections: [draft.sections[0]] },
+      {
+        ...revisionInput(2),
+        sections: [
+          {
+            ...draft.sections[0],
+            citations: [{ documentId, reference: { version: 2 } }],
+          },
+        ],
+      },
       author,
     ),
   ).toBe(400);

@@ -291,7 +291,7 @@ function WikiLibrarySpread({
           <div className="space-y-3 p-6 sm:p-8">
             {error ? (
               <RequestFailure
-                title="无法打开手册"
+                title="无法打开此知识页"
                 failure={error}
                 onRetry={retryBook}
                 onRefresh={retryBook}

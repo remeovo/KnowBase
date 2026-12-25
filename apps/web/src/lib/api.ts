@@ -417,7 +417,10 @@ export interface SemanticSearchResult {
 
 const BASE = '/api/v1';
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
   const token = authStorage.getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -936,6 +939,7 @@ export interface WikiSectionEdit {
   sectionId?: number;
   heading: string;
   text: string;
+  citations?: WikiCitation[];
 }
 
 export interface WikiPage extends WikiRevision {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RequestFailure } from '@/components/request-failure';
 import { Button } from '@/components/ui/button';
-import { WikiRevisionContent } from '@/components/wiki-revision-content';
+import { WikiVersionDiffView } from '@/components/wiki-version-diff-view';
 import { wikiApi, type WikiHistory, type WikiRevision } from '@/lib/api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 
@@ -16,17 +16,16 @@ export function WikiVersionComparison({
   const [right, setRight] = useState(items[0]?.revision ?? 0);
   const [pair, setPair] = useState<{ left: number; right: number }>();
   const [result, setResult] = useState<
-    { versions: WikiRevision[] } | { error: RequestFailureInfo }
+    { versions: [WikiRevision, WikiRevision] } | { error: RequestFailureInfo }
   >();
 
   useEffect(() => {
     if (!pair) return;
     const stop = new AbortController();
-    Promise.all(
-      [pair.left, pair.right].map((revision) =>
-        wikiApi.revision(id, revision, stop.signal),
-      ),
-    ).then(
+    Promise.all([
+      wikiApi.revision(id, pair.left, stop.signal),
+      wikiApi.revision(id, pair.right, stop.signal),
+    ]).then(
       (versions) => {
         if (!stop.signal.aborted) setResult({ versions });
       },
@@ -91,17 +90,10 @@ export function WikiVersionComparison({
         <RequestFailure title="无法对比版本" failure={result.error} />
       )}
       {result && 'versions' in result && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {result.versions.map((version) => (
-            <article key={version.revision} className="min-w-0 space-y-2">
-              <p className="text-xs font-semibold text-primary">
-                第 {version.revision} 版
-              </p>
-              <h4 className="break-words font-semibold">{version.title}</h4>
-              <WikiRevisionContent revision={version} />
-            </article>
-          ))}
-        </div>
+        <WikiVersionDiffView
+          before={result.versions[0]}
+          after={result.versions[1]}
+        />
       )}
     </div>
   );

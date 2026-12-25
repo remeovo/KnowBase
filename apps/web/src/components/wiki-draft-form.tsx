@@ -3,38 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { RequestFailure } from '@/components/request-failure';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  searchApi,
-  wikiApi,
-  type HybridSearchItem,
-  type WikiCitation,
-  type WikiRebuildContext,
-} from '@/lib/api';
+import { searchApi, wikiApi, type WikiRebuildContext } from '@/lib/api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 import { sourceHref } from '@/lib/source-href';
 import { wikiStudioHref } from '@/lib/wiki-navigation';
-
-function citationKey({ documentId, reference }: WikiCitation) {
-  return JSON.stringify([
-    documentId,
-    reference.version,
-    reference.generation,
-    reference.contentId,
-    reference.chunkIndex,
-  ]);
-}
-
-type Evidence = WikiCitation & { title: string; content: string };
-
-function collectEvidence(items: HybridSearchItem[]) {
-  const results = new Map<string, Evidence>();
-  for (const { documentId, sourceReference, title, content } of items) {
-    if (!sourceReference || !content) continue;
-    const evidence = { documentId, reference: sourceReference, title, content };
-    results.set(citationKey(evidence), evidence);
-  }
-  return [...results.values()];
-}
+import {
+  collectWikiEvidence,
+  wikiCitationKey as citationKey,
+  type WikiEvidence,
+} from '@/lib/wiki-evidence';
 
 export function WikiDraftForm({
   rebuild,
@@ -43,8 +20,8 @@ export function WikiDraftForm({
 } = {}) {
   const [title, setTitle] = useState('');
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Evidence[] | null>(null);
-  const [selected, setSelected] = useState<Evidence[]>([]);
+  const [results, setResults] = useState<WikiEvidence[] | null>(null);
+  const [selected, setSelected] = useState<WikiEvidence[]>([]);
   const [replaceDraft, setReplaceDraft] = useState(false);
   const [working, setWorking] = useState<'search' | 'generate' | null>(null);
   const [error, setError] = useState<RequestFailureInfo | null>(null);
@@ -67,7 +44,7 @@ export function WikiDraftForm({
           controller.signal,
         );
         if (!controller.signal.aborted)
-          setResults(collectEvidence(response.items));
+          setResults(collectWikiEvidence(response.items));
       } else {
         const sources = selected.map(({ documentId, reference }) => ({
           documentId,

@@ -8,7 +8,8 @@ import { ChatModelService } from '../answer/chat-model.service';
 import type { AuthUser } from '../auth/auth.types';
 import type { GenerateWikiDraftDto, WikiDraftDto } from './wiki-draft.dto';
 import { wikiModelSections } from './wiki-generation-output';
-import { wikiCitationKey, WikiSourcesService } from './wiki-sources.service';
+import { wikiCitationKey } from './wiki-citation-key';
+import { WikiSourcesService } from './wiki-sources.service';
 
 @Injectable()
 export class WikiDraftComposer {
