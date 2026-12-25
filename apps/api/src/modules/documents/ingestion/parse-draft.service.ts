@@ -1,8 +1,10 @@
+import { DocumentReleaseStore } from '../../indexing/document-release.store';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
@@ -27,6 +29,7 @@ export class ParseDraftService {
     private readonly content: DocumentContentStore,
     private readonly tasks: ParseTaskStore,
     private readonly access: DocumentAccessService,
+    @Optional() private readonly releases?: DocumentReleaseStore,
   ) {}
 
   async read(id: string, taskId: string, user: AuthUser) {
@@ -96,6 +99,7 @@ export class ParseDraftService {
         )
           throw new ConflictException('Parse draft is no longer current');
         if (dto.accept) {
+          await this.releases?.discard(manager, id);
           if (corrected && correctedId)
             await this.saveCorrection(
               body,
@@ -173,10 +177,7 @@ export class ParseDraftService {
     });
   }
 
-  private async discardUnadoptedCorrection(
-    taskId: string,
-    contentId: string,
-  ) {
+  private async discardUnadoptedCorrection(taskId: string, contentId: string) {
     try {
       // A committed adoption removes the reservation even if a later revision has been adopted.
       const task = await this.tasks.find(taskId);

@@ -1,6 +1,6 @@
 require('reflect-metadata');
 const { NestFactory } = require('@nestjs/core');
-const { ValidationPipe } = require('@nestjs/common');
+const { BadGatewayException, ValidationPipe } = require('@nestjs/common');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const path = require('node:path');
 const { FaultControl } = require('../ingestion/resilience/fault-control.cjs');
@@ -22,6 +22,19 @@ async function bootstrap() {
   const scope = new AsyncLocalStorage();
   const traces = [];
   const service = (file, name) => app.get(load('modules/' + file)[name]);
+  const github = service('documents/github/github-markdown-client.js', 'GitHubMarkdownClient');
+  let githubSnapshot;
+  let githubBlobs;
+  let githubDownloads = 0;
+  github.snapshot = async () => {
+    if (!githubSnapshot || githubSnapshot.failure) throw new BadGatewayException('Fixture listing failed');
+    return githubSnapshot;
+  };
+  github.markdown = async (_repository, blob) => {
+    githubDownloads++;
+    if (!githubBlobs?.[blob]) throw Error('Unexpected GitHub fixture blob');
+    return githubBlobs[blob];
+  };
   const modelCounters = { embeddedTexts: 0, graphExtractions: 0 };
   const embedding = service(
     'pipeline/embedding/embedding.service.js',
@@ -166,6 +179,15 @@ async function bootstrap() {
       return scope;
     };
   }
+  const graphIndex = service(
+    'pipeline/kg/graph-index.service.js',
+    'GraphIndexService',
+  );
+  const stageGraph = graphIndex.stageDocument.bind(graphIndex);
+  graphIndex.stageDocument = async (...args) => {
+    await control.hit('graph.stage.before', args[0]);
+    return stageGraph(...args);
+  };
   const activate = heads.activate.bind(heads);
   heads.activate = async (document, pipeline, ...args) => {
     await control.hit('activate.' + pipeline + '.before', document.id);
@@ -183,7 +205,10 @@ async function bootstrap() {
         process.send?.({ requestId: message.requestId, result });
         return;
       }
-      if (message.command === 'arm') control.arm(message.rule);
+      if (message.command === 'github-snapshot') {
+        githubSnapshot = message.snapshot;
+        githubBlobs = message.blobs;
+      } else if (message.command === 'arm') control.arm(message.rule);
       else if (message.command === 'release') control.release(message.ruleId);
       else if (message.command !== 'stats')
         throw Error('Unknown lifecycle command');
@@ -195,6 +220,7 @@ async function bootstrap() {
           waiting: [...control.waiting.keys()],
           outboundFetches,
           modelCounters,
+          githubDownloads,
         },
       });
     } catch (error) {

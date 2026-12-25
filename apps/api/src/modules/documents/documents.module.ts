@@ -1,3 +1,12 @@
+import { GitHubMarkdownController } from './github/github-markdown.controller';
+import { GitHubMarkdownClient } from './github/github-markdown-client';
+import { GitHubMarkdownDocumentService } from './github/github-markdown-document.service';
+import { GitHubMarkdownSourceStore } from './github/github-markdown-source.store';
+import { GitHubMarkdownSyncService } from './github/github-markdown-sync.service';
+import { OrganizationAdminGuard } from '../workspaces/organization-admin.guard';
+import { DocumentReleaseController } from './releases/document-release.controller';
+import { DocumentReleaseQueryService } from './releases/document-release-query.service';
+import { DocumentReleaseService } from './releases/document-release.service';
 import { DocumentIndexStatusController } from './indexing/document-index-status.controller';
 import { DocumentIndexStatusService } from './indexing/document-index-status.service';
 import { SupplementaryParsers } from './parsing/supplementary-parsers';
@@ -78,10 +87,19 @@ import { ParseMaintenanceService } from './ingestion/parse-maintenance.service';
     DocumentsController,
     DocumentEvidenceController,
     DocumentIndexStatusController,
+    DocumentReleaseController,
+    GitHubMarkdownController,
   ],
   providers: [
     DocumentsService,
     DocumentIndexStatusService,
+    DocumentReleaseQueryService,
+    DocumentReleaseService,
+    GitHubMarkdownClient,
+    GitHubMarkdownDocumentService,
+    GitHubMarkdownSourceStore,
+    GitHubMarkdownSyncService,
+    OrganizationAdminGuard,
     DocumentContentStore,
     DocumentEvidenceStore,
     DocumentArtifactVerifier,

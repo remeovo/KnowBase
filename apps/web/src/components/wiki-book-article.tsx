@@ -3,7 +3,7 @@ import { BookOpen, ChevronRight, FileText } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { WikiRelatedPages } from '@/components/wiki-related-pages';
 import type { WikiPage } from '@/lib/api';
-import { sourceHref } from '@/lib/source-href';
+import { WikiSourceLink } from '@/components/wiki-source-link';
 import {
   wikiLibraryPageHref,
   wikiChapterAnchor,
@@ -143,15 +143,14 @@ export function WikiBookArticle({ book }: { book: WikiPage }) {
               >
                 {citations.map(({ documentId, reference }, cite) => (
                   <li key={cite}>
-                    <Link
-                      to={sourceHref(documentId, undefined, reference)}
-                      target="_blank"
-                      rel="noopener"
+                    <WikiSourceLink
+                      documentId={documentId}
+                      reference={reference}
                       className="inline-flex min-h-8 items-center gap-1.5 rounded text-xs text-primary underline-offset-4 hover:underline"
                     >
                       <FileText size={13} aria-hidden="true" /> 查看原文{' '}
                       {cite + 1}
-                    </Link>
+                    </WikiSourceLink>
                   </li>
                 ))}
               </ul>

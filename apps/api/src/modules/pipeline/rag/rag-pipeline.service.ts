@@ -29,10 +29,12 @@ export class RagPipelineService {
     documentId: string,
     expectedVersion: number,
     options?: IndexBuildOptions,
+    releaseContentId?: string,
   ): Promise<{ chunks: number; skipped?: boolean }> {
     const document = await this.generations.capture(
       documentId,
       expectedVersion,
+      ...(releaseContentId ? [releaseContentId] : []),
     );
     if (!document || (options && document.contentId !== options.contentId))
       return { chunks: 0, skipped: true };
@@ -128,8 +130,7 @@ export class RagPipelineService {
         );
         await report('index_write', vectorChunks.length, vectorChunks.length);
       },
-      (generation) =>
-        this.vectorIndex.discardGeneration('rag', generation),
+      (generation) => this.vectorIndex.discardGeneration('rag', generation),
       options,
     );
     return activated ? { chunks: count } : { chunks: 0, skipped: true };

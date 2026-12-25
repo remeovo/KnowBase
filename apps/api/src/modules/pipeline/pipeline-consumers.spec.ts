@@ -44,7 +44,24 @@ describe('pipeline command routing', () => {
       documentId: 'doc',
       version: 7,
     });
-    expect(pipeline.rebuildDocument).toHaveBeenCalledWith('doc', 7);
+    expect(pipeline.rebuildDocument).toHaveBeenCalledWith(
+      'doc',
+      7,
+      undefined,
+      undefined,
+    );
+    await handler({
+      type: 'DOCUMENT_PIPELINE_COMMAND',
+      documentId: 'doc',
+      version: 8,
+      releaseContentId: 'candidate',
+    });
+    expect(pipeline.rebuildDocument).toHaveBeenLastCalledWith(
+      'doc',
+      8,
+      undefined,
+      'candidate',
+    );
     await handler({ type: 'DOCUMENT_INDEX_DELETE', documentId: 'doc' });
     expect(pipeline.deleteDocument).toHaveBeenCalledWith('doc');
   });

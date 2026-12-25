@@ -75,6 +75,9 @@ export class Document {
   })
   parseStatus!: DocumentParseStatus;
 
+  @Column({ name: 'source_withdrawn', type: 'boolean', default: false })
+  sourceWithdrawn?: boolean;
+
   @Column({ name: 'parse_error', type: 'text', nullable: true })
   parseError!: string | null;
 

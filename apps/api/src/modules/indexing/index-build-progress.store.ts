@@ -45,8 +45,13 @@ export class IndexBuildProgressStore {
   ): Promise<void> {
     await this.source.query(
       `INSERT INTO kh_index_build_progress (generation,document_id,version,content_id,pipeline)
-      SELECT $1,id,version,content_id,$2 FROM kh_document
-      WHERE id=$3 AND version=$4 AND content_id=$5 AND status='PUBLISHED'
+      SELECT $1,d.id,$4,$5,$2 FROM kh_document d
+      WHERE d.id=$3 AND d.status='PUBLISHED' AND (
+        (d.version=$4 AND d.content_id=$5) OR EXISTS (
+          SELECT 1 FROM kh_document_release r WHERE r.document_id=d.id AND r.state='BUILDING'
+            AND r.base_version=d.version AND r.base_version+1=$4 AND r.content_id=$5
+        )
+      )
       ON CONFLICT (generation) DO NOTHING`,
       [generation, pipeline, document.id, document.version, document.contentId],
     );
@@ -87,12 +92,15 @@ export class IndexBuildProgressStore {
       [generation, state],
     );
   }
-  async latest(documentId: string): Promise<IndexBuildAttempt[]> {
+  async latest(
+    documentId: string,
+    contentId?: string,
+  ): Promise<IndexBuildAttempt[]> {
     return this.source.query<IndexBuildAttempt[]>(
       `SELECT DISTINCT ON (pipeline) generation,pipeline,version,state,stage,completed,total,
-      started_at,updated_at,finished_at FROM kh_index_build_progress WHERE document_id=$1
+      started_at,updated_at,finished_at FROM kh_index_build_progress WHERE document_id=$1 AND ($2::uuid IS NULL OR content_id=$2)
       ORDER BY pipeline,started_at DESC,generation DESC`,
-      [documentId],
+      [documentId, contentId ?? null],
     );
   }
   async prune(): Promise<void> {

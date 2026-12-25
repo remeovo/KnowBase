@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import type { WikiCitation, WikiRevision } from '@/lib/api';
-import { sourceHref } from '@/lib/source-href';
+import { WikiSourceLink } from '@/components/wiki-source-link';
 
 export function WikiRevisionContent({
   revision,
@@ -37,15 +36,14 @@ export function WikiCitationLinks({
   return (
     <div className="flex flex-wrap gap-3">
       {citations.map(({ documentId, reference }, index) => (
-        <Link
+        <WikiSourceLink
           key={index}
-          to={sourceHref(documentId, undefined, reference)}
-          target="_blank"
-          rel="noopener"
+          documentId={documentId}
+          reference={reference}
           className="rounded border border-border px-2 py-1 text-xs text-primary hover:underline"
         >
           查看原文 {index + 1}
-        </Link>
+        </WikiSourceLink>
       ))}
     </div>
   );
@@ -56,15 +54,14 @@ export function WikiRevisionSources({ sources }: { sources: WikiCitation[] }) {
     <div className="flex flex-wrap gap-3 text-xs">
       <span>保留来源（模型输入或历史引用）：</span>
       {sources.map(({ documentId, reference }, index) => (
-        <Link
+        <WikiSourceLink
           key={index}
-          to={sourceHref(documentId, undefined, reference)}
-          target="_blank"
-          rel="noopener"
+          documentId={documentId}
+          reference={reference}
           className="text-primary underline"
         >
           来源 {index + 1}
-        </Link>
+        </WikiSourceLink>
       ))}
     </div>
   ) : (

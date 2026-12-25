@@ -20,6 +20,7 @@ export class SearchPipelineService {
     const document = await this.generations.capture(
       message.documentId,
       message.version,
+      ...(message.releaseContentId ? [message.releaseContentId] : []),
     );
     if (!document || (options && document.contentId !== options.contentId))
       return;
@@ -32,7 +33,7 @@ export class SearchPipelineService {
           id: message.documentId,
           generation,
           document: {
-            ...message.metadata,
+            ...(message.releaseContentId ? document : message.metadata),
             id: message.documentId,
             document_version: message.version,
             content: message.markdown,

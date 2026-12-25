@@ -8,6 +8,15 @@ import {
   DocumentStatus,
 } from '../documents/entities/document.entity';
 
+import {
+  DocumentReleaseStore,
+  IndexDocument,
+  isBuildableRelease,
+  RELEASE_PIPELINES,
+  releaseBuild,
+  releaseTarget,
+} from './document-release.store';
+
 export type IndexPipeline = 'search' | 'rag' | 'kg';
 
 @Injectable()
@@ -16,9 +25,14 @@ export class IndexGenerationStore {
     private readonly source: DataSource,
     @Optional() private readonly retention?: GenerationRetentionStore,
     @Optional() private readonly vectorProofs?: VectorGenerationProofStore,
+    @Optional() private readonly releases?: DocumentReleaseStore,
   ) {}
 
-  async capture(id: string, version: number): Promise<Document | null> {
+  async capture(
+    id: string,
+    version: number,
+    releaseContentId?: string,
+  ): Promise<IndexDocument | null> {
     if (!Number.isSafeInteger(version) || version <= 0)
       throw new BadRequestException(
         'index task requires a positive integer version',
@@ -26,17 +40,18 @@ export class IndexGenerationStore {
     const document = await this.source
       .getRepository(Document)
       .findOneBy({ id });
-    if (
-      !document ||
-      document.status !== DocumentStatus.PUBLISHED ||
-      document.version !== version
-    )
-      return null;
-    return document;
+    if (!document || document.status !== DocumentStatus.PUBLISHED) return null;
+    if (!releaseContentId)
+      return document.version === version ? document : null;
+    const release = await this.releases?.find(id);
+    return isBuildableRelease(document, release, releaseContentId) &&
+      version === document.version + 1
+      ? releaseTarget(document, release)
+      : null;
   }
 
   async activate(
-    document: Document,
+    document: IndexDocument,
     pipeline: IndexPipeline,
     generation: string,
     onActivated?: (manager: EntityManager) => Promise<void>,
@@ -47,39 +62,115 @@ export class IndexGenerationStore {
         where: { id: document.id },
         lock: { mode: 'pessimistic_write' },
       });
+      if (!current) return false;
+      if (document[releaseBuild])
+        return this.completeRelease(
+          manager,
+          current,
+          document,
+          pipeline,
+          generation,
+        );
       if (
-        !current ||
         current.status !== DocumentStatus.PUBLISHED ||
         current.version !== document.version ||
         current.contentId !== document.contentId
       )
         return false;
       if (pipeline === 'rag')
-        await this.vectorProofs?.activation(manager, {
-          documentId: document.id,
-          version: document.version,
-          contentId: document.contentId,
-          generation,
-        });
-      const rows = await manager.query(
-        `INSERT INTO kh_index_head (document_id, pipeline, generation, version)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (document_id, pipeline) DO UPDATE
-         SET generation = EXCLUDED.generation, version = EXCLUDED.version, updated_at = clock_timestamp()
-         WHERE NOT kh_index_head.deleted AND kh_index_head.version <= EXCLUDED.version
-         RETURNING generation`,
-        [document.id, pipeline, generation, document.version],
+        await this.verifyVector(manager, document, generation);
+      const activated = await this.writeHead(
+        manager,
+        document,
+        pipeline,
+        generation,
       );
-      if (rows.length === 1)
-        await this.retention?.activated(
-          manager,
-          document.id,
-          pipeline,
-          generation,
-        );
-      if (rows.length === 1) await onActivated?.(manager);
-      return rows.length === 1;
+      if (activated) await onActivated?.(manager);
+      return activated;
     });
+  }
+
+  private async completeRelease(
+    manager: EntityManager,
+    current: Document,
+    target: Document,
+    pipeline: IndexPipeline,
+    generation: string,
+  ) {
+    const release = await this.releases?.find(current.id, manager);
+    if (
+      !this.releases ||
+      !isBuildableRelease(current, release, target.contentId) ||
+      target.version !== current.version + 1
+    )
+      return false;
+
+    await this.releases.stage(manager, release, pipeline, generation);
+    if (
+      !release.search_generation ||
+      !release.rag_generation ||
+      !release.kg_generation
+    )
+      return true;
+
+    // The vector route can change while the other workers are building.
+    await this.verifyVector(manager, target, release.rag_generation);
+    for (const route of RELEASE_PIPELINES) {
+      const activated = await this.writeHead(
+        manager,
+        target,
+        route,
+        release[`${route}_generation`]!,
+      );
+      if (!activated)
+        throw new Error('Document release generation is no longer eligible');
+    }
+    current.version = target.version;
+    current.contentId = target.contentId;
+    current.submittedAt = release.submitted_at;
+    current.reviewedAt = release.reviewed_at;
+    current.reviewedBy = release.reviewed_by;
+    await manager.save(Document, current);
+    await this.releases.remove(manager, current.id);
+    return true;
+  }
+
+  private async verifyVector(
+    manager: EntityManager,
+    document: Document,
+    generation: string,
+  ) {
+    await this.vectorProofs?.activation(manager, {
+      documentId: document.id,
+      version: document.version,
+      contentId: document.contentId,
+      generation,
+    });
+  }
+
+  private async writeHead(
+    manager: EntityManager,
+    document: Document,
+    pipeline: IndexPipeline,
+    generation: string,
+  ) {
+    const rows = await manager.query(
+      `INSERT INTO kh_index_head (document_id, pipeline, generation, version)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (document_id, pipeline) DO UPDATE
+       SET generation = EXCLUDED.generation, version = EXCLUDED.version, updated_at = clock_timestamp()
+       WHERE NOT kh_index_head.deleted AND kh_index_head.version <= EXCLUDED.version
+       RETURNING generation`,
+      [document.id, pipeline, generation, document.version],
+    );
+    if (rows.length === 1)
+      await this.retention?.activated(
+        manager,
+        document.id,
+        pipeline,
+        generation,
+      );
+    return rows.length === 1;
   }
 
   async active(
@@ -119,6 +210,7 @@ export class IndexGenerationStore {
     id: string,
     version: number,
   ): Promise<void> {
+    await this.releases?.discard(manager, id);
     await this.retention?.deleted(manager, id);
     for (const pipeline of ['search', 'rag', 'kg']) {
       await manager.query(

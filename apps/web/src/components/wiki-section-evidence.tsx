@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { RequestFailure } from '@/components/request-failure';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { searchApi, type WikiCitation } from '@/lib/api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
-import { sourceHref } from '@/lib/source-href';
+import { WikiSourceLink } from '@/components/wiki-source-link';
 import {
   collectWikiEvidence,
   wikiCitationKey,
@@ -52,14 +51,13 @@ export function WikiSectionEvidence({
               key={`${wikiCitationKey(source)}:${index}`}
               className="flex items-center gap-1 rounded-md border border-border pl-2"
             >
-              <Link
-                to={sourceHref(source.documentId, undefined, source.reference)}
-                target="_blank"
-                rel="noopener"
+              <WikiSourceLink
+                documentId={source.documentId}
+                reference={source.reference}
                 className="text-xs text-primary hover:underline"
               >
                 查看原文 {index + 1}
-              </Link>
+              </WikiSourceLink>
               <Button
                 type="button"
                 variant="ghost"
@@ -181,18 +179,13 @@ function WikiSectionSourcePicker({
                 className="flex flex-wrap items-start justify-between gap-2 py-2"
               >
                 <div className="min-w-0 flex-1 basis-48 break-words text-sm">
-                  <Link
-                    to={sourceHref(
-                      source.documentId,
-                      undefined,
-                      source.reference,
-                    )}
-                    target="_blank"
-                    rel="noopener"
+                  <WikiSourceLink
+                    documentId={source.documentId}
+                    reference={source.reference}
                     className="text-primary hover:underline"
                   >
                     {source.title} · 片段 {source.reference.chunkIndex + 1}
-                  </Link>
+                  </WikiSourceLink>
                   <p className="text-xs text-muted-foreground">
                     {source.content.slice(0, 220)}
                   </p>

@@ -36,7 +36,12 @@ export class RagPipelineConsumer {
           : message.type === 'DOCUMENT_INDEX_DELETE'
             ? this.pipeline.deleteDocument(message.documentId)
             : this.pipeline
-                .rebuildDocument(message.documentId, message.version)
+                .rebuildDocument(
+                  message.documentId,
+                  message.version,
+                  undefined,
+                  message.releaseContentId,
+                )
                 .then(() => undefined),
     );
   }

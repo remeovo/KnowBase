@@ -1,3 +1,4 @@
+import { DocumentReleaseStore } from './document-release.store';
 import { VectorRouteStore } from './vector-route.store';
 import { VectorGenerationProofStore } from './vector-generation-proof.store';
 import { Module } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { IndexBuildProgressStore } from './index-build-progress.store';
     VectorRouteStore,
     VectorGenerationProofStore,
     IndexGenerationStore,
+    DocumentReleaseStore,
     IndexBuildService,
     GenerationRetentionStore,
     IndexBuildProgressStore,
@@ -19,6 +21,7 @@ import { IndexBuildProgressStore } from './index-build-progress.store';
     VectorRouteStore,
     VectorGenerationProofStore,
     IndexGenerationStore,
+    DocumentReleaseStore,
     IndexBuildService,
     GenerationRetentionStore,
     IndexBuildProgressStore,

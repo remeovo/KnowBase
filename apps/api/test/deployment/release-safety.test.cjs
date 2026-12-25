@@ -3,7 +3,7 @@ const { spawn, execFile } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { createServer } = require('node:http');
-const { cp, mkdtemp, rm, writeFile } = require('node:fs/promises');
+const { cp, mkdtemp, readdir, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
@@ -347,6 +347,9 @@ test(
       'kh_wiki_ownership_transfer',
       'kh_wiki_source_review',
       'kh_wiki_review_schedule',
+      'kh_document_release',
+      'kh_github_markdown_source',
+      'kh_github_markdown_file',
     ];
     const catalog = (database) =>
       psql(
@@ -370,7 +373,8 @@ test(
       'fresh install matches a repeatable upgrade and preserves existing rows',
       async () => {
         const fresh = (await catalog('fixture')).split('\n');
-        for (const table of testTables) assert(fresh.includes(table), table);
+        for (const table of testTables)
+          assert(fresh.includes(table), table);
         assert(!fresh.includes('kh_vector_shadow'));
         await psql('fixture', '-c', 'CREATE DATABASE upgrade');
         await psql(
@@ -406,7 +410,29 @@ test(
         assert(
           !(await catalog('upgrade')).split('\n').includes('kh_wiki_page'),
         );
-        await migration('upgrade');
+        const baseline = (
+          await readdir(join(root, 'deploy/postgres/migrations'))
+        )
+          .filter((name) => /^(00[1-9]|01[0-9]|02[0-5])_.*\.sql$/.test(name))
+          .filter((name) => name !== '011_vector_shadow.sql')
+          .sort();
+        await psql(
+          'upgrade',
+          ...baseline.flatMap((name) => ['-f', `/schema/migrations/${name}`]),
+        );
+        assert.equal(
+          await psql(
+            'upgrade',
+            '-c',
+            "SELECT to_regclass('kh_document_release'), to_regclass('kh_github_markdown_source')",
+          ),
+          '|',
+        );
+        const original = await psql(
+          'upgrade',
+          '-c',
+          'SELECT id, content_id, version, status FROM kh_document',
+        );
         await psql(
           'upgrade',
           '-c',
@@ -423,18 +449,39 @@ test(
       SELECT id, CURRENT_DATE, 5 FROM kh_user WHERE username = 'legacy'`,
         );
         await migration('upgrade');
+        await migration('upgrade');
         assert.deepEqual((await catalog('upgrade')).split('\n'), fresh);
         assert.equal(
-          await psql('upgrade', '-c', 'SELECT team FROM kh_workspace_member'),
+          await psql(
+            'upgrade',
+            '-c',
+            'SELECT id, content_id, version, status, source_withdrawn FROM kh_document',
+          ),
+          `${original}|f`,
+        );
+        assert.equal(
+          await psql(
+            'upgrade',
+            '-c',
+            'SELECT team FROM kh_workspace_member',
+          ),
           'Old Team',
         );
         for (const table of ['kh_document', 'kh_answer_feedback'])
           assert.equal(
-            await psql('upgrade', '-c', `SELECT workspace_id FROM ${table}`),
+            await psql(
+              'upgrade',
+              '-c',
+              `SELECT workspace_id FROM ${table}`,
+            ),
             '00000000-0000-4000-8000-000000000001',
           );
         await psql('upgrade', '-c', 'DELETE FROM kh_workspace_member');
-        await psql('upgrade', '-f', '/schema/migrations/019_workspaces.sql');
+        await psql(
+          'upgrade',
+          '-f',
+          '/schema/migrations/019_workspaces.sql',
+        );
         await migration('upgrade');
         assert.equal(
           await psql(
@@ -445,7 +492,11 @@ test(
           '0',
         );
         assert.equal(
-          await psql('upgrade', '-c', 'SELECT name FROM kh_team ORDER BY name'),
+          await psql(
+            'upgrade',
+            '-c',
+            'SELECT name FROM kh_team ORDER BY name',
+          ),
           'Document Team\nOld Team',
         );
         for (const database of ['fixture', 'upgrade']) {

@@ -2,6 +2,7 @@ export interface DocumentIndexMessage {
   type: 'DOCUMENT_INDEX';
   documentId: string;
   version: number;
+  releaseContentId?: string;
   metadata: Record<string, unknown>;
   markdown: string;
 }
@@ -10,6 +11,7 @@ export interface DocumentPipelineCommand {
   type: 'DOCUMENT_PIPELINE_COMMAND';
   documentId: string;
   version: number;
+  releaseContentId?: string;
 }
 
 export interface DocumentGraphDeleteMessage {

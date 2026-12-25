@@ -61,7 +61,12 @@ export class KgPipelineConsumer {
         }
 
         return this.pipeline
-          .rebuildDocument(message.documentId, message.version)
+          .rebuildDocument(
+            message.documentId,
+            message.version,
+            undefined,
+            message.releaseContentId,
+          )
           .then(() => undefined);
       },
     );

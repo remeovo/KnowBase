@@ -175,6 +175,31 @@ describe('DocumentCommandService', () => {
     expect(contentStore.deleteByContentId).toHaveBeenCalledOnce();
   });
 
+  it('cleans an imported file and body when its source mapping rolls back', async () => {
+    const { service, repository, contentStore, storage } = makeService({
+      repository: { findOne: vi.fn().mockResolvedValue(null) },
+    });
+    const persist = vi
+      .fn()
+      .mockRejectedValue(new Error('source lease expired'));
+    await expect(
+      service.create(
+        makeFile('notes.md'),
+        { markdown: '# Notes' },
+        { id: 'user-1' } as any,
+        persist,
+      ),
+    ).rejects.toThrow('source lease expired');
+    expect(repository.save).not.toHaveBeenCalled();
+    const document = persist.mock.calls[0][0];
+    expect(storage.removeObject).toHaveBeenCalledExactlyOnceWith(
+      document.storageKey,
+    );
+    expect(contentStore.deleteByContentId).toHaveBeenCalledExactlyOnceWith(
+      document.contentId,
+    );
+  });
+
   it('schedules extracted assets for durable cleanup when content persistence fails', async () => {
     const asset = {
       type: 'image',

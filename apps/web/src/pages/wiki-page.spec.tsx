@@ -11,12 +11,14 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   authStorage,
+  documentsApi,
   searchApi,
   wikiApi,
   wikiBooksApi,
   wikiReviewSchedulesApi,
   wikiSourceReviewsApi,
   type HybridSearchItem,
+  type ResolvedSource,
   type WikiHistory,
   type WikiPage,
 } from '@/lib/api';
@@ -32,6 +34,7 @@ import { WikiStudioDetailPage, WikiStudioPage } from './wiki-studio-page';
 
 vi.mock('@/lib/api', () => ({
   authStorage: { getUser: vi.fn(), subscribe: () => () => {} },
+  documentsApi: { resolveSource: vi.fn(), resourceAccess: vi.fn() },
   searchApi: { hybrid: vi.fn() },
   wikiBooksApi: {
     list: vi.fn(),
@@ -54,6 +57,7 @@ vi.mock('@/lib/api', () => ({
     get: vi.fn(),
     ownership: vi.fn(),
     transferOwnership: vi.fn(),
+    createDraft: vi.fn(),
     generate: vi.fn(),
     rebuildContext: vi.fn(),
     rebuild: vi.fn(),
@@ -83,6 +87,15 @@ const reference = {
   chunkIndex: 0,
 };
 const citation = { documentId: 'file', reference };
+const sourcePreview: ResolvedSource = {
+  title: '账号操作指南',
+  version: reference.version,
+  location: { kind: 'original' },
+  storageKey: 'source/original.txt',
+  mimeType: 'text/plain',
+  excerpt: '原文规定由直属经理提交开户申请。',
+};
+
 const draft: WikiPage = {
   id: 'draft',
   revision: 2,
@@ -445,6 +458,118 @@ it('lets a member choose versioned search evidence and opens an unpublished draf
   expect(screen.queryByRole('button', { name: '发布知识页' })).toBeNull();
 });
 
+it('builds a two-source onboarding draft by hand and preserves it when a source changes during saving', async () => {
+  const handbook = {
+    documentId: 'handbook',
+    title: '入职手册',
+    content: '报到时携带身份证。',
+    sourceReference: reference,
+  } satisfies Partial<HybridSearchItem>;
+  const account = {
+    ...handbook,
+    documentId: 'account',
+    title: '账号操作指南',
+    content: '报到后由直属经理发起开户申请。',
+  };
+  const sections = [
+    {
+      heading: '报到材料',
+      text: handbook.content,
+      citations: [{ documentId: handbook.documentId, reference }],
+    },
+    {
+      heading: '开通账号',
+      text: account.content,
+      citations: [{ documentId: account.documentId, reference }],
+    },
+  ];
+  vi.mocked(wikiApi.list).mockResolvedValue({ items: [], next: null });
+  vi.mocked(searchApi.hybrid).mockResolvedValue({
+    query: '入职',
+    topK: 8,
+    items: [handbook, account] as HybridSearchItem[],
+  });
+  vi.mocked(wikiApi.createDraft)
+    .mockRejectedValueOnce(httpError(404, {}))
+    .mockResolvedValueOnce({ id: draft.id, status: 'draft' });
+  vi.mocked(wikiApi.get).mockResolvedValue({
+    ...draft,
+    title: '新人入职',
+    sections,
+    inputSources: [],
+  });
+  open('/wiki/studio', 'MEMBER');
+  fireEvent.click(screen.getByRole('radio', { name: '手工撰写' }));
+  fireEvent.change(screen.getByLabelText('主题标题'), {
+    target: { value: ' 新人入职 ' },
+  });
+  fireEvent.change(screen.getByLabelText('检索原文片段'), {
+    target: { value: '入职' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '查找资料' }));
+  fireEvent.click(
+    await screen.findByRole('checkbox', { name: /入职手册.*携带身份证/ }),
+  );
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: /账号操作指南.*开户申请/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '添加小节' }));
+  const save = screen.getByRole('button', { name: '保存手工草稿' });
+  const sectionGroup = (index: number) =>
+    within(screen.getByRole('group', { name: `第 ${index} 节` }));
+  for (const [index, section] of sections.entries()) {
+    const form = sectionGroup(index + 1);
+    fireEvent.change(form.getByLabelText('小节标题'), {
+      target: { value: section.heading },
+    });
+    fireEvent.change(form.getByLabelText('正文'), {
+      target: { value: section.text },
+    });
+  }
+  fireEvent.click(sectionGroup(1).getByRole('checkbox', { name: /入职手册/ }));
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.click(
+    sectionGroup(2).getByRole('checkbox', { name: /账号操作指南/ }),
+  );
+  vi.mocked(documentsApi.resolveSource).mockResolvedValue(sourcePreview);
+  vi.mocked(documentsApi.resourceAccess).mockResolvedValue({
+    url: '/source-ticket',
+    expiresInSeconds: 60,
+  });
+  fireEvent.click(screen.getByRole('link', { name: '账号操作指南 · 片段 1' }));
+  const preview = await screen.findByRole('dialog', { name: '查看原文' });
+  await within(preview).findByText(sourcePreview.excerpt!);
+  fireEvent.click(within(preview).getByRole('button', { name: '关闭弹窗' }));
+  expect(sectionGroup(2).getByLabelText('正文')).toHaveProperty(
+    'value',
+    account.content,
+  );
+  expect(save).toHaveProperty('disabled', false);
+  expect(wikiApi.createDraft).not.toHaveBeenCalled();
+  fireEvent.click(save);
+  await screen.findByText('有引用的原文已失效，请重新检索并选择可用的片段。');
+  expect(sectionGroup(2).getByLabelText('正文')).toHaveProperty(
+    'value',
+    account.content,
+  );
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: /账号操作指南.*开户申请/ }),
+  );
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: /账号操作指南.*开户申请/ }),
+  );
+  fireEvent.click(save);
+  await screen.findByRole('heading', { name: '新人入职' });
+  expect(wikiApi.createDraft).toHaveBeenLastCalledWith(
+    '新人入职',
+    sections,
+    expect.any(AbortSignal),
+  );
+  expect(wikiApi.generate).not.toHaveBeenCalled();
+  expect(wikiApi.publish).not.toHaveBeenCalled();
+});
+
 it('shows original citations and requires an explicit review before publishing', async () => {
   vi.mocked(wikiApi.get)
     .mockResolvedValueOnce(draft)
@@ -667,6 +792,38 @@ it('lands in the first published book, offers chapter links and keeps authoring 
   expect(screen.queryByRole('link', { name: '编辑与版本管理' })).toBeNull();
   expect(screen.queryByRole('button', { name: '从发布版创建草稿' })).toBeNull();
   expect(screen.queryByRole('button', { name: '版本管理' })).toBeNull();
+});
+
+it('previews the exact source in the reading page and rechecks permission each time it opens', async () => {
+  vi.mocked(wikiApi.list).mockResolvedValue({ items: [firstBook], next: null });
+  vi.mocked(wikiApi.get).mockResolvedValue(firstBook);
+  vi.mocked(documentsApi.resolveSource)
+    .mockResolvedValueOnce(sourcePreview)
+    .mockRejectedValueOnce(httpError(403, {}));
+  vi.mocked(documentsApi.resourceAccess).mockResolvedValue({
+    url: '/source-ticket',
+    expiresInSeconds: 60,
+  });
+  open('/wiki', 'MEMBER');
+  const [original] = await screen.findAllByRole('link', { name: '查看原文 1' });
+  expect(original.getAttribute('target')).toBeNull();
+  expect(documentsApi.resolveSource).not.toHaveBeenCalled();
+  fireEvent.click(original);
+  const preview = await screen.findByRole('dialog', { name: '查看原文' });
+  await within(preview).findByText(sourcePreview.excerpt!);
+  expect(documentsApi.resolveSource).toHaveBeenCalledWith(
+    'file',
+    '?version=2&contentId=content&generation=generation&chunkIndex=0',
+    expect.any(AbortSignal),
+  );
+  fireEvent.click(within(preview).getByRole('button', { name: '关闭弹窗' }));
+  await waitFor(() => expect(document.activeElement).toBe(original));
+  expect(screen.getByRole('heading', { name: firstBook.title })).toBeTruthy();
+  fireEvent.click(original);
+  const unavailable = await screen.findByRole('dialog', { name: '查看原文' });
+  expect(await within(unavailable).findByText('无法打开引用来源')).toBeTruthy();
+  expect(within(unavailable).queryByText(sourcePreview.excerpt!)).toBeNull();
+  expect(documentsApi.resolveSource).toHaveBeenCalledTimes(2);
 });
 
 it('appends catalog pages without leaving the open book and keeps the directory when switching books', async () => {

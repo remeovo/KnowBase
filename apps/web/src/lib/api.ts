@@ -76,6 +76,7 @@ export interface DocumentMeta {
   team: string | null;
   tags: string[];
   status: DocumentStatus;
+  sourceWithdrawn?: boolean;
   parseStatus: DocumentParseStatus;
   parseError: string | null;
   rejectionReason: string | null;
@@ -923,6 +924,10 @@ export interface WikiCitation {
   reference: SourceReference;
 }
 
+export type WikiDraftSection = Omit<WikiSectionEdit, 'sectionId'> & {
+  citations: WikiCitation[];
+};
+
 export interface WikiPageSummary {
   id: string;
   revision: number;
@@ -1247,6 +1252,18 @@ export const wikiApi = {
         body: JSON.stringify({ stateVersion, username }),
       },
     );
+  },
+  createDraft(
+    title: string,
+    sections: WikiDraftSection[],
+    signal?: AbortSignal,
+  ) {
+    return request<{ id: string; status: 'draft' }>('/wiki/pages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, sections }),
+      signal,
+    });
   },
   generate(title: string, sources: WikiCitation[], signal?: AbortSignal) {
     return request<{ id: string; status: 'draft' }>('/wiki/pages/generate', {

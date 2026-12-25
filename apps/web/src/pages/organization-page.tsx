@@ -1,3 +1,4 @@
+import { GitHubMarkdownSource } from '@/components/organization/github-markdown-source';
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { PageHeader } from '@/components/page-header';
@@ -35,6 +36,7 @@ function OrganizationWorkspace({ currentId }: { currentId?: string }) {
   const [selectedTeam, setSelectedTeam] = useState<string | null>();
   const [selectedMember, setSelectedMember] = useState<string>();
   const [search, setSearch] = useState('');
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string>();
@@ -154,6 +156,17 @@ function OrganizationWorkspace({ currentId }: { currentId?: string }) {
           </>
         }
       />
+      <section className="rounded-xl border border-border bg-background">
+        <Button
+          className="w-full justify-start px-4 sm:px-5"
+          variant="ghost"
+          aria-expanded={sourceOpen}
+          onClick={() => setSourceOpen(!sourceOpen)}
+        >
+          GitHub Markdown 同步
+        </Button>
+        {sourceOpen && <GitHubMarkdownSource />}
+      </section>
       <div className="grid items-start gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
         <TeamDirectory
           teams={data.teams}
