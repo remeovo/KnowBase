@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, Post } from '@nestjs/common';
 import { CurrentUser } from '../common/auth/current-user.decorator';
 import { Public } from '../common/auth/auth.decorators';
 import { AuthUser } from './auth.types';
@@ -16,6 +16,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'no-store')
   me(@CurrentUser() user: AuthUser) {
     return user;
   }

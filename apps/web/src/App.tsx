@@ -1,3 +1,6 @@
+import { PlatformOrganizationsPage } from '@/pages/platform-organizations-page';
+import { OrganizationPage } from '@/pages/organization-page';
+import { EvaluationPage } from '@/pages/evaluation-page';
 import { AnswerFeedbackPage } from '@/pages/answer-feedback-page';
 import { IndexUpgradesPage } from '@/pages/index-upgrades-page';
 import {
@@ -14,7 +17,11 @@ import { LoginPage } from '@/pages/login-page';
 import { AskPage } from '@/pages/ask-page';
 import { SearchPage } from '@/pages/search-page';
 import { GraphPage } from '@/pages/graph-page';
-import { RequireAuth, RequireRole } from '@/components/require-auth';
+import {
+  RequireAuth,
+  RequireRole,
+  RequireSuperAdmin,
+} from '@/components/require-auth';
 import { ThemeProvider } from '@/components/dashboard/theme-provider';
 import { DashboardPage } from '@/pages/dashboard-page';
 import { AppErrorPage } from '@/pages/app-error-page';
@@ -37,12 +44,18 @@ const router = createBrowserRouter([
       { path: '/ask', element: <AskPage /> },
       { path: '/search', element: <SearchPage /> },
       { path: '/graph', element: <GraphPage /> },
+      { path: '/evaluation', element: <EvaluationPage /> },
+      { path: '/organization', element: <OrganizationPage /> },
+      {
+        path: '/platform/organizations',
+        element: <PlatformOrganizationsPage />,
+      },
       {
         path: '/index-upgrades',
         element: (
-          <RequireRole role="ADMIN">
+          <RequireSuperAdmin>
             <IndexUpgradesPage />
-          </RequireRole>
+          </RequireSuperAdmin>
         ),
       },
       {

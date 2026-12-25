@@ -12,11 +12,16 @@ function fixture(label = 'scope') {
     text: `GateSeed-${token} links GateTarget-${token}. ${secret}: 731 units.`,
   };
 }
-async function upload({ env, actors }, f, visibility = 'PUBLIC') {
+async function upload(
+  { env, actors },
+  f,
+  visibility = 'PUBLIC',
+  team = 'quality',
+) {
   const form = new FormData();
   form.set('file', new Blob([f.text]), f.token + '.txt');
   form.set('title', f.token);
-  form.set('team', 'quality');
+  form.set('team', team);
   form.set('visibility', visibility);
   const doc = await actors.owner('POST', '/documents', form, 201);
   return env.ready(actors.owner, doc.id);

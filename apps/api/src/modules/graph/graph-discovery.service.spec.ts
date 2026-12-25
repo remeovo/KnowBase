@@ -58,6 +58,7 @@ const base = { query: 'Inbox', maxHops: 2, items: [legacyPath] };
 function fixture(enabled: boolean | null = true) {
   const legacy = { search: vi.fn().mockResolvedValue(base) };
   const documents = {
+    findPublishedByIds: vi.fn().mockResolvedValue([{ id: 'doc', version: 2 }]),
     findVisiblePublishedScope: vi
       .fn()
       .mockResolvedValue([{ documentId: 'doc', version: 2 }]),
@@ -137,6 +138,37 @@ it('combines authorized reviewed paths and unchanged legacy results under one li
     (await service.search({ ...query, limit: 1 }, user)).items,
   ).toHaveLength(1);
 });
+
+it.each([true, false])(
+  'drops paths with a changed or hidden source before returning, with route discovery enabled=%s',
+  async (enabled) => {
+    const { service, legacy, documents } = fixture(enabled);
+    const revokedPath = {
+      ...legacyPath,
+      relations: [
+        legacyPath.relations[0],
+        { ...legacyPath.relations[0], documentId: 'revoked' },
+      ],
+    };
+    const visiblePath = {
+      ...legacyPath,
+      relations: [{ ...legacyPath.relations[0], documentId: 'current' }],
+    };
+    legacy.search.mockResolvedValueOnce({
+      ...base,
+      items: [revokedPath, visiblePath],
+    });
+    documents.findPublishedByIds.mockResolvedValueOnce([
+      { id: 'doc', version: 3 },
+      { id: 'current', version: 2 },
+    ]);
+    expect((await service.search(query, user)).items).toEqual([visiblePath]);
+    expect(documents.findPublishedByIds).toHaveBeenCalledWith(
+      expect.arrayContaining(['revoked', 'doc', 'current']),
+      user,
+    );
+  },
+);
 
 it('keeps legacy results when disabled, a reviewed path is ambiguous, or its dependency fails', async () => {
   const disabled = fixture(false);
@@ -342,7 +374,9 @@ it('bounds waiting and retains active slots until a timed-out review actually se
 });
 
 it('gives queued work only the remainder of its original deadline', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
   const { service, routes, graph } = fixture();
   routes.read.mockImplementationOnce(
     () => new Promise((resolve) => setTimeout(() => resolve(route), 400)),
@@ -395,7 +429,10 @@ it('rejects a stale seed alias and does not automatically merge paths by display
       [equivalent],
       [
         reviewed,
-        { ...reviewed, seed: { ...reviewed.seed, key: 'route:other.inbox' } },
+        {
+          ...reviewed,
+          seed: { ...reviewed.seed, key: 'route:other.inbox' },
+        },
       ],
       12,
     ),

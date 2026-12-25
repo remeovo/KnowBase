@@ -1,3 +1,5 @@
+import type { AuthUser } from '../auth/auth.types';
+import { workspaceId } from '../workspaces/workspace-context';
 import {
   BadRequestException,
   ConflictException,
@@ -15,8 +17,8 @@ import { permissionRegressionBundle } from './permission-regression-fixture';
 export class RegressionCaseExportService {
   constructor(private readonly store: AnswerFeedbackStore) {}
 
-  private async verifiedTopK(id: string, revision: number) {
-    const item = await this.store.find(id);
+  private async verifiedTopK(user: AuthUser, id: string, revision: number) {
+    const item = await this.store.find(workspaceId(user), id);
     if (!item) throw new NotFoundException('Feedback case not found');
     if (
       !item.regressionAddedAt ||
@@ -31,15 +33,16 @@ export class RegressionCaseExportService {
 
   async exportPermissionCases(
     id: string,
+    user: AuthUser,
     input: PermissionRegressionExportDto,
   ) {
-    const topK = await this.verifiedTopK(id, input.revision);
+    const topK = await this.verifiedTopK(user, id, input.revision);
     this.checkQuote(input);
     return permissionRegressionBundle(input, topK);
   }
 
-  async exportCase(id: string, input: RegressionCaseExportDto) {
-    const topK = await this.verifiedTopK(id, input.revision);
+  async exportCase(id: string, user: AuthUser, input: RegressionCaseExportDto) {
+    const topK = await this.verifiedTopK(user, id, input.revision);
     this.checkQuote(input);
 
     // Use the administrator's synthetic excerpts and neutral fixture identifiers.

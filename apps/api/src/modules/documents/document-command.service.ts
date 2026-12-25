@@ -1,3 +1,4 @@
+import { workspaceId } from '../workspaces/workspace-context';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -74,6 +75,7 @@ export class DocumentCommandService {
 
     const document = this.documentRepository.create({
       id: documentId,
+      workspaceId: workspaceId(user),
       title,
       fileName: originalName,
       mimeType: file.mimetype || 'application/octet-stream',

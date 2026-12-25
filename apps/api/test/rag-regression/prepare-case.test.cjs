@@ -1,12 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const {
-  mkdtemp,
-  readFile,
-  writeFile,
-  rm,
-  stat,
-} = require('node:fs/promises');
+const { mkdtemp, readFile, writeFile, rm, stat } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -36,7 +30,7 @@ const createFixture = (input = example) =>
       question: 'internal question',
       topK: 1,
     }),
-  }).exportCase('internal-feedback-id', input);
+  }).exportCase('internal-feedback-id', { id: 'fixture-admin' }, input);
 
 function run(...args) {
   return spawnSync(
@@ -55,10 +49,7 @@ test('stages an exported case and a matching baseline without writing tracked fi
   await writeFile(input, JSON.stringify(candidate));
   const prepared = run('--case', input, '--output', output);
   assert.equal(prepared.status, 0, prepared.stderr);
-  assert.match(
-    prepared.stdout,
-    new RegExp(`${fixtures.cases.length + 1}/`),
-  );
+  assert.match(prepared.stdout, new RegExp(`${fixtures.cases.length + 1}/`));
   const bytes = await readFile(path.join(output, 'cases.json'));
   const cases = validateCases(JSON.parse(bytes));
   const baseline = JSON.parse(
@@ -99,9 +90,7 @@ test('rejects stale index evidence and leaves no proposed baseline after failure
 });
 
 test('stages the three permission comparisons together and rejects a public document', async (t) => {
-  const root = await mkdtemp(
-    path.join(tmpdir(), 'knowbase-permission-case-'),
-  );
+  const root = await mkdtemp(path.join(tmpdir(), 'knowbase-permission-case-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const input = path.join(root, 'candidate.json');
   const output = path.join(root, 'proposal');
@@ -113,10 +102,14 @@ test('stages the three permission comparisons together and rejects a public docu
       topK: 1,
     }),
   });
-  const bundle = await service.exportPermissionCases('fixture-id', {
-    ...example,
-    slug: 'team-limit',
-  });
+  const bundle = await service.exportPermissionCases(
+    'fixture-id',
+    { id: 'fixture-admin' },
+    {
+      ...example,
+      slug: 'team-limit',
+    },
+  );
   await writeFile(input, JSON.stringify(bundle));
   const prepared = run('--case', input, '--output', output);
   assert.equal(prepared.status, 0, prepared.stderr);

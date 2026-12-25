@@ -64,6 +64,7 @@ export class DocumentWorkflowService {
     if (user) this.access?.assertCanReview(user);
     await this.source.transaction(async (manager) => {
       const document = await this.getEntity(manager, id);
+      if (user) this.access?.assertInWorkspace(document, user);
       if (document.status !== DocumentStatus.PENDING_REVIEW) {
         throw new UnprocessableEntityException(
           'only pending documents can be reviewed',

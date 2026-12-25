@@ -1,3 +1,4 @@
+import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { jwtSecret } from '../common/auth/jwt-settings';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -13,6 +14,7 @@ import { LoginProtectionService } from '../common/security/login-protection.serv
 @Module({
   imports: [
     UsersModule,
+    WorkspacesModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

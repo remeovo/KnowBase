@@ -13,13 +13,24 @@ import { useTheme } from './theme-provider';
 export function DashboardTopbar({
   onOpenMobile,
   mobileTriggerRef,
+  canViewEvaluation,
+  canManageOrganization,
+  isPlatformAdmin,
 }: {
   onOpenMobile: () => void;
   mobileTriggerRef: RefObject<HTMLButtonElement | null>;
+  canViewEvaluation: boolean;
+  canManageOrganization: boolean;
+  isPlatformAdmin: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const page = currentNavigation(location.pathname);
+  const page = currentNavigation(
+    location.pathname,
+    canViewEvaluation,
+    canManageOrganization,
+    isPlatformAdmin,
+  );
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState(
     () => new URLSearchParams(location.search).get('q') ?? '',

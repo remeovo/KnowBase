@@ -72,7 +72,7 @@ describe('DocumentWorkflowService', () => {
     const service = new DocumentWorkflowService(
       { transaction: async (work: any) => work(repository) } as any,
       {} as any,
-      { assertCanReview: vi.fn() } as any,
+      { assertCanReview: vi.fn(), assertInWorkspace: vi.fn() } as any,
     );
 
     await expect(

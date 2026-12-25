@@ -47,35 +47,38 @@ export class AnswerFeedbackController {
 
   @Roles(UserRole.ADMIN)
   @Get()
-  list(@Query() query: FeedbackQueueDto) {
-    return this.feedback.page(query.offset, query.status);
+  list(@CurrentUser() user: AuthUser, @Query() query: FeedbackQueueDto) {
+    return this.feedback.page(user, query.offset, query.status);
   }
 
   @Roles(UserRole.ADMIN)
   @Post(':id/regression-case')
   exportRegressionCase(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
     @Body() input: RegressionCaseExportDto,
   ) {
-    return this.regression.exportCase(id, input);
+    return this.regression.exportCase(id, user, input);
   }
 
   @Roles(UserRole.ADMIN)
   @Post(':id/permission-regression')
   exportPermissionRegression(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
     @Body() input: PermissionRegressionExportDto,
   ) {
-    return this.regression.exportPermissionCases(id, input);
+    return this.regression.exportPermissionCases(id, user, input);
   }
 
   @Roles(UserRole.ADMIN)
   @Post(':id/diagnosis')
   diagnose(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
     @Body() input: DiagnoseFeedbackDto,
   ) {
-    return this.feedback.diagnose(id, input);
+    return this.feedback.diagnose(id, user, input);
   }
 
   @Roles(UserRole.ADMIN)

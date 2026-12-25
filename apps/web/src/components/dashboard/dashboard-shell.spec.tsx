@@ -5,20 +5,33 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { AuthUser, Workspace } from '@/lib/api';
+import { httpError } from '@/lib/api-error';
 import { AppShell } from '@/components/app-shell';
 import { ThemeProvider } from './theme-provider';
 
 const auth = vi.hoisted(() => ({
   user: vi.fn(),
+  token: vi.fn<() => string | null>(() => null),
+  set: vi.fn(),
+  me: vi.fn(),
+  spaces: vi.fn<() => Promise<Workspace[]>>(),
   logout: vi.fn(),
-  subscribe: vi.fn(() => () => {}),
+  subscribe: vi.fn<(listener: () => void) => () => void>(() => () => {}),
 }));
 vi.mock('@/lib/api', () => ({
-  authStorage: { getUser: auth.user, subscribe: auth.subscribe },
-  authApi: { logout: auth.logout },
+  authStorage: {
+    getToken: auth.token,
+    set: auth.set,
+    getUser: auth.user,
+    subscribe: auth.subscribe,
+  },
+  authApi: { me: auth.me, logout: auth.logout },
+  workspaceApi: { list: auth.spaces },
 }));
 const admin = {
   id: 'u1',
@@ -31,17 +44,19 @@ const admin = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  auth.token.mockReturnValue(null);
   localStorage.clear();
   document.documentElement.classList.remove('dark');
   document.documentElement.style.colorScheme = '';
 });
-function open(role = 'MEMBER') {
-  auth.user.mockReturnValue({ ...admin, role });
+function open(role = 'MEMBER', access: Partial<AuthUser> = {}) {
+  auth.user.mockReturnValue({ ...admin, role, ...access });
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={['/documents']}>
         <Routes>
           <Route element={<AppShell />}>
+            <Route path="/dashboard" element={<p>Personal dashboard</p>} />
             <Route path="/documents" element={<p>Document content</p>} />
             <Route path="/search" element={<p>Search content</p>} />
           </Route>
@@ -63,10 +78,99 @@ describe('template dashboard shell', () => {
     expect(
       screen.getByRole('link', { name: '审核队列' }).getAttribute('href'),
     ).toBe('/review');
+    expect(screen.queryByRole('link', { name: '索引升级' })).toBeNull();
+    expect(screen.getAllByText('知识管理员').length).toBeGreaterThan(0);
+  });
+  it('shows evaluation navigation only for a super admin or separately authorized maintainer', () => {
+    const businessAdmin = open('ADMIN');
+    expect(screen.queryByRole('link', { name: '评测用例' })).toBeNull();
+    businessAdmin.unmount();
+    const maintainer = open('MEMBER', { evaluationMaintainer: true });
+    expect(
+      screen.getByRole('link', { name: '评测用例' }).getAttribute('href'),
+    ).toBe('/evaluation');
+    expect(screen.queryByRole('link', { name: '问答反馈' })).toBeNull();
+    maintainer.unmount();
+    open('ADMIN', { superAdmin: true });
+    expect(screen.getByRole('link', { name: '评测用例' })).toBeDefined();
+  });
+  it('separates organization management from platform operations', () => {
+    const organization = {
+      id: 'org',
+      name: '组织 A',
+      kind: 'ORGANIZATION',
+      role: 'ADMIN',
+    } as const;
+    const member = open('MEMBER', {
+      workspace: { ...organization, role: 'MEMBER' },
+      evaluationMaintainer: true,
+    });
+    expect(screen.queryByRole('link', { name: '成员与团队' })).toBeNull();
+    member.unmount();
+    const admin = open('ADMIN', { workspace: organization });
+    expect(
+      screen.getByRole('link', { name: '成员与团队' }).getAttribute('href'),
+    ).toBe('/organization');
+    expect(screen.queryByRole('link', { name: '索引升级' })).toBeNull();
+    admin.unmount();
+    open('ADMIN', {
+      superAdmin: true,
+      workspace: { ...organization, kind: 'PERSONAL' },
+    });
+    expect(screen.queryByRole('link', { name: '成员与团队' })).toBeNull();
     expect(
       screen.getByRole('link', { name: '索引升级' }).getAttribute('href'),
     ).toBe('/index-upgrades');
-    expect(screen.getAllByText('知识管理员').length).toBeGreaterThan(0);
+  });
+  it('hides the revoked organization while restoring the personal workspace', async () => {
+    const organization: Workspace = {
+      id: 'org',
+      name: '组织 A',
+      kind: 'ORGANIZATION',
+      role: 'ADMIN',
+    };
+    const personal: Workspace = {
+      id: 'personal',
+      name: '我的空间',
+      kind: 'PERSONAL',
+      role: 'ADMIN',
+    };
+    const next = {
+      ...admin,
+      role: 'ADMIN',
+      team: null,
+      workspace: personal,
+    };
+    let finishList!: (spaces: Workspace[]) => void;
+    auth.token.mockReturnValue('token');
+    auth.spaces.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishList = resolve;
+      }),
+    );
+    auth.me
+      .mockRejectedValueOnce(httpError(403, undefined))
+      .mockResolvedValue(next);
+    auth.set.mockImplementation(({ user }) => {
+      auth.user.mockReturnValue(user);
+      auth.subscribe.mock.lastCall?.[0]?.();
+    });
+    open('ADMIN', { workspace: organization });
+    await screen.findByText('正在恢复工作空间…');
+    expect(screen.queryByText('Document content')).toBeNull();
+    expect(screen.queryByRole('link', { name: '成员与团队' })).toBeNull();
+    finishList([personal]);
+    await screen.findByText('Personal dashboard');
+    await waitFor(() => {
+      expect(auth.me).toHaveBeenCalledWith(
+        expect.any(AbortSignal),
+        personal.id,
+      );
+      expect(auth.set).toHaveBeenCalledWith({
+        accessToken: 'token',
+        user: next,
+      });
+    });
   });
   it('persists collapsed navigation and keeps links accessible', () => {
     open();
@@ -93,8 +197,12 @@ describe('template dashboard shell', () => {
   it('opens a named mobile dialog and closes it with Escape', async () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: '打开导航' }));
-    const dialog = await screen.findByRole('dialog', { name: '工作区导航' });
-    expect(within(dialog).getByRole('link', { name: '文档库' })).toBeDefined();
+    const dialog = await screen.findByRole('dialog', {
+      name: '工作区导航',
+    });
+    expect(
+      within(dialog).getByRole('link', { name: '文档库' }),
+    ).toBeDefined();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await vi.waitFor(() =>
@@ -112,17 +220,22 @@ describe('template dashboard shell', () => {
     });
     fireEvent.submit(screen.getByRole('search'));
     await screen.findByText('Search content');
-    expect((screen.getByLabelText('全局搜索') as HTMLInputElement).value).toBe(
-      '团队规范',
-    );
+    expect(
+      (screen.getByLabelText('全局搜索') as HTMLInputElement).value,
+    ).toBe('团队规范');
   });
   it('uses the account menu to log out', async () => {
     open();
-    fireEvent.pointerDown(screen.getByRole('button', { name: '账号菜单' }), {
-      button: 0,
-      ctrlKey: false,
-    });
-    fireEvent.click(await screen.findByRole('menuitem', { name: '退出登录' }));
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: '账号菜单' }),
+      {
+        button: 0,
+        ctrlKey: false,
+      },
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: '退出登录' }),
+    );
     await screen.findByText('Login content');
     expect(auth.logout).toHaveBeenCalledOnce();
   });

@@ -36,4 +36,36 @@ describe('upgrade HTTP boundary', () => {
       'Bearer token',
     );
   });
+  it('uses the selected workspace for document index status and disables cached responses', async () => {
+    authStorage.set({
+      accessToken: 'token',
+      user: {
+        id: 'user',
+        username: 'reader',
+        displayName: 'Reader',
+        team: null,
+        role: 'MEMBER',
+        workspace: {
+          id: 'organization',
+          name: 'Organization',
+          kind: 'ORGANIZATION',
+          role: 'MEMBER',
+        },
+      },
+    });
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ version: 1, attempts: [] })),
+      );
+    vi.stubGlobal('fetch', fetch);
+    await indexUpgradesApi.status('document');
+    expect(fetch.mock.calls[0][0]).toBe(
+      '/api/v1/documents/document/index-status',
+    );
+    expect(fetch.mock.calls[0][1].headers.get('X-Workspace-Id')).toBe(
+      'organization',
+    );
+    expect(fetch.mock.calls[0][1].cache).toBe('no-store');
+  });
 });

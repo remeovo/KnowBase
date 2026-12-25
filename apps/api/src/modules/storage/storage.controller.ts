@@ -1,3 +1,4 @@
+import { workspaceId } from '../workspaces/workspace-context';
 import {
   BadRequestException,
   Controller,
@@ -85,7 +86,12 @@ export class StorageController {
     await this.access.assertCanViewStorageKey(key, user);
     if (!this.jwt) throw new Error('Storage tickets are not configured');
     const ticket = await this.jwt.signAsync(
-      { sub: user.id, purpose: 'storage_object', key },
+      {
+        sub: user.id,
+        purpose: 'storage_object',
+        key,
+        workspaceId: workspaceId(user),
+      },
       { expiresIn: '5m' },
     );
     response.setHeader('Cache-Control', 'private, no-store');

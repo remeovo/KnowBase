@@ -203,17 +203,12 @@ function register(ctx) {
         'GET',
         '/storage/access?key=' + encodeURIComponent(doc.storageKey),
       );
+      const membership = '/organization/members/' + ctx.users.reader;
       try {
-        await ctx.env.source.query('UPDATE kh_user SET team=$2 WHERE id=$1', [
-          ctx.users.reader,
-          'other',
-        ]);
+        await ctx.actors.admin('PATCH', membership, { team: 'other' });
         await ctx.actors.reader('GET', route, undefined, 403);
         assert.equal((await fetch(ticket.url)).status, 403);
-        await ctx.env.source.query('UPDATE kh_user SET team=$2 WHERE id=$1', [
-          ctx.users.reader,
-          'quality',
-        ]);
+        await ctx.actors.admin('PATCH', membership, { team: 'quality' });
         await ctx.actors.reader('GET', route);
         assert.equal((await fetch(ticket.url)).status, 200);
         await ctx.env.source.query(
@@ -224,9 +219,10 @@ function register(ctx) {
         assert.equal((await fetch(ticket.url)).status, 401);
       } finally {
         await ctx.env.source.query(
-          'UPDATE kh_user SET active=true,team=$2 WHERE id=$1',
-          [ctx.users.reader, 'quality'],
+          'UPDATE kh_user SET active=true WHERE id=$1',
+          [ctx.users.reader],
         );
+        await ctx.actors.admin('PATCH', membership, { team: 'quality' });
       }
       await remove(ctx, doc);
       return {

@@ -92,6 +92,10 @@ before(
         "INSERT INTO kh_user(username,display_name,password_hash,role,team) SELECT $1,$1,password_hash,'MEMBER',$2 FROM kh_user WHERE username='acceptance-owner'",
         ['acceptance-' + name, team],
       );
+    await env.source
+      .query(`INSERT INTO kh_workspace_member (workspace_id, user_id, role, team)
+      SELECT '00000000-0000-4000-8000-000000000001', id, role, team FROM kh_user
+      WHERE username IN ('acceptance-allowed', 'acceptance-no-team')`);
     for (const name of [
       'admin',
       'owner',
@@ -108,7 +112,7 @@ before(
       ctx.users[name] = user.id;
     }
   },
-  { timeout: 180000 },
+  { timeout: Math.max(180000, env.startupWaitSeconds * 1000 + 60000) },
 );
 after(
   async () => {
@@ -174,6 +178,7 @@ after(
 );
 for (const suite of [
   'access-cases',
+  'workspace-cases',
   'source-cases',
   'source-image-cases',
   'lifecycle-cases',

@@ -13,7 +13,14 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { authApi, type AuthUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { DashboardBrand } from './brand';
-import { adminNavigation, workspaceNavigation } from './navigation';
+import { WorkspacePicker } from './workspace-picker';
+import {
+  adminNavigation,
+  evaluationNavigation,
+  organizationNavigation,
+  platformNavigation,
+  workspaceNavigation,
+} from './navigation';
 import { useTheme } from './theme-provider';
 import {
   DropdownMenu,
@@ -47,6 +54,14 @@ export function DashboardSidebar({
   const { theme, toggleTheme } = useTheme();
   const name = user?.displayName || user?.username || '演示成员';
   const initials = name.slice(0, 1).toUpperCase();
+  const roleLabel =
+    user?.workspace?.kind === 'PERSONAL'
+      ? '个人空间'
+      : user?.superAdmin && !user.workspace
+        ? '超级管理员'
+        : user?.role === 'ADMIN'
+          ? '管理员'
+          : '成员';
   const contents = (compact: boolean, mobile = false) => (
     <>
       <div
@@ -83,27 +98,36 @@ export function DashboardSidebar({
             )}
           </button>
         </div>
-        <div
-          className={cn(
-            'flex items-center gap-2.5 rounded-xl bg-secondary p-2.5',
-            compact && 'justify-center px-1',
-          )}
-          title={compact ? user?.team || '团队知识空间' : undefined}
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
-            <Building2 size={15} aria-hidden="true" />
-          </span>
-          {!compact && (
-            <div className="min-w-0">
-              <p className="truncate text-[12px] font-semibold">
-                {user?.team || '团队知识空间'}
-              </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
-                企业知识工作区
-              </p>
-            </div>
-          )}
-        </div>
+        {user?.workspace ? (
+          <WorkspacePicker
+            key={user.workspace.id}
+            current={user.workspace}
+            compact={compact}
+            onSwitch={() => onMobileChange(false)}
+          />
+        ) : (
+          <div
+            className={cn(
+              'flex items-center gap-2.5 rounded-xl bg-secondary p-2.5',
+              compact && 'justify-center px-1',
+            )}
+            title={compact ? user?.team || '团队知识空间' : undefined}
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+              <Building2 size={15} aria-hidden="true" />
+            </span>
+            {!compact && (
+              <div className="min-w-0">
+                <p className="truncate text-[12px] font-semibold">
+                  {user?.team || '团队知识空间'}
+                </p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  企业知识工作区
+                </p>
+              </div>
+            )}
+          </div>
+        )}
         {!compact && (
           <div className="mt-4 flex items-center gap-2.5 px-1">
             <span className="dashboard-avatar size-7 text-[11px]">
@@ -116,7 +140,7 @@ export function DashboardSidebar({
               <p className="truncate text-xs font-medium">{name}</p>
             </div>
             <span className="ml-auto rounded-md border px-1.5 py-0.5 text-[10px] text-muted-foreground">
-              {user?.role === 'ADMIN' ? '管理员' : '成员'}
+              {roleLabel}
             </span>
           </div>
         )}
@@ -127,10 +151,22 @@ export function DashboardSidebar({
           ...(user?.role === 'ADMIN'
             ? [{ label: '内容管理', items: adminNavigation }]
             : []),
+          ...(user?.evaluationMaintainer ||
+          (user?.superAdmin && !user.workspace)
+            ? [{ label: '评测管理', items: evaluationNavigation }]
+            : []),
+          ...((user?.workspace?.kind === 'ORGANIZATION' &&
+            user.role === 'ADMIN') ||
+          (user?.superAdmin && !user.workspace)
+            ? [{ label: '组织管理', items: organizationNavigation }]
+            : []),
+          ...(user?.superAdmin
+            ? [{ label: '平台管理', items: platformNavigation }]
+            : []),
         ].map((group) => (
           <nav
             key={group.label}
-            aria-label={group.label === '工作空间' ? '主要导航' : '内容管理'}
+            aria-label={group.label === '工作空间' ? '主要导航' : group.label}
             className="mb-7"
           >
             {!compact && (
@@ -210,8 +246,7 @@ export function DashboardSidebar({
             <DropdownMenuLabel>
               <span className="block font-medium text-foreground">{name}</span>
               <span>
-                {user?.role === 'ADMIN' ? '管理员' : '成员'} ·{' '}
-                {user?.team || '团队知识空间'}
+                {roleLabel} · {user?.team || '团队知识空间'}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

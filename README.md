@@ -104,7 +104,7 @@ curl -X POST http://localhost:3000/api/v1/documents/<document-id>/publish \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-管理员才能审核、发布和管理用户。普通成员只能访问自己拥有、公开或所在团队可见的已发布文档；历史文档中缺少权限配置时按 `PRIVATE` 处理。
+业务管理员可以审核、发布和创建普通账号。组织管理员在[成员与团队](docs/organization-management.md)分配角色和团队。普通成员只能访问自己拥有、公开或所在团队可见的已发布文档；历史文档中缺少权限配置时按 `PRIVATE` 处理。
 
 异步管线说明见 [docs/pipeline.md](./docs/pipeline.md)。
 

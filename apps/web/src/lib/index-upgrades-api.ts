@@ -1,7 +1,6 @@
 import { isMockEnabled } from './mock-api';
 import { createApiError } from './api-error';
-import { authStorage } from './api';
-import { requestJson } from './http-request';
+import { request } from './api';
 export type UpgradeAction = 'start' | 'pause' | 'resume' | 'cancel' | 'retry';
 export interface UpgradePlan {
   id: string;
@@ -54,14 +53,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw createApiError('SERVICE_UNAVAILABLE', {
       message: '演示模式不执行索引升级。请连接实际服务后查看或操作。',
     });
-  const headers = new Headers(init.headers);
-  const token = authStorage.getToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  return requestJson<T>(
-    `/api/v1${path}`,
-    { ...init, headers },
-    authStorage.clear,
-  );
+  return request<T>(path, init);
 }
 export const indexUpgradesApi = {
   list: () => call<UpgradePlan[]>('/index-upgrades'),

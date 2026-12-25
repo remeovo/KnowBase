@@ -64,6 +64,29 @@ export class GraphDiscoveryService implements OnApplicationBootstrap {
   }
 
   async search(query: SearchGraphDto, user: AuthUser) {
+    const result = await this.searchPaths(query, user);
+    if (!result.items.length) return result;
+
+    // The two lookups can finish at different times. Recheck at delivery.
+    const visible = await this.documents.findPublishedByIds(
+      result.items.flatMap(({ relations }) =>
+        relations.map(({ documentId }) => documentId),
+      ),
+      user,
+    );
+    const versions = new Map(visible.map(({ id, version }) => [id, version]));
+    const items = result.items.filter(
+      ({ relations }) =>
+        relations.length > 0 &&
+        relations.every(({ documentId, documentVersion }) => {
+          const version = versions.get(documentId);
+          return version !== undefined && version === documentVersion;
+        }),
+    );
+    return { ...result, items };
+  }
+
+  private async searchPaths(query: SearchGraphDto, user: AuthUser) {
     const related = this.legacy.search(query, user);
     const text = query.query.trim().toLowerCase();
     if (!this.enabled() || !text || text.length > 81) return related;

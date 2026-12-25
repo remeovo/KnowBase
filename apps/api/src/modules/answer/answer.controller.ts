@@ -1,3 +1,4 @@
+import { workspaceId } from '../workspaces/workspace-context';
 import {
   Body,
   Controller,
@@ -55,6 +56,7 @@ export class AnswerController {
             requestId,
             query.topK,
             result,
+            workspaceId(user),
           );
           response
             .status(201)

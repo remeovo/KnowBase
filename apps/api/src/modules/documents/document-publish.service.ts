@@ -25,6 +25,7 @@ export class DocumentPublishService {
     this.access.assertCanReview(user);
     await this.dataSource.transaction(async (manager) => {
       const document = await this.lockDocument(manager, id);
+      this.access.assertInWorkspace(document, user);
       if (document.status !== DocumentStatus.PENDING_REVIEW) {
         throw new UnprocessableEntityException(
           'only pending documents can be published',
@@ -46,6 +47,7 @@ export class DocumentPublishService {
     this.access.assertCanReview(user);
     await this.dataSource.transaction(async (manager) => {
       const document = await this.lockDocument(manager, id);
+      this.access.assertInWorkspace(document, user);
       if (document.status !== DocumentStatus.PUBLISHED) {
         throw new UnprocessableEntityException(
           'only published documents can dispatch pipeline messages',

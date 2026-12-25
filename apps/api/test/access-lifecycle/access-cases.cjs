@@ -43,8 +43,12 @@ async function probe(ctx, doc, f, name, canRead, canSearch) {
   const answer = await api('POST', '/rag/answer', { question, topK: 5 }, 201);
   // An explicitly named visible draft is not a searchable source yet.
   // Readers without document access must still receive only insufficiency.
-  const namedUnpublished = canRead && doc.status !== 'PUBLISHED' && question.includes(doc.title);
-  assert.equal(answer.status,canSearch?'answered':namedUnpublished?'updating':'insufficient');
+  const namedUnpublished =
+    canRead && doc.status !== 'PUBLISHED' && question.includes(doc.title);
+  assert.equal(
+    answer.status,
+    canSearch ? 'answered' : namedUnpublished ? 'updating' : 'insufficient',
+  );
   const trace = await ctx.env.trace(question);
   if (canSearch) {
     assert.ok(answer.contexts.every((x) => x.documentId === doc.id));
@@ -124,6 +128,57 @@ function register(ctx) {
         hiddenCandidatesOrBranches: 0,
         deletionCleanup: true,
       };
+    },
+  );
+  ctx.scenario(
+    'organization-team-transfer-updates-documents-search-and-answers',
+    async () => {
+      const { admin, reader } = ctx.actors;
+      const old = fixture('old-team');
+      const next = fixture('new-team');
+      const nextTeam = next.token;
+      const memberPath = '/organization/members/' + ctx.users.reader;
+      assert.equal((await reader('GET', '/auth/me')).team, 'quality');
+      try {
+        await admin('POST', '/organization/teams', { name: nextTeam }, 201);
+        const oldDoc = await publish(ctx, await upload(ctx, old, 'TEAM'));
+        await probe(ctx, oldDoc, old, 'reader', true, true);
+
+        const question = old.token + ' during team transfer';
+        const barrier = 'organization-transfer-access-check';
+        await ctx.env.arm(barrier, 'answer.access.before', 'pause', {
+          documentId: question,
+        });
+        const pending = reader(
+          'POST',
+          '/rag/answer',
+          { question, topK: 5 },
+          409,
+        );
+        try {
+          await ctx.env.paused(barrier);
+          await admin('PATCH', memberPath, { team: nextTeam });
+        } finally {
+          await ctx.env.release(barrier);
+          const blocked = await pending;
+          assert.equal(blocked.code, 'ANSWER_SOURCE_CHANGED');
+        }
+        assert.deepEqual((await ctx.env.trace(question)).models, []);
+        assert.equal((await reader('GET', '/auth/me')).team, nextTeam);
+        await probe(ctx, oldDoc, old, 'reader', false, false);
+        const nextDoc = await publish(
+          ctx,
+          await upload(ctx, next, 'TEAM', nextTeam),
+        );
+        await probe(ctx, nextDoc, next, 'reader', true, true);
+        return {
+          oldTeamRevoked: true,
+          newTeamGranted: true,
+          inFlightAnswerBlocked: true,
+        };
+      } finally {
+        await admin('PATCH', memberPath, { team: 'quality' });
+      }
     },
   );
   for (const [label, visibility, state, readers] of [
