@@ -1,0 +1,158 @@
+{
+  "schema": "graph-grounding-dev-v1",
+  "sources": {
+    "redis-replication": {
+      "repository": "redis/docs",
+      "revision": "4233ea4cfc4b81081243da27aac04a8ac6070e7b",
+      "path": "content/operate/oss_and_stack/management/replication.md",
+      "sha256": "615a7ba12580d9c6b1dae27b02bdf42201201eddd6c8ab903e8899b17f058e94"
+    },
+    "redis-sentinel": {
+      "repository": "redis/docs",
+      "revision": "4233ea4cfc4b81081243da27aac04a8ac6070e7b",
+      "path": "content/operate/oss_and_stack/management/sentinel.md",
+      "sha256": "f7e6f36748075be7d3072219b2724c6f9161b2a47e4041ec09f81198c22a5bad"
+    },
+    "kafka-design": {
+      "repository": "apache/kafka",
+      "revision": "f745dfdcee2b9851204ddbbcd423626ab87294bc",
+      "path": "docs/design.html",
+      "sha256": "173af69af7eb1d7cff92750ecc03b0302e6eb13927c058a6a47b02965240b3c1"
+    }
+  },
+  "passages": [
+    {
+      "id": "master-send",
+      "source": "redis-replication",
+      "lines": [21, 21],
+      "claims": [
+        [
+          "supported",
+          "When the Redis master and replica are well-connected, the master sends commands to the replica."
+        ],
+        [
+          "reverse",
+          "When the Redis master and replica are well-connected, the replica sends the command stream to the master."
+        ],
+        [
+          "scope",
+          "The Redis master sends its command stream to the replica even if their connection is broken."
+        ],
+        [
+          "scope",
+          "The Redis master always sends its command stream to the replica."
+        ],
+        [
+          "cooccurrence",
+          "When the master and replica are well-connected, the master forwards the expired keys themselves to the replica."
+        ]
+      ]
+    },
+    {
+      "id": "replica-ack",
+      "source": "redis-replication",
+      "lines": [25, 29],
+      "claims": [
+        [
+          "supported",
+          "By default Redis replicas acknowledge received data asynchronously to the master."
+        ],
+        [
+          "reverse",
+          "By default the Redis master acknowledges received data asynchronously to its replicas."
+        ],
+        [
+          "negation",
+          "The Redis master waits for the replicas to process every command."
+        ],
+        [
+          "cooccurrence",
+          "The Redis master periodically sends an acknowledgement to the clients."
+        ]
+      ]
+    },
+    {
+      "id": "sentinel-failover",
+      "source": "redis-sentinel",
+      "lines": [25, 25],
+      "claims": [
+        [
+          "supported",
+          "Sentinel can initiate failover if a Redis master stops functioning as expected."
+        ],
+        [
+          "scope",
+          "Sentinel can initiate failover regardless of whether the current master is working as expected."
+        ],
+        [
+          "reverse",
+          "The Redis master starts failover if Sentinel stops working as expected."
+        ],
+        [
+          "cooccurrence",
+          "The applications reconfigure the remaining replicas to use the new master."
+        ]
+      ]
+    },
+    {
+      "id": "kafka-pull",
+      "source": "kafka-design",
+      "lines": [323, 324],
+      "claims": [
+        ["supported", "Kafka followers pull messages from their leader."],
+        ["reverse", "The Kafka leader pulls messages from its followers."],
+        ["negation", "Kafka followers do not pull messages from their leader."],
+        [
+          "cooccurrence",
+          "Kafka followers consume their messages from ordinary consumers."
+        ]
+      ]
+    },
+    {
+      "id": "kafka-commit",
+      "source": "kafka-design",
+      "lines": [351, 355],
+      "claims": [
+        [
+          "supported",
+          "Kafka considers a message committed when all replicas in the ISR for that partition have applied it to their log."
+        ],
+        [
+          "scope",
+          "Kafka considers a message committed as soon as any one replica in the ISR for that partition has applied it to its log."
+        ],
+        [
+          "negation",
+          "Kafka consumers can be given messages that are not yet committed."
+        ],
+        [
+          "reverse",
+          "Kafka gives out a message to a consumer before the consumer commits it to the logs of the replicas in the ISR."
+        ]
+      ]
+    },
+    {
+      "id": "kafka-acks",
+      "source": "kafka-design",
+      "lines": [437, 440],
+      "claims": [
+        [
+          "supported",
+          "By default, with acks=all, acknowledgement happens once every current in-sync replica has received the message."
+        ],
+        [
+          "scope",
+          "By default, acknowledgement always happens once every current in-sync replica has received the message, regardless of acks."
+        ],
+        [
+          "negation",
+          "With acks=all, the message is guaranteed to reach every assigned replica."
+        ],
+        [
+          "cooccurrence",
+          "The acknowledgement option sets the number of replicas assigned to a topic."
+        ]
+      ]
+    }
+  ]
+}

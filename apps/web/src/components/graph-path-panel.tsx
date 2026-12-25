@@ -3,6 +3,7 @@ import type { GraphSearchPath } from '@/lib/api';
 import { getGraphPathDocumentIds } from '@/lib/graph-result.utils';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
+import { sourceHref } from '@/lib/source-href';
 
 export function GraphPathPanel({
   paths,
@@ -82,10 +83,7 @@ export function GraphPathPanel({
                   {entity.type}
                 </p>
                 {active.relations[index] && (
-                  <p className="flex items-center gap-1 py-4 text-[10px] text-primary">
-                    <span>↓</span>
-                    {active.relations[index].type}
-                  </p>
+                  <GraphPathStep relation={active.relations[index]} />
                 )}
               </li>
             ))}
@@ -102,12 +100,47 @@ export function GraphPathPanel({
               >
                 <Icon name="file" width={14} height={14} />
                 查看来源文档 {index + 1}
-                <span className="ml-auto">↗</span>
+                <span aria-hidden="true" className="ml-auto">
+                  ↗
+                </span>
               </Link>
             ))}
           </div>
         </section>
       )}
     </aside>
+  );
+}
+
+function GraphPathStep({
+  relation,
+}: {
+  relation: GraphSearchPath['relations'][number];
+}) {
+  const source = relation.source;
+  return (
+    <div className="space-y-1.5 py-3">
+      <p className="flex items-center gap-1 text-[10px] text-primary">
+        <span aria-hidden="true">↓</span>
+        {relation.type}
+      </p>
+      {source && (
+        <div className="space-y-1 border-l border-border pl-2">
+          <blockquote className="break-words text-xs leading-5 text-muted-foreground">
+            {source.quote}
+          </blockquote>
+          <Link
+            to={sourceHref(
+              relation.documentId,
+              source.reference.version,
+              source.reference,
+            )}
+            className="text-xs font-medium text-primary underline underline-offset-4"
+          >
+            查看原文
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }

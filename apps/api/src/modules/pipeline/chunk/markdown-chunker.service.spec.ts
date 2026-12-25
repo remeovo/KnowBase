@@ -68,6 +68,42 @@ describe('MarkdownChunkerService', () => {
             : fallback,
     } as any);
 
+  it.each([
+    ['matching worksheet', 2, 2, 2],
+    ['different width', 2, 3, undefined],
+    ['different row count', 3, 2, undefined],
+    ['missing worksheet width', 2, undefined, undefined],
+  ] as const)(
+    'preserves only applicable worksheet width for %s',
+    async (_display, rowEnd, width, expected) => {
+      const markdown = '| Key | Value |\n| --- | --- |\n| A | B |';
+      const source = {
+        sheet: 'Data',
+        rowStart: 1,
+        rowEnd,
+        worksheetColumns: width,
+      };
+      const chunks = await create().splitStructured(markdown, [
+        { start: 0, end: markdown.length, source },
+      ]);
+      expect(chunks).toHaveLength(1);
+      const location = chunks[0].ranges[0].source!;
+      expect(location).toMatchObject({
+        sheet: 'Data',
+        rowStart: 1,
+        rowEnd,
+        tableRowStart: 2,
+        tableRowEnd: 2,
+      });
+      expect(location.worksheetColumns).toBe(expected);
+      expect(Object.hasOwn(location, 'worksheetColumns')).toBe(
+        expected !== undefined,
+      );
+      expect(Object.hasOwn(location, 'tableCellStart')).toBe(false);
+      expect(source.worksheetColumns).toBe(width);
+    },
+  );
+
   it('keeps each chart label with its own table and preserves data at a tight chunk budget', async () => {
     const chart = '| X | Y |\n| --- | --- |\n| Q2 | 20 |';
     const boundary = chart.length + 2;

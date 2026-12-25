@@ -4,6 +4,7 @@ import type {
   KnowledgeEntityInput,
 } from './graph-extractor.types';
 import type { GraphMentionInput } from './graph-index.service';
+import { routeIndexBindings } from './route-index-bindings';
 
 export class GraphGenerationWriter {
   private schema?: Promise<void>;
@@ -79,6 +80,24 @@ export class GraphGenerationWriter {
                r.chunkId = relation.chunkId`,
           { documentId, generation, relations },
         );
+        const routes = routeIndexBindings(chunks);
+        if (routes.length)
+          await transaction.run(
+            `UNWIND $routes AS route
+             MERGE (source:RouteEntity {id: route.fromId})
+             MERGE (target:RouteEntity {id: route.toId})
+             MERGE (source)-[edge:KB_ROUTE {chunkId: route.chunkId, quote: route.quote}]->(target)
+             SET edge.documentId = $documentId, edge.generation = $generation,
+                 edge.version = $version, edge.kind = route.kind,
+                 edge.fromAlias = route.fromAlias, edge.toAlias = route.toAlias,
+                 edge.supportChunkId = route.supportChunkId, edge.supportQuote = route.supportQuote`,
+            {
+              routes,
+              documentId,
+              generation,
+              version: neo4j.int(version),
+            },
+          );
       });
     } finally {
       await session.close();
@@ -125,6 +144,15 @@ export class GraphGenerationWriter {
          AND NOT (entity)-[:RELATED_TO]-(:KnowledgeEntity)
        DETACH DELETE entity`,
     );
+    await transaction.run(
+      `MATCH ()-[edge:KB_ROUTE {documentId: $documentId}]-()
+       ${generation ? 'WHERE edge.generation = $generation' : ''}
+       DELETE edge`,
+      generation ? { documentId, generation } : { documentId },
+    );
+    await transaction.run(
+      'MATCH (entity:RouteEntity) WHERE NOT (entity)-[:KB_ROUTE]-() DELETE entity',
+    );
   }
 
   private async ensureSchema(): Promise<void> {
@@ -141,6 +169,20 @@ export class GraphGenerationWriter {
           await session.run(
             'CREATE CONSTRAINT kh_document_generation IF NOT EXISTS FOR (d:KnowledgeDocument) REQUIRE (d.id, d.generationId) IS UNIQUE',
           );
+          await session.run(
+            'CREATE CONSTRAINT kh_route_entity_id IF NOT EXISTS FOR (entity:RouteEntity) REQUIRE entity.id IS UNIQUE',
+          );
+          for (const alias of ['fromAlias', 'toAlias'])
+            await session.run(
+              `CREATE INDEX kh_route_${alias.toLowerCase()} IF NOT EXISTS FOR ()-[edge:KB_ROUTE]-() ON (edge.${alias})`,
+            );
+          await session.run(
+            'CREATE TEXT INDEX kh_route_entity_id_text IF NOT EXISTS FOR (entity:RouteEntity) ON (entity.id)',
+          );
+          for (const alias of ['fromAlias', 'toAlias'])
+            await session.run(
+              `CREATE TEXT INDEX kh_route_${alias.toLowerCase()}_text IF NOT EXISTS FOR ()-[edge:KB_ROUTE]-() ON (edge.${alias})`,
+            );
         } finally {
           await session.close();
         }

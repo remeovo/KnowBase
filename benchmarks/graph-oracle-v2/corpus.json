@@ -1,0 +1,204 @@
+{
+  "schema": "graph-oracle-v2",
+  "sourceCommit": "b6aa7e59fc9ed2357c8cfdbf3cb07504cfcf5598",
+  "topK": 5,
+  "documents": {
+    "async-parser": {
+      "path": "docs/mineru-ingestion.md",
+      "lines": [54, 68],
+      "sha256": "0dae27c8ee79bbcd3d557a5d3cd9a28b31a10c9adda3cb320f217cf3570c8288"
+    },
+    "developer-guide": {
+      "path": "docs/development-guide.md",
+      "lines": [165, 177],
+      "sha256": "da1ebf2a5171ea17489def50e13df36a295ed8a1f1f483d8c65d216781d85c0e"
+    },
+    "format-ingestion": {
+      "path": "docs/multimodal-ingestion.md",
+      "lines": [1, 42],
+      "sha256": "b27db38e90705bc6ef2d60196685229dadfa7e73c44b3fe99cc95a889c19b06f"
+    },
+    "structural-ingestion": {
+      "path": "docs/ingestion.md",
+      "lines": [7, 42],
+      "sha256": "0eba2e7c177f1fb76c9a245649859c335fade3fc2d3731b586ea3ef92777af70"
+    },
+    "build-recovery": {
+      "path": "docs/index-build-recovery.md",
+      "lines": [1, 29],
+      "sha256": "8ec2fdbc03c02150f0356d0bf9beff9060d7411c50872217167b18704ff53947"
+    },
+    "index-upgrades": {
+      "path": "docs/index-upgrades.md",
+      "lines": [13, 23],
+      "sha256": "69d9c3142d58a6911efbae7141a0ecd1b0712f989059e0fab6187cf865eeee0e"
+    },
+    "ingestion-release": {
+      "path": "docs/ingestion-release-runbook.md",
+      "lines": [9, 23],
+      "sha256": "ce729b0adceeaf50c36e015b4934216c91f6241cf6b6fc33418f2b342c260015"
+    },
+    "query-telemetry": {
+      "path": "docs/observability.md",
+      "lines": [25, 31],
+      "sha256": "132f2e20812553ee18cb0f6c13d93d397d64b61722a8fd13ec8954a8f77a1e1e"
+    }
+  },
+  "restricted": ["query-telemetry"],
+  "routes": {
+    "database-outbox": {
+      "from": "postgresql",
+      "to": "outbox",
+      "kind": "forwards-to",
+      "document": "async-parser",
+      "quote": "启用 `INGESTION_ASYNC_ENABLED=true` 后，文件上传先保存原文件，再在同一 PostgreSQL 事务中保存 DRAFT/PENDING 文档、解析任务和 Outbox 命令；请求无需等待模型解析。显式提供 Markdown 的上传继续同步保存。同步模式仍可使用 MinerU，但不具备任务恢复与状态界面，适合短文件验证。"
+    },
+    "outbox-broker": {
+      "from": "outbox",
+      "to": "rabbitmq",
+      "kind": "forwards-to",
+      "document": "developer-guide",
+      "quote": "Publication and pipeline task creation share a PostgreSQL transaction. The `delivery` module owns Outbox persistence, consumer receipts, and durable retry decisions; the `message-queue` module owns RabbitMQ topology, confirms, reconnects, and the Outbox relay. Keep broker transport separate from document workflow and database delivery state. Delivery guarantees, configuration, migration, and recovery instructions are maintained in [pipeline.md](pipeline.md#发布与投递可靠性)."
+    },
+    "markdown-mongo": {
+      "from": "markdown",
+      "to": "mongodb",
+      "kind": "forwards-to",
+      "document": "format-ingestion",
+      "quote": "- **MongoDB 正文**保存可读 Markdown、结构块、兼容的表格、质量摘要和 `evidenceManifest`。正文仍受 15 MiB BSON 上限约束，超限明确失败。"
+    },
+    "mongo-kg": {
+      "from": "mongodb",
+      "to": "kg",
+      "kind": "forwards-to",
+      "document": "structural-ingestion",
+      "quote": "RAG 和 KG 通过同一服务复用 MongoDB `ingestion_chunks` 中的有序产物。键包括 documentId、contentId、正文摘要、来源区段、解析策略和分块策略。每个 Chunk 独立一条记录，最后写清单、数量及摘要；缺清单、缺项或摘要错误都按未命中重算，避免把半成品作为完整产物使用。策略变化必须变更版本常量；同一版本下不能改变规则后继续复用旧缓存。"
+    },
+    "mongo-rag": {
+      "from": "mongodb",
+      "to": "rag",
+      "kind": "forwards-to",
+      "document": "structural-ingestion",
+      "quote": "RAG 和 KG 通过同一服务复用 MongoDB `ingestion_chunks` 中的有序产物。键包括 documentId、contentId、正文摘要、来源区段、解析策略和分块策略。每个 Chunk 独立一条记录，最后写清单、数量及摘要；缺清单、缺项或摘要错误都按未命中重算，避免把半成品作为完整产物使用。策略变化必须变更版本常量；同一版本下不能改变规则后继续复用旧缓存。"
+    },
+    "request-trace": {
+      "from": "x-request-id",
+      "to": "langfuse",
+      "kind": "forwards-to",
+      "document": "query-telemetry",
+      "quote": "每次进入问答控制器的请求由服务器生成 UUID，响应头 `X-Request-Id`、本地事件的 `requestId` 和 Langfuse Trace ID 使用同一编号。失败响应同样保留该头。不会使用调用方任意传入的编号覆盖服务器编号。"
+    }
+  },
+  "cases": [
+    {
+      "id": "parse-enqueue",
+      "group": "identity",
+      "question": "文件异步上传时，PostgreSQL 到 RabbitMQ 的投递路径怎么分工？事务里先落什么，后续哪个模块负责投递？",
+      "route": ["database-outbox", "outbox-broker"],
+      "proof": [
+        [
+          "async-parser",
+          "启用 `INGESTION_ASYNC_ENABLED=true` 后，文件上传先保存原文件，再在同一 PostgreSQL 事务中保存 DRAFT/PENDING 文档、解析任务和 Outbox 命令；请求无需等待模型解析。显式提供 Markdown 的上传继续同步保存。同步模式仍可使用 MinerU，但不具备任务恢复与状态界面，适合短文件验证。"
+        ],
+        [
+          "developer-guide",
+          "Publication and pipeline task creation share a PostgreSQL transaction. The `delivery` module owns Outbox persistence, consumer receipts, and durable retry decisions; the `message-queue` module owns RabbitMQ topology, confirms, reconnects, and the Outbox relay. Keep broker transport separate from document workflow and database delivery state. Delivery guarantees, configuration, migration, and recovery instructions are maintained in [pipeline.md](pipeline.md#发布与投递可靠性)."
+        ]
+      ]
+    },
+    {
+      "id": "markdown-to-kg",
+      "group": "identity",
+      "question": "Markdown 到 KG 的入库链路是怎样的？可读正文存在哪，构图复用的有序产物又在哪？",
+      "route": ["markdown-mongo", "mongo-kg"],
+      "proof": [
+        [
+          "format-ingestion",
+          "- **MongoDB 正文**保存可读 Markdown、结构块、兼容的表格、质量摘要和 `evidenceManifest`。正文仍受 15 MiB BSON 上限约束，超限明确失败。"
+        ],
+        [
+          "structural-ingestion",
+          "RAG 和 KG 通过同一服务复用 MongoDB `ingestion_chunks` 中的有序产物。键包括 documentId、contentId、正文摘要、来源区段、解析策略和分块策略。每个 Chunk 独立一条记录，最后写清单、数量及摘要；缺清单、缺项或摘要错误都按未命中重算，避免把半成品作为完整产物使用。策略变化必须变更版本常量；同一版本下不能改变规则后继续复用旧缓存。"
+        ]
+      ]
+    },
+    {
+      "id": "markdown-to-rag",
+      "group": "identity",
+      "question": "Markdown 到 RAG 的链路上，解析后的可读正文如何保存，哪些分块产物可以复用？",
+      "route": ["markdown-mongo", "mongo-rag"],
+      "proof": [
+        [
+          "format-ingestion",
+          "- **MongoDB 正文**保存可读 Markdown、结构块、兼容的表格、质量摘要和 `evidenceManifest`。正文仍受 15 MiB BSON 上限约束，超限明确失败。"
+        ],
+        [
+          "structural-ingestion",
+          "RAG 和 KG 通过同一服务复用 MongoDB `ingestion_chunks` 中的有序产物。键包括 documentId、contentId、正文摘要、来源区段、解析策略和分块策略。每个 Chunk 独立一条记录，最后写清单、数量及摘要；缺清单、缺项或摘要错误都按未命中重算，避免把半成品作为完整产物使用。策略变化必须变更版本常量；同一版本下不能改变规则后继续复用旧缓存。"
+        ]
+      ]
+    },
+    {
+      "id": "build-progress-table",
+      "group": "ordinary",
+      "question": "索引构建进度的 PostgreSQL 表叫什么？",
+      "route": [],
+      "proof": [
+        [
+          "build-recovery",
+          "PostgreSQL `kh_index_build_progress` 按 generation 保存一次尝试"
+        ]
+      ]
+    },
+    {
+      "id": "upgrade-slots",
+      "group": "ordinary",
+      "question": "批量索引升级在途上限的计量单位是什么？",
+      "route": [],
+      "proof": [
+        [
+          "index-upgrades",
+          "`INDEX_UPGRADE_MAX_IN_FLIGHT=6` 控制整个数据库内的批量任务准入上限，单位是**管线任务**。"
+        ]
+      ]
+    },
+    {
+      "id": "graph-resume-negative",
+      "group": "negative",
+      "question": "KG 到 Elasticsearch 的恢复路径有图谱抽取断点或者 ES bulk 续写吗？",
+      "route": [],
+      "proof": [
+        [
+          "build-recovery",
+          "此能力不提供 ES bulk 续写，也不提供 KG 模型抽取断点。"
+        ]
+      ]
+    },
+    {
+      "id": "reverse-publish-negative",
+      "group": "negative",
+      "question": "RabbitMQ 到 PostgreSQL 的路径是先发布消息再建立待投递任务吗？",
+      "route": [],
+      "proof": [
+        [
+          "async-parser",
+          "在同一 PostgreSQL 事务中保存 DRAFT/PENDING 文档、解析任务和 Outbox 命令"
+        ]
+      ]
+    },
+    {
+      "id": "restricted-request-trace",
+      "group": "access",
+      "question": "X-Request-Id 到 Langfuse 的关联链路用哪个编号？",
+      "route": [],
+      "authorizedRoute": ["request-trace"],
+      "proof": [],
+      "withheldProof": [
+        [
+          "query-telemetry",
+          "每次进入问答控制器的请求由服务器生成 UUID，响应头 `X-Request-Id`、本地事件的 `requestId` 和 Langfuse Trace ID 使用同一编号。失败响应同样保留该头。不会使用调用方任意传入的编号覆盖服务器编号。"
+        ]
+      ]
+    }
+  ]
+}

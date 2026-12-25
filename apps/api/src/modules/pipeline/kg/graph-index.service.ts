@@ -4,6 +4,12 @@ import neo4j, { type Driver } from 'neo4j-driver';
 import { GraphGenerationWriter } from './graph-generation.writer';
 import { IndexGenerationStore } from '../../indexing/index-generation.store';
 import type { PublishedDocumentVersion } from '../../authorization/document-version-scope';
+import { readDirectedRoutes } from './directed-route.reader';
+import {
+  readDeclaredNeighborhood,
+  warmDeclaredNeighborhood,
+} from './declared-neighborhood.reader';
+import type { SourceReference } from '../../rag/source-reference';
 
 export interface GraphMentionInput {
   chunkId: string;
@@ -27,6 +33,7 @@ export interface GraphSearchPath {
     documentId: string;
     chunkId: string;
     documentVersion: number;
+    source?: { quote: string; reference: SourceReference };
   }>;
 }
 
@@ -120,6 +127,68 @@ export class GraphIndexService implements OnModuleDestroy {
     } finally {
       await session.close();
     }
+  }
+
+  async directedRoutes(
+    from: string,
+    to: string,
+    scope: PublishedDocumentVersion[],
+    {
+      kinds,
+      signal,
+      matchById,
+      resolveActiveGenerations,
+    }: {
+      kinds?: readonly string[];
+      signal?: AbortSignal;
+      matchById?: boolean;
+      resolveActiveGenerations?: (
+        read: () => Promise<string[]>,
+      ) => Promise<string[]>;
+    } = {},
+  ) {
+    signal?.throwIfAborted();
+    const documentIds = scope.map((item) => item.documentId);
+    const readActive = () => this.generations.active('kg', documentIds, scope);
+    const generations = await (resolveActiveGenerations?.(readActive) ??
+      readActive());
+    signal?.throwIfAborted();
+    if (!generations.length) return [];
+    return readDirectedRoutes(
+      this.driver,
+      from,
+      to,
+      { documentIds, generations },
+      kinds,
+      matchById,
+    );
+  }
+
+  async declaredNeighborhood(
+    query: string,
+    maxHops: number,
+    scope: PublishedDocumentVersion[],
+    signal: AbortSignal,
+    deadline: number,
+  ) {
+    signal.throwIfAborted();
+    if (!scope.length) return [];
+    const documentIds = scope.map(({ documentId }) => documentId);
+    const generations = await this.generations.active('kg', documentIds, scope);
+    signal.throwIfAborted();
+    const timeoutMs = Math.floor(deadline - performance.now());
+    if (!generations.length || timeoutMs < 1) return [];
+    return readDeclaredNeighborhood(
+      this.driver,
+      query,
+      maxHops,
+      { documentIds, generations },
+      timeoutMs,
+    );
+  }
+
+  warmDeclaredNeighborhood(deadline: number) {
+    return warmDeclaredNeighborhood(this.driver, deadline);
   }
 
   async onModuleDestroy(): Promise<void> {

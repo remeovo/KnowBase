@@ -18,6 +18,14 @@ describe('GraphGenerationWriter', () => {
       'generationId: $generation',
     );
     expect(transaction.run.mock.calls[0][0]).not.toContain('DELETE');
+    const schema = session.run.mock.calls.map(([statement]) => statement);
+    expect(
+      schema.filter((statement) => statement.startsWith('CREATE TEXT INDEX')),
+    ).toEqual([
+      expect.stringContaining('FOR (entity:RouteEntity) ON (entity.id)'),
+      expect.stringContaining('FOR ()-[edge:KB_ROUTE]-() ON (edge.fromAlias)'),
+      expect.stringContaining('FOR ()-[edge:KB_ROUTE]-() ON (edge.toAlias)'),
+    ]);
     expect(session.close).toHaveBeenCalledTimes(2);
   });
   it('limits discarded chunks and relationships to the requested generation', async () => {

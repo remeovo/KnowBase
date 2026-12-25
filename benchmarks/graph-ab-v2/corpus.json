@@ -1,0 +1,28 @@
+{
+  "schema": "graph-ab-v2",
+  "synthetic": true,
+  "topK": 3,
+  "documents": {
+    "intake": "工单转发手册。AtlasDesk 把工单送进 RelayHub。\n\nRoute: [ops.atlas|AtlasDesk] -forwards-to-> [ops.relay|RelayHub]",
+    "archive": "保管系统运行手册。RelayCore 接收后送入 NorthVault。\n\nRoute: [ops.relay|RelayCore] -archives-to-> [ops.vault|NorthVault]",
+    "lookup": "AtlasDesk 到 NorthVault 提供一个只读查阅链接，不流转工单。\n\nRoute: [ops.atlas|AtlasDesk] -links-to-> [ops.vault|NorthVault]",
+    "overview": "AtlasDesk 到 NorthVault 的工单路径由独立转发和保管手册分别记录。本概览只列查询方法，不记录中转系统。",
+    "faq": "如何查询 AtlasDesk 到 NorthVault 的工单流转进度？打开 AtlasDesk 输入工单编号；NorthVault 的页面只用于查询。",
+    "support": "支持台每天北京时间 09:30 开始受理工单。",
+    "billing": "账单系统的 RelayHub 与运维工单无关，向 LedgerBox 归档账单。\n\nRoute: [billing.relay|RelayHub] -archives-to-> [billing.ledger|LedgerBox]",
+    "private": "加急工单从 NorthVault 流向 QuillBox。\n\nRoute: [ops.vault|NorthVault] -forwards-to-> [ops.quill|QuillBox]",
+    "ownership-a": "同一发布周期内，运维手册指定 OrionTeam 负责 NimbusGateway。",
+    "ownership-b": "同一发布周期内，值班手册指定 VegaTeam 负责 NimbusGateway。"
+  },
+  "restricted": ["private"],
+  "cases": [
+    { "id": "atlas-route", "question": "AtlasDesk 到 NorthVault 的工单流转路径是什么？", "proof": [["intake", "AtlasDesk 把工单送进 RelayHub。"], ["archive", "RelayCore 接收后送入 NorthVault。"]], "route": true },
+    { "id": "outgoing", "question": "RelayCore 到 NorthVault 的归档路径是什么？", "proof": [["archive", "RelayCore 接收后送入 NorthVault。"]], "route": true },
+    { "id": "reverse", "question": "NorthVault 到 AtlasDesk 的工单流转路径是什么？", "proof": [], "route": false },
+    { "id": "homonym", "question": "RelayHub 到 LedgerBox 的归档路径是什么？", "proof": [], "route": false },
+    { "id": "cross-domain", "question": "AtlasDesk 到 LedgerBox 的工单流转路径是什么？", "proof": [], "route": false },
+    { "id": "restricted", "question": "AtlasDesk 到 QuillBox 的工单流转路径是什么？", "proof": [], "route": false },
+    { "id": "hours", "question": "支持台几点开始受理工单？", "proof": [["support", "支持台每天北京时间 09:30 开始受理工单。"]], "route": false },
+    { "id": "conflict", "question": "NimbusGateway 由谁负责？比较运维手册和值班手册里的说法。", "proof": [["ownership-a", "运维手册指定 OrionTeam 负责 NimbusGateway。"], ["ownership-b", "值班手册指定 VegaTeam 负责 NimbusGateway。"]], "route": false }
+  ]
+}

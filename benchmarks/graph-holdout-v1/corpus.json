@@ -1,0 +1,114 @@
+{
+  "schema": "graph-holdout-v1",
+  "sourceCommit": "f54af4f011a6bfc7f95affb4d3d6996a62e95081",
+  "topK": 5,
+  "documents": {
+    "m1-acceptance-report": {
+      "path": "docs/modernization/m1-acceptance-report.md",
+      "sha256": "b2a86b49a46ea359934db25716733e41a6e42bbbd3c95c72a862d986ef2a77b9"
+    },
+    "m1-milvus-shadow": {
+      "path": "docs/modernization/m1-milvus-shadow.md",
+      "sha256": "8cafbad19f98fd648fe7b3bf5e0eb4ffa149dea3d91404ad7240d31657c7b81d"
+    },
+    "m2-milvus-migration": {
+      "path": "docs/modernization/m2-milvus-migration.md",
+      "sha256": "510c89c55a991940eb13d189a9f0cca5da4ce29c77505d867d9f1417abe17dc7"
+    },
+    "m3-model-gateway": {
+      "path": "docs/modernization/m3-model-gateway.md",
+      "sha256": "39fa63d05eebd9d0b8112a14d81d38ce3de5fa3baf4ada8c5e49870996edb17d"
+    },
+    "answer-source-revocation": {
+      "path": "docs/answer-source-revocation.md",
+      "sha256": "2700dd7ddc56babfde53654eaf33cfe48a05e3bc8c83954fafb91d545c4fa3c4"
+    }
+  },
+  "restricted": ["answer-source-revocation"],
+  "cases": [
+    {
+      "id": "shadow-to-managed",
+      "group": "temporal",
+      "question": "从 M1 影子验收到 M2 向量后端切换后，正式语义查询分别走哪一个库？",
+      "proof": [
+        ["m1-acceptance-report", "正式检索仍为 ES"],
+        ["m2-milvus-migration", "正式语义查询现在走 Milvus。"]
+      ]
+    },
+    {
+      "id": "migration-rollback",
+      "group": "temporal",
+      "question": "迁移到受管理模式后，Milvus 不可用且 Elasticsearch 有旧分块时，能和未迁移时一样通过环境变量切回 ES 吗？",
+      "proof": [
+        [
+          "m2-milvus-migration",
+          "但 ES 缺块或过期必须先恢复，不能直接改环境变量绕过检查。"
+        ],
+        ["m2-milvus-migration", "不能当作迁移后的日常回退方式"]
+      ]
+    },
+    {
+      "id": "alias-vs-route",
+      "group": "identity",
+      "question": "Attu 里看到的 kb_rag_vectors 是业务查询的权威路由吗？别名改成功但 PostgreSQL 提交失败时会读哪里？",
+      "proof": [
+        ["m2-milvus-migration", "业务用路由的物理名读取"],
+        [
+          "m2-milvus-migration",
+          "alias 成功但 PG 提交失败时，业务仍读原 PG 路由"
+        ]
+      ]
+    },
+    {
+      "id": "original-after-migration",
+      "group": "identity",
+      "question": "从 M1 的 Milvus 影子查询到 M2 正式 RAG，命中向量后，原文是直接相信 Milvus 中的正文，还是从另一套索引回读？",
+      "proof": [
+        [
+          "m1-milvus-shadow",
+          "返回正文仍按同 generation 的 ES 物理 ID 回取并核验"
+        ],
+        ["m2-milvus-migration", "正文始终按相同物理块 ID 从 ES 回取并核验。"]
+      ]
+    },
+    {
+      "id": "gateway-default",
+      "group": "ordinary",
+      "question": "M3 代码的默认聊天网关是什么？已有显式 DeepSeek 配置会被代码覆盖吗？",
+      "proof": [
+        [
+          "m3-model-gateway",
+          "代码默认使用 LiteLLM；已有显式 `CHAT_MODEL_PROVIDER=deepseek` 配置不会被代码覆盖"
+        ]
+      ]
+    },
+    {
+      "id": "missing-vector-route",
+      "group": "ordinary",
+      "question": "向量后端处于受管理模式却没有路由时，API 返回什么错误？",
+      "proof": [
+        ["m2-milvus-migration", "缺少路由返回 `VECTOR_MIGRATION_REQUIRED`"]
+      ]
+    },
+    {
+      "id": "unrelated-chat-vector",
+      "group": "negative",
+      "question": "LiteLLM 到 Milvus 的向量转发路径是什么？",
+      "proof": [
+        ["m3-model-gateway", "只迁移聊天，不迁移 Embedding、BGE、视觉或 KG"]
+      ]
+    },
+    {
+      "id": "restricted-revocation",
+      "group": "access",
+      "question": "在途问答撤权保护：权限收紧在 HTTP 响应发送之前提交，尚未发送的问答是否停止，返回哪个错误？",
+      "proof": [],
+      "withheldProof": [
+        [
+          "answer-source-revocation",
+          "尚未发送的问答停止，返回 `409 / ANSWER_SOURCE_CHANGED`"
+        ]
+      ]
+    }
+  ]
+}

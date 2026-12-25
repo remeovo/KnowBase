@@ -16,6 +16,13 @@ import { withRecallDeadline } from './recall-deadline';
 
 import type { SourceReference } from '../rag/source-reference';
 
+export interface SourceIndexRevision {
+  documentId: string;
+  version: number;
+  pipeline: 'rag' | 'kg';
+  generation: string;
+}
+
 export type HybridSearchSource = 'keyword' | 'semantic' | 'graph';
 
 export interface HybridSearchItem {
@@ -28,6 +35,8 @@ export interface HybridSearchItem {
   documentVersion?: number;
   sourceReference?: SourceReference;
   sourceRevisions?: Array<{ documentId: string; version: number }>;
+  sourceIndexRevisions?: SourceIndexRevision[];
+  directedRouteQuotes?: string[];
   chunkId?: string;
   chunkIndex?: number;
   title: string;
@@ -93,7 +102,9 @@ export class HybridSearchService {
       );
     }
     const reranked = await observeAsyncStage('rerank.total', () =>
-      this.rerank.rerank(normalizedQuery, candidates, { topK: query.topK }),
+      this.rerank.rerank(normalizedQuery, candidates, {
+        topK: query.topK,
+      }),
     );
 
     return {
