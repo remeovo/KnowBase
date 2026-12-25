@@ -122,18 +122,8 @@ function matchingSeeds() {
   ORDER BY matchRank, seed.id LIMIT 4`;
 }
 
-export async function readDeclaredNeighborhood(
-  driver: Driver,
-  query: string,
-  maxHops: number,
-  scope: { documentIds: string[]; generations: string[] },
-  timeoutMs = 900,
-): Promise<DeclaredNeighborhoodCandidate[]> {
-  const hops = Math.min(Math.max(Math.trunc(maxHops) || 1, 1), 3);
-  const session = driver.session({ defaultAccessMode: 'READ' });
-  try {
-    const result = await session.run(
-      `${matchingSeeds()}
+function neighborhoodQuery(hops: number) {
+  return `${matchingSeeds()}
        UNWIND $kinds AS kind
        CALL (seed, kind) {
          ${seedPaths(hops)}
@@ -147,7 +137,46 @@ export async function readDeclaredNeighborhood(
        WITH rank, hops, position, bucket[position] AS candidate
        ORDER BY rank, CASE WHEN position = 0 THEN 0 ELSE 1 END, hops, position LIMIT ${candidateLimit}
        RETURN candidate.fromId AS fromId, candidate.toId AS toId, candidate.kind AS kind, candidate.seedId AS seedId
-       ORDER BY rank, hops, fromId, toId, kind`,
+       ORDER BY rank, hops, fromId, toId, kind`;
+}
+
+export async function warmDeclaredNeighborhood(
+  driver: Driver,
+  deadline: number,
+): Promise<void> {
+  const session = driver.session({ defaultAccessMode: 'READ' });
+  try {
+    for (const hops of [2, 3, 1]) {
+      const timeout = Math.floor(deadline - performance.now());
+      if (timeout < 1) return;
+      await session.run(
+        `EXPLAIN ${neighborhoodQuery(hops)}`,
+        {
+          query: 'knowbase-plan-warmup',
+          documentIds: ['knowbase-plan-warmup'],
+          generations: ['knowbase-plan-warmup'],
+          kinds: DECLARED_ROUTE_KINDS,
+        },
+        { timeout },
+      );
+    }
+  } finally {
+    await session.close();
+  }
+}
+
+export async function readDeclaredNeighborhood(
+  driver: Driver,
+  query: string,
+  maxHops: number,
+  scope: { documentIds: string[]; generations: string[] },
+  timeoutMs = 900,
+): Promise<DeclaredNeighborhoodCandidate[]> {
+  const hops = Math.min(Math.max(Math.trunc(maxHops) || 1, 1), 3);
+  const session = driver.session({ defaultAccessMode: 'READ' });
+  try {
+    const result = await session.run(
+      neighborhoodQuery(hops),
       { ...scope, query, kinds: DECLARED_ROUTE_KINDS },
       { timeout: timeoutMs },
     );

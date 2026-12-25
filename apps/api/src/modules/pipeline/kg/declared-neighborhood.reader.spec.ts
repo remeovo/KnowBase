@@ -1,6 +1,9 @@
 import type { Driver } from 'neo4j-driver';
 import { expect, it, vi } from 'vitest';
-import { readDeclaredNeighborhood } from './declared-neighborhood.reader';
+import {
+  readDeclaredNeighborhood,
+  warmDeclaredNeighborhood,
+} from './declared-neighborhood.reader';
 
 const scope = { documentIds: ['visible'], generations: ['active'] };
 
@@ -71,4 +74,32 @@ it('propagates read failures after closing the session', async () => {
     readDeclaredNeighborhood(driver, 'relay', 3, scope),
   ).rejects.toThrow('database unavailable');
   expect(close).toHaveBeenCalledOnce();
+});
+
+it('warms the exact live query variants with read-only EXPLAIN and no source data', async () => {
+  const { driver, run, close } = fixture();
+  run.mockResolvedValue({ records: [] });
+  await warmDeclaredNeighborhood(driver, performance.now() + 6500);
+  expect(run).toHaveBeenCalledTimes(3);
+  expect(close).toHaveBeenCalledOnce();
+  const warmups = [...run.mock.calls];
+  for (const [index, hops] of [2, 3, 1].entries()) {
+    await readDeclaredNeighborhood(driver, 'relay', hops, scope);
+    const [liveStatement] = run.mock.lastCall!;
+    expect(warmups[index][0]).toBe(`EXPLAIN ${liveStatement}`);
+    expect(warmups[index][1].documentIds).toEqual(['knowbase-plan-warmup']);
+  }
+});
+
+it('stops warming after the startup deadline even when a query finishes late', async () => {
+  const { driver, run, close } = fixture();
+  vi.useFakeTimers({ toFake: ['performance'] });
+  try {
+    run.mockImplementation(async () => vi.advanceTimersByTime(10));
+    await warmDeclaredNeighborhood(driver, 10);
+    expect(run).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/auth.types';
 import { DocumentQueryService } from '../documents/document-query.service';
@@ -15,9 +15,11 @@ import { KnowledgeGraphQueryService } from './knowledge-graph-query.service';
 
 const reviewTimeoutMs = 1800;
 const proofReserveMs = 300;
+const startupWarmupMs = 6500;
 
 @Injectable()
-export class GraphDiscoveryService {
+export class GraphDiscoveryService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(GraphDiscoveryService.name);
   private readonly admission = new GraphReviewAdmission();
   private readonly counts = {
     reviewDeadline: 0,
@@ -37,16 +39,34 @@ export class GraphDiscoveryService {
     return { ...this.admission.snapshot(), ...this.counts };
   }
 
+  async onApplicationBootstrap() {
+    if (!this.enabled()) return;
+    const deadline = performance.now() + startupWarmupMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.graph.warmDeclaredNeighborhood(deadline),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(reject, startupWarmupMs);
+        }),
+      ]);
+    } catch {
+      this.logger.warn('Graph search plan warmup did not complete at startup');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private enabled() {
+    return (
+      this.config.get('GRAPH_DECLARED_ROUTE_LOOKUP_ENABLED', 'true') === 'true'
+    );
+  }
+
   async search(query: SearchGraphDto, user: AuthUser) {
     const related = this.legacy.search(query, user);
     const text = query.query.trim().toLowerCase();
-    if (
-      this.config.get('GRAPH_DECLARED_ROUTE_LOOKUP_ENABLED', 'true') !==
-        'true' ||
-      !text ||
-      text.length > 81
-    )
-      return related;
+    if (!this.enabled() || !text || text.length > 81) return related;
     const controller = new AbortController();
     const completed: GraphSearchPath[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;

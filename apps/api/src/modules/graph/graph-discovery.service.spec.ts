@@ -64,6 +64,7 @@ function fixture(enabled: boolean | null = true) {
   };
   const graph = {
     declaredNeighborhood: vi.fn().mockResolvedValue([candidate]),
+    warmDeclaredNeighborhood: vi.fn().mockResolvedValue(undefined),
   };
   const routes = { read: vi.fn().mockResolvedValue(route) };
   return {
@@ -94,6 +95,26 @@ it('enables graph discovery when the deployment has no explicit override', async
   vi.stubEnv('GRAPH_DECLARED_ROUTE_LOOKUP_ENABLED', undefined);
   const { service } = fixture(null);
   expect((await service.search(query, user)).items).toHaveLength(2);
+});
+
+it('warms enabled lookup before startup and skips warmup when rolled back', async () => {
+  const enabled = fixture();
+  const disabled = fixture(false);
+  await enabled.service.onApplicationBootstrap();
+  await disabled.service.onApplicationBootstrap();
+  expect(enabled.graph.warmDeclaredNeighborhood).toHaveBeenCalledOnce();
+  expect(disabled.graph.warmDeclaredNeighborhood).not.toHaveBeenCalled();
+});
+
+it('does not block startup on an unavailable graph', async () => {
+  vi.useFakeTimers();
+  const { service, graph } = fixture();
+  graph.warmDeclaredNeighborhood.mockImplementation(
+    () => new Promise(() => {}),
+  );
+  const startup = service.onApplicationBootstrap();
+  await vi.advanceTimersByTimeAsync(6500);
+  await expect(startup).resolves.toBeUndefined();
 });
 
 it('combines authorized reviewed paths and unchanged legacy results under one limit', async () => {
