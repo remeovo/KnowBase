@@ -138,4 +138,33 @@ async function asset(env, doc, contentId, label) {
   );
   return key;
 }
-module.exports = { fixture, upload, publish, remove, asset };
+async function findSource(actor, document, query) {
+  const { items } = await actor(
+    'POST',
+    '/search/hybrid',
+    { query, topK: 5 },
+    201,
+  );
+  const source = items.find((item) => item.documentId === document.id);
+  assert.equal(source?.sourceReference?.version, document.version);
+  return { documentId: document.id, reference: source.sourceReference };
+}
+
+async function readCitation(actor, { documentId, reference }, status = 200) {
+  return actor(
+    'GET',
+    `/documents/${documentId}/source?${new URLSearchParams(reference)}`,
+    undefined,
+    status,
+  );
+}
+
+module.exports = {
+  fixture,
+  upload,
+  publish,
+  remove,
+  asset,
+  findSource,
+  readCitation,
+};

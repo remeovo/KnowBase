@@ -14,7 +14,7 @@
 
 ## 升级与验收
 
-在 `026` 之后应用 [027 迁移](../deploy/postgres/migrations/027_github_markdown_source.sql)，再启动新版 API 和 Web。迁移增加组织来源和路径映射，以及文档源撤回状态。现有文档默认处于未撤回状态。
+已有 Wiki 数据库保留 `020`–`025`。按顺序应用文档换版 `026` 和 [GitHub 同步 027 迁移](../deploy/postgres/migrations/027_github_markdown_source.sql)，再启动新版 API 和 Web。迁移增加组织来源和路径映射，以及文档源撤回状态。现有文档默认处于未撤回状态。
 
 ```sh
 pnpm --filter @knowbase/api build
@@ -24,3 +24,5 @@ DELIVERY_TEST_PULL_POLICY=never node --test --test-concurrency=1 \
 ```
 
 集成场景通过 GitHub 测试夹具驱动提交变化，覆盖组织权限、重复同步、待审冲突、审批切换、源站故障、撤回后不再参与问答，以及原路径恢复后沿用文档 ID。
+
+联调用同一份差旅资料验证 GitHub 从 500 元改为 800 元。待审和索引构建期间，搜索、问答与 Wiki 原引用继续读取 500 元版本。三路索引切换后，问答引用 800 元版本，旧专题进入来源复核待办。当前来源失去访问权限后，读者的专题标题和正文不可见。

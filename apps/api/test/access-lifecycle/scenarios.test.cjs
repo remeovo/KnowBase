@@ -182,6 +182,7 @@ for (const suite of [
   'workspace-cases',
   'source-cases',
   'source-image-cases',
+  'wiki-topic-cases',
   'lifecycle-cases',
   'release-cases',
   'github-sync-cases',
