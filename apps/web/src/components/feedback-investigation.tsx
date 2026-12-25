@@ -289,7 +289,10 @@ export function FeedbackInvestigation({
         </>
       )}
       {item.regressionAddedAt && item.verifiedAt && (
-        <FeedbackRegressionExport item={item} />
+        <>
+          <FeedbackRegressionExport item={item} template="revision" />
+          <FeedbackRegressionExport item={item} template="permission" />
+        </>
       )}
       {failure && (
         <RequestFailure title="无法完成此次操作" failure={failure} />

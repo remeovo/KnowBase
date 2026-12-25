@@ -19,7 +19,10 @@ import {
   VerifyFeedbackDto,
 } from './answer-feedback.dto';
 import { AnswerFeedbackService } from './answer-feedback.service';
-import { RegressionCaseExportDto } from './regression-case-export.dto';
+import {
+  PermissionRegressionExportDto,
+  RegressionCaseExportDto,
+} from './regression-case-export.dto';
 import { RegressionCaseExportService } from './regression-case-export.service';
 
 @Controller('answer-feedback')
@@ -55,6 +58,15 @@ export class AnswerFeedbackController {
     @Body() input: RegressionCaseExportDto,
   ) {
     return this.regression.exportCase(id, input);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post(':id/permission-regression')
+  exportPermissionRegression(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: PermissionRegressionExportDto,
+  ) {
+    return this.regression.exportPermissionCases(id, input);
   }
 
   @Roles(UserRole.ADMIN)

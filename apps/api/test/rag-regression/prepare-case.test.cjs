@@ -97,3 +97,64 @@ test('rejects stale index evidence and leaves no proposed baseline after failure
   assert.equal(run('--case', input, '--output', output).status, 2);
   await assert.rejects(stat(output), { code: 'ENOENT' });
 });
+
+test('stages the three permission comparisons together and rejects a public document', async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), 'knowbase-permission-case-'),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, 'candidate.json');
+  const output = path.join(root, 'proposal');
+  const service = new RegressionCaseExportService({
+    find: async () => ({
+      regressionAddedAt: new Date(),
+      verifiedAt: new Date(),
+      revision: 3,
+      topK: 1,
+    }),
+  });
+  const bundle = await service.exportPermissionCases('fixture-id', {
+    ...example,
+    slug: 'team-limit',
+  });
+  await writeFile(input, JSON.stringify(bundle));
+  const prepared = run('--case', input, '--output', output);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  const report = JSON.parse(
+    await readFile(path.join(output, 'report.json'), 'utf8'),
+  );
+  assert.deepEqual(
+    report.candidates.map(({ result }) => result),
+    ['answered', 'insufficient', 'blocked'],
+  );
+  assert.deepEqual(report.candidates[0].selected, ['team-clause']);
+  assert.deepEqual(report.candidates[1].recalled, []);
+  assert.deepEqual(report.candidates[2].cited, []);
+  assert.deepEqual(report.candidates[2].selected, ['team-clause']);
+
+  const rejected = path.join(root, 'rejected');
+  await writeFile(
+    input,
+    JSON.stringify({ ...bundle, cases: bundle.cases.slice(0, 2) }),
+  );
+  assert.equal(run('--case', input, '--output', rejected).status, 2);
+  await assert.rejects(stat(rejected), { code: 'ENOENT' });
+
+  const withoutRevocation = structuredClone(bundle.cases[2]);
+  delete withoutRevocation.beforePublish;
+  const [publication] = await runCases([withoutRevocation]);
+  assert.equal(publication.passed, false);
+  assert.equal(publication.result, 'answered');
+
+  const tampered = JSON.parse(JSON.stringify(bundle));
+  for (const scenario of tampered.cases)
+    scenario.documents[0].visibility = 'PUBLIC';
+  await writeFile(input, JSON.stringify(tampered));
+  const failure = run('--case', input, '--output', rejected);
+  assert.equal(failure.status, 1, failure.stderr);
+  assert.match(
+    failure.stderr,
+    /feedback-team-limit-denied: access\/ineligible-evidence-returned\/team-clause/,
+  );
+  await assert.rejects(stat(rejected), { code: 'ENOENT' });
+});
