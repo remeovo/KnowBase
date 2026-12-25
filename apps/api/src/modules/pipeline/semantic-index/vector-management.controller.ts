@@ -1,9 +1,8 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { IsIn, Matches } from 'class-validator';
-import { Roles } from '../../common/auth/auth.decorators';
+import { SuperAdminGuard } from '../../common/auth/super-admin.guard';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../auth/auth.types';
-import { UserRole } from '../../users/entities/user.entity';
 import { VectorSwitchService } from './vector-switch.service';
 import { VectorRouteStore } from '../../indexing/vector-route.store';
 class SwitchVectorDto {
@@ -11,7 +10,7 @@ class SwitchVectorDto {
   @IsIn(['milvus', 'elasticsearch']) backend!: 'milvus' | 'elasticsearch';
 }
 @Controller('vector-backend')
-@Roles(UserRole.ADMIN)
+@UseGuards(SuperAdminGuard)
 export class VectorManagementController {
   constructor(
     private readonly switches: VectorSwitchService,

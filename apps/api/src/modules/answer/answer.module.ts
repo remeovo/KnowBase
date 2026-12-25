@@ -1,3 +1,4 @@
+import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { AnswerFeedbackModule } from '../answer-feedback/answer-feedback.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { IndexingModule } from '../indexing/indexing.module';
@@ -29,6 +30,7 @@ import { AnswerDirectedContextService } from './answer-directed-context.service'
 @Module({
   imports: [
     AnswerFeedbackModule,
+    WorkspacesModule,
     DocumentsModule,
     IndexingModule,
     SearchModule,

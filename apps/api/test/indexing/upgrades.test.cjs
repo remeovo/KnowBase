@@ -804,7 +804,11 @@ test('real management HTTP validates admin scope, pagination, commands and 202 s
   })(TestModule);
   const app = await NestFactory.create(TestModule, { logger: false });
   app.use((req, res, next) => {
-    req.user = { id: 'admin', role: req.headers['x-test-role'] };
+    req.user = {
+      id: 'admin',
+      role: req.headers['x-test-role'],
+      superAdmin: req.headers['x-test-role'] === 'ADMIN',
+    };
     next();
   });
   app.useGlobalGuards(new RolesGuard(new Reflector()));

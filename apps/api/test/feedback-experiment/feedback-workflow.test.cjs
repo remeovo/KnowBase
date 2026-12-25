@@ -21,7 +21,7 @@ before(
     await mkdir(directory, { recursive: true });
     await env.start(await mkdtemp(path.join(directory, 'workflow-')));
   },
-  { timeout: 150000 },
+  { timeout: Math.max(150000, env.startupWaitSeconds * 1000 + 60000) },
 );
 after(
   async () => {

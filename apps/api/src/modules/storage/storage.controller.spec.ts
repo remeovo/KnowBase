@@ -1,3 +1,4 @@
+import { LEGACY_WORKSPACE_ID } from '../workspaces/workspace-context';
 import { describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 import { StorageController } from './storage.controller';
@@ -85,7 +86,12 @@ it('issues object-scoped expiring tickets after checking access', async () => {
     expiresInSeconds: 300,
   });
   expect(jwt.signAsync).toHaveBeenCalledWith(
-    { sub: 'user', purpose: 'storage_object', key: 'key' },
+    {
+      sub: 'user',
+      purpose: 'storage_object',
+      key: 'key',
+      workspaceId: LEGACY_WORKSPACE_ID,
+    },
     { expiresIn: '5m' },
   );
   f.access.assertCanViewStorageKey.mockRejectedValueOnce(

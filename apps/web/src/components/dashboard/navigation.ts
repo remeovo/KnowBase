@@ -1,12 +1,15 @@
 import {
   BookOpen,
+  Building2,
   Files,
+  FileCheck2,
   House,
   Layers3,
   MessageSquareText,
   Network,
   Search,
   ShieldCheck,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -26,14 +29,33 @@ export const workspaceNavigation: DashboardNavigationItem[] = [
 export const adminNavigation: DashboardNavigationItem[] = [
   { to: '/answer-feedback', label: '问答反馈', icon: MessageSquareText },
   { to: '/review', label: '审核队列', icon: ShieldCheck },
+];
+export const evaluationNavigation: DashboardNavigationItem[] = [
+  { to: '/evaluation', label: '评测用例', icon: FileCheck2 },
+];
+export const organizationNavigation: DashboardNavigationItem[] = [
+  { to: '/organization', label: '成员与团队', icon: UsersRound },
+];
+export const platformNavigation: DashboardNavigationItem[] = [
+  { to: '/platform/organizations', label: '组织空间', icon: Building2 },
   { to: '/index-upgrades', label: '索引升级', icon: Layers3 },
 ];
-export function currentNavigation(path: string) {
+export function currentNavigation(
+  path: string,
+  canViewEvaluation: boolean,
+  canManageOrganization: boolean,
+  isPlatformAdmin: boolean,
+) {
   if (path.startsWith('/documents/'))
     return { label: '文档详情', icon: BookOpen };
   return (
-    [...workspaceNavigation, ...adminNavigation].find(
-      (item) => path === item.to || path.startsWith(`${item.to}/`),
-    ) ?? workspaceNavigation[0]
+    [
+      ...workspaceNavigation,
+      ...adminNavigation,
+      ...(canViewEvaluation ? evaluationNavigation : []),
+      ...(canManageOrganization ? organizationNavigation : []),
+      ...(isPlatformAdmin ? platformNavigation : []),
+    ].find((item) => path === item.to || path.startsWith(`${item.to}/`)) ??
+    workspaceNavigation[0]
   );
 }

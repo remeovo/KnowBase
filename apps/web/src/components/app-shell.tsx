@@ -1,14 +1,16 @@
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ToastHost } from '@/components/toast';
-import { authStorage } from '@/lib/api';
+import { authApi, authStorage, workspaceApi } from '@/lib/api';
 import { DashboardSidebar } from '@/components/dashboard/sidebar';
+import { ApiError } from '@/lib/api-error';
 import { DashboardTopbar } from '@/components/dashboard/topbar';
 
 // Adapted from the supplied dashboard-layout: separate sidebar and an inset,
 // framed workspace. Existing React Router routes continue to own navigation.
 export function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [user, setUser] = useState(authStorage.getUser);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -24,6 +26,54 @@ export function AppShell() {
     () => authStorage.subscribe(() => setUser(authStorage.getUser())),
     [],
   );
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    const refresh = () => {
+      const token = authStorage.getToken();
+      if (!token) return;
+      const selected = authStorage.getUser()?.workspace?.id;
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      const current = () =>
+        !controller.signal.aborted &&
+        authStorage.getToken() === token &&
+        authStorage.getUser()?.workspace?.id === selected;
+      void authApi.me(controller.signal).then(
+        (next) => {
+          if (current()) authStorage.set({ accessToken: token, user: next });
+        },
+        async (error: unknown) => {
+          if (
+            !current() ||
+            !(error instanceof ApiError) ||
+            error.status !== 403 ||
+            !selected
+          )
+            return;
+          // A revoked space is removed immediately, even if loading the fallback fails.
+          setUser(null);
+          try {
+            const spaces = await workspaceApi.list(controller.signal);
+            const personal = spaces.find(({ kind }) => kind === 'PERSONAL');
+            if (!personal || !current()) return;
+            const next = await authApi.me(controller.signal, personal.id);
+            if (!current()) return;
+            navigate('/dashboard', { replace: true });
+            authStorage.set({ accessToken: token, user: next });
+          } catch {
+            // Refresh on focus can retry while the revoked workspace stays hidden.
+          }
+        },
+      );
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener('focus', refresh);
+    };
+  }, [navigate]);
   useEffect(() => {
     setMobileOpen(false);
     scrollRef.current?.scrollTo?.({ top: 0 });
@@ -66,6 +116,16 @@ export function AppShell() {
         <div className="dashboard-frame flex min-h-0 flex-1 flex-col overflow-hidden border bg-background md:rounded-2xl">
           <DashboardTopbar
             mobileTriggerRef={mobileTriggerRef}
+            canViewEvaluation={Boolean(
+              user?.evaluationMaintainer ||
+              (user?.superAdmin && !user.workspace),
+            )}
+            canManageOrganization={Boolean(
+              (user?.workspace?.kind === 'ORGANIZATION' &&
+                user.role === 'ADMIN') ||
+              (user?.superAdmin && !user.workspace),
+            )}
+            isPlatformAdmin={user?.superAdmin === true}
             onOpenMobile={() => setMobileOpen(true)}
           />
           <div
@@ -77,8 +137,15 @@ export function AppShell() {
               tabIndex={-1}
               className="mx-auto min-h-[calc(100%-52px)] w-full max-w-[1440px] px-4 py-6 outline-none sm:px-6 md:px-7 md:py-8 xl:px-10"
             >
-              <div key={location.pathname} className="page-enter">
-                <Outlet />
+              <div
+                key={`${user?.workspace?.id}:${location.pathname}`}
+                className="page-enter"
+              >
+                {user || !authStorage.getToken() ? (
+                  <Outlet context={user} />
+                ) : (
+                  <p role="status">正在恢复工作空间…</p>
+                )}
               </div>
             </main>
             <footer className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 pb-5 pt-3 text-[10px] text-muted-foreground sm:px-6 md:px-7 xl:px-10">

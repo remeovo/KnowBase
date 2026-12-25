@@ -28,8 +28,19 @@ export class User {
   @Column({ name: 'password_hash', type: 'varchar', length: 255 })
   passwordHash!: string;
 
-  @Column({ type: 'enum', enum: UserRole, enumName: 'kh_user_role_enum', default: UserRole.MEMBER })
+  @Column({
+    type: 'enum',
+    enum: UserRole,
+    enumName: 'kh_user_role_enum',
+    default: UserRole.MEMBER,
+  })
   role!: UserRole;
+
+  @Column({ name: 'super_admin', type: 'boolean', default: false })
+  superAdmin!: boolean;
+
+  @Column({ name: 'evaluation_maintainer', type: 'boolean', default: false })
+  evaluationMaintainer!: boolean;
 
   @Column({ name: 'team', type: 'varchar', length: 128, nullable: true })
   team!: string | null;

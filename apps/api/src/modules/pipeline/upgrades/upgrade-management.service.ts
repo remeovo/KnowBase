@@ -1,6 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { AuthUser } from '../../auth/auth.types';
-import { UserRole } from '../../users/entities/user.entity';
 import { UpgradePlanStore } from './upgrade-plan.store';
 import { UpgradePreviewService, UpgradeScope } from './upgrade-preview.service';
 import {
@@ -15,7 +14,7 @@ export class UpgradeManagementService {
     private readonly commands: UpgradeCommandService,
   ) {}
   private authorize(user: AuthUser) {
-    if (user.role !== UserRole.ADMIN)
+    if (user.superAdmin !== true)
       throw new ForbiddenException('UPGRADE_ADMIN_REQUIRED');
   }
   create(user: AuthUser, scope: UpgradeScope) {

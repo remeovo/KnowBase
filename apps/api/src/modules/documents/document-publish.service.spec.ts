@@ -42,7 +42,7 @@ function fixture(overrides = {}) {
       tasks.push('search', 'rag', 'kg');
     }),
   };
-  const access = { assertCanReview: vi.fn() };
+  const access = { assertCanReview: vi.fn(), assertInWorkspace: vi.fn() };
   const service = new DocumentPublishService(
     dataSource as any,
     publisher as any,

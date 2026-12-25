@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthUser } from '../auth/auth.types';
-import { User } from './entities/user.entity';
+import { User, UserRole } from './entities/user.entity';
 
 @Injectable()
 export class UserService {
@@ -26,6 +26,8 @@ export class UserService {
       displayName: user.displayName,
       role: user.role,
       team: user.team,
+      superAdmin: user.role === UserRole.ADMIN && user.superAdmin === true,
+      evaluationMaintainer: user.evaluationMaintainer === true,
     };
   }
 }

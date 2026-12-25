@@ -1,3 +1,4 @@
+import { LEGACY_WORKSPACE_ID } from '../workspaces/workspace-context';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash } from 'node:crypto';
@@ -10,6 +11,7 @@ interface Receipt {
   sub: string;
   purpose: string;
   requestId: string;
+  workspaceId: string;
   questionHash: string;
   topK: number;
   issuedAtMs: number;
@@ -29,6 +31,7 @@ export class AnswerFeedbackReceiptService {
     requestId: string,
     topK: number,
     result: AnswerResult,
+    workspaceId = LEGACY_WORKSPACE_ID,
   ): string {
     const sources = result.citations.flatMap(
       ({ sourceId, documentId, sourceReference, sourceType }) =>
@@ -41,6 +44,7 @@ export class AnswerFeedbackReceiptService {
         sub: userId,
         purpose,
         requestId,
+        workspaceId,
         questionHash: hashQuestion(result.question),
         topK,
         issuedAtMs: Date.now(),
@@ -50,7 +54,12 @@ export class AnswerFeedbackReceiptService {
     );
   }
 
-  read(token: string, userId: string, question: string): Receipt {
+  read(
+    token: string,
+    userId: string,
+    question: string,
+    workspaceId = LEGACY_WORKSPACE_ID,
+  ): Receipt {
     let receipt: Receipt | undefined;
     try {
       receipt = this.jwt.verify<Receipt>(token);
@@ -63,6 +72,7 @@ export class AnswerFeedbackReceiptService {
       !receipt ||
       receipt.purpose !== purpose ||
       receipt.sub !== userId ||
+      receipt.workspaceId !== workspaceId ||
       receipt.questionHash !== hashQuestion(question)
     )
       throw new BadRequestException(

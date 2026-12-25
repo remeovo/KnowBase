@@ -1,3 +1,4 @@
+import { LEGACY_WORKSPACE_ID } from '../../workspaces/workspace-context';
 import {
   Column,
   CreateDateColumn,
@@ -23,6 +24,9 @@ export enum DocumentParseStatus {
 export class Document {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ name: 'workspace_id', type: 'uuid', default: LEGACY_WORKSPACE_ID })
+  workspaceId?: string;
 
   @Column({ length: 255 })
   title!: string;

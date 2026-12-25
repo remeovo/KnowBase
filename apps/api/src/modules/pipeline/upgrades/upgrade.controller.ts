@@ -8,11 +8,11 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { Roles } from '../../common/auth/auth.decorators';
+import { SuperAdminGuard } from '../../common/auth/super-admin.guard';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../auth/auth.types';
-import { UserRole } from '../../users/entities/user.entity';
 import { CreateUpgradeDto, UpgradePageDto } from './upgrade.dto';
 import { UpgradeManagementService } from './upgrade-management.service';
 import { UpgradeAction } from './upgrade-command.service';
@@ -24,7 +24,7 @@ const ACTIONS = {
   retry: 'retry',
 };
 @Controller('index-upgrades')
-@Roles(UserRole.ADMIN)
+@UseGuards(SuperAdminGuard)
 export class UpgradeController {
   constructor(private readonly management: UpgradeManagementService) {}
   @Post() create(

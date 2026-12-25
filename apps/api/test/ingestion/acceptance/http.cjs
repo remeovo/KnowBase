@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
-function httpClient(baseUrl, token, events) {
-  return async (method, route, data, expected = 200) => {
+function httpClient(baseUrl, token, events, workspace) {
+  const request = async (method, route, data, expected = 200) => {
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    if (workspace) headers['X-Workspace-Id'] = workspace;
     const multipart = data instanceof FormData;
     if (data !== undefined && !multipart)
       headers['Content-Type'] = 'application/json';
@@ -35,5 +36,8 @@ function httpClient(baseUrl, token, events) {
     );
     return body;
   };
+  return Object.assign(request, {
+    inWorkspace: (id) => httpClient(baseUrl, token, events, id),
+  });
 }
 module.exports = { httpClient };

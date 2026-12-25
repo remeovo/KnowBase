@@ -14,6 +14,7 @@ import {
   DocumentStatus,
 } from '../documents/entities/document.entity';
 import { User, UserRole } from '../users/entities/user.entity';
+import type { WorkspaceContext } from '../workspaces/workspace-context';
 
 function fixture() {
   const user = {
@@ -39,9 +40,19 @@ function fixture() {
     manager,
     transaction: vi.fn().mockImplementation((work) => work(manager)),
   };
+  const workspace: WorkspaceContext = {
+    id: 'organization',
+    name: 'Organization',
+    kind: 'ORGANIZATION',
+    role: UserRole.MEMBER,
+    team: null,
+    evaluationMaintainer: false,
+  };
+  const workspaces = { find: vi.fn().mockResolvedValue(workspace) };
   const store = new AnswerSourceAccessStore(
     source as any,
     new DocumentAccessService({} as any),
+    workspaces as any,
   );
   return {
     user,
@@ -49,6 +60,8 @@ function fixture() {
     manager,
     source,
     store,
+    workspace,
+    workspaces,
     revisions: [{ documentId: 'doc', version: 1 }],
   };
 }
@@ -138,6 +151,36 @@ describe('answer source authorization store', () => {
     await f.store.publish([], undefined, send);
     expect(send).toHaveBeenCalledOnce();
     expect(f.source.transaction).not.toHaveBeenCalled();
+    expect(f.manager.find).not.toHaveBeenCalled();
+  });
+
+  it('publishes a no-context response for a current workspace member', async () => {
+    const f = fixture();
+    const actor = { ...f.user, workspace: f.workspace };
+    const send = vi.fn();
+    await f.store.validate([], actor);
+    await f.store.publish([], actor, send);
+    expect(f.workspaces.find.mock.calls).toEqual([
+      [actor.id, f.workspace.id, f.manager, false],
+      [actor.id, f.workspace.id, f.manager, true],
+    ]);
+    expect(send).toHaveBeenCalledOnce();
+    expect(f.manager.find).not.toHaveBeenCalled();
+  });
+
+  it('withholds even a no-context response after workspace membership is removed', async () => {
+    const f = fixture();
+    const actor = { ...f.user, workspace: f.workspace };
+    const send = vi.fn();
+    await f.store.validate([], actor);
+    f.workspaces.find.mockResolvedValue(undefined);
+    await expect(f.store.publish([], actor, send)).rejects.toMatchObject({
+      code: 'ANSWER_SOURCE_CHANGED',
+    });
+    await expect(f.store.validate([], actor)).rejects.toMatchObject({
+      code: 'ANSWER_SOURCE_CHANGED',
+    });
+    expect(send).not.toHaveBeenCalled();
     expect(f.manager.find).not.toHaveBeenCalled();
   });
 

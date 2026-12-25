@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { AuthUser } from '../auth/auth.types';
 import { DocumentAccessService } from '../authorization/document-access.service';
@@ -6,6 +6,8 @@ import {
   Document,
   DocumentStatus,
 } from '../documents/entities/document.entity';
+import { WorkspaceAccessStore } from '../workspaces/workspace-access.store';
+import { withWorkspace } from '../workspaces/workspace-context';
 import { User } from '../users/entities/user.entity';
 import { AnswerFailure } from './answer-failure';
 import type { SourceIndexRevision } from '../search/hybrid-search.service';
@@ -21,13 +23,14 @@ export class AnswerSourceAccessStore {
   constructor(
     private readonly source: DataSource,
     private readonly access: DocumentAccessService,
+    @Optional() private readonly workspaces?: WorkspaceAccessStore,
   ) {}
 
   async validate(
     revisions: AnswerSourceRevision[],
     user?: AuthUser,
   ): Promise<void> {
-    if (!revisions.length) return;
+    if (!revisions.length && !user?.workspace) return;
     await this.check(this.source.manager, revisions, user, false);
   }
 
@@ -36,7 +39,7 @@ export class AnswerSourceAccessStore {
     user: AuthUser | undefined,
     send: () => void,
   ): Promise<void> {
-    if (!revisions.length) {
+    if (!revisions.length && !user?.workspace) {
       send();
       return;
     }
@@ -67,6 +70,18 @@ export class AnswerSourceAccessStore {
       ...(lock ? { lock: { mode: 'pessimistic_read' as const } } : {}),
     });
     if (!currentUser?.active) throw changed();
+    let actor: AuthUser = currentUser;
+    if (user.workspace) {
+      const membership = await this.workspaces?.find(
+        user.id,
+        user.workspace.id,
+        manager,
+        lock,
+      );
+      if (!membership) throw changed();
+      actor = withWorkspace(actor, membership);
+    }
+    if (!revisions.length) return;
     const documents = await manager.find(Document, {
       where: { id: In(revisions.map((item) => item.documentId)) },
       order: { id: 'ASC' },
@@ -79,7 +94,7 @@ export class AnswerSourceAccessStore {
         !document ||
         document.status !== DocumentStatus.PUBLISHED ||
         document.version !== revision.version ||
-        !this.access.canView(document, currentUser)
+        !this.access.canView(document, actor)
       )
         throw changed();
     }

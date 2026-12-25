@@ -1,3 +1,7 @@
+import {
+  LEGACY_WORKSPACE_ID,
+  workspaceId,
+} from '../workspaces/workspace-context';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import type { DocumentContentDocument } from '../documents/schemas/document-content.schema';
@@ -33,6 +37,8 @@ export class DocumentAccessService {
   ) {}
 
   canView(document: Document, user: AuthUser): boolean {
+    if ((document.workspaceId ?? LEGACY_WORKSPACE_ID) !== workspaceId(user))
+      return false;
     if (user.role === 'ADMIN') return true;
     if (document.status !== DocumentStatus.PUBLISHED) {
       return document.uploaderId === user.id;
@@ -59,11 +65,19 @@ export class DocumentAccessService {
   }
 
   assertCanEdit(document: Document, user: AuthUser): void {
+    this.assertInWorkspace(document, user);
     if (user.role !== 'ADMIN' && document.uploaderId !== user.id) {
       throw new ForbiddenException(
         'only the uploader or an admin can edit this document',
       );
     }
+  }
+
+  assertInWorkspace(document: Document, user: AuthUser): void {
+    if ((document.workspaceId ?? LEGACY_WORKSPACE_ID) !== workspaceId(user))
+      throw new ForbiddenException(
+        'document is not accessible in this workspace',
+      );
   }
 
   assertCanReview(user: AuthUser): void {
@@ -106,6 +120,9 @@ export class DocumentAccessService {
     user: AuthUser,
     alias = 'document',
   ): void {
+    builder.andWhere(`${alias}.workspace_id = :accessWorkspaceId`, {
+      accessWorkspaceId: workspaceId(user),
+    });
     if (user.role === 'ADMIN') return;
 
     builder.andWhere(

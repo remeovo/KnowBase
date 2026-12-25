@@ -74,6 +74,16 @@ class AcceptanceEnvironment extends DeliveryTestEnvironment {
           username === 'acceptance-outsider' ? 'other' : 'quality',
         ],
       );
+    await this.source.query(`
+      INSERT INTO kh_workspace_team (workspace_id, name)
+      SELECT '00000000-0000-4000-8000-000000000001', team FROM kh_user WHERE team IS NOT NULL
+      ON CONFLICT DO NOTHING`);
+    await this.source.query(`
+      INSERT INTO kh_workspace_member (workspace_id, user_id, role, team)
+      SELECT '00000000-0000-4000-8000-000000000001', id, role, team FROM kh_user`);
+    await this.source.query(
+      "UPDATE kh_user SET super_admin = TRUE WHERE username = 'acceptance-admin'",
+    );
     const apiPort = await freePort();
     this.baseUrl = `http://127.0.0.1:${apiPort}`;
     this.log = createWriteStream(path.join(output, 'api.log'));

@@ -1,3 +1,4 @@
+import { workspaceId } from '../workspaces/workspace-context';
 import {
   BadRequestException,
   ConflictException,
@@ -13,10 +14,7 @@ import {
   FeedbackAnswerDto,
   VerifyFeedbackDto,
 } from './answer-feedback.dto';
-import {
-  FeedbackCategory,
-  type FeedbackStatus,
-} from './answer-feedback.types';
+import { FeedbackCategory, type FeedbackStatus } from './answer-feedback.types';
 
 @Injectable()
 export class AnswerFeedbackService {
@@ -30,6 +28,7 @@ export class AnswerFeedbackService {
       input.receipt,
       user.id,
       input.question,
+      workspaceId(user),
     );
     const sourceId = input.sourceId ?? '';
     if (
@@ -43,6 +42,7 @@ export class AnswerFeedbackService {
     const result = await this.store.create({
       requestId: receipt.requestId,
       reporterId: user.id,
+      workspaceId: workspaceId(user),
       sourceId,
       category: input.category,
       question: input.question.trim(),
@@ -59,10 +59,12 @@ export class AnswerFeedbackService {
       input.receipt,
       user.id,
       input.question,
+      workspaceId(user),
     );
     const result = await this.store.create({
       requestId: receipt.requestId,
       reporterId: user.id,
+      workspaceId: workspaceId(user),
       sourceId: '',
       category: FeedbackCategory.AnswerWrong,
       question: input.question.trim(),
@@ -76,12 +78,13 @@ export class AnswerFeedbackService {
     return result;
   }
 
-  page(offset: number, status?: FeedbackStatus) {
-    return this.store.page(offset, status);
+  page(user: AuthUser, offset: number, status?: FeedbackStatus) {
+    return this.store.page(workspaceId(user), offset, status);
   }
 
-  async diagnose(id: string, input: DiagnoseFeedbackDto) {
+  async diagnose(id: string, user: AuthUser, input: DiagnoseFeedbackDto) {
     const result = await this.store.diagnose(
+      workspaceId(user),
       id,
       input.revision,
       input.cause,
@@ -97,20 +100,19 @@ export class AnswerFeedbackService {
   }
 
   async verify(id: string, user: AuthUser, input: VerifyFeedbackDto) {
-    const item = await this.store.find(id);
+    const item = await this.store.find(workspaceId(user), id);
     if (!item) throw new NotFoundException('Feedback case not found');
     if (
       !item.diagnosedAt ||
       item.verifiedAt ||
       item.revision !== input.revision
     )
-      throw new ConflictException(
-        'Feedback requires an up-to-date diagnosis',
-      );
+      throw new ConflictException('Feedback requires an up-to-date diagnosis');
     const receipt = this.receipts.read(
       input.receipt,
       user.id,
       item.question,
+      workspaceId(user),
     );
     if (
       receipt.topK !== item.topK ||
@@ -120,11 +122,16 @@ export class AnswerFeedbackService {
       throw new BadRequestException(
         'Recheck must be run after diagnosis with the original question and Top K',
       );
-    const result = await this.store.verify(id, input.revision, {
-      requestId: receipt.requestId,
-      sources: receipt.sources,
-      note: input.note.trim(),
-    });
+    const result = await this.store.verify(
+      workspaceId(user),
+      id,
+      input.revision,
+      {
+        requestId: receipt.requestId,
+        sources: receipt.sources,
+        note: input.note.trim(),
+      },
+    );
     if (!result)
       throw new ConflictException('Feedback case changed during recheck');
     return result;

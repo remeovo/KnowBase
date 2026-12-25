@@ -126,3 +126,37 @@ it('rejects an issued object ticket for an administrator still using the histori
   );
   expect(f.request.user).toBeUndefined();
 });
+
+it('resolves workspace access before applying an organization role', async () => {
+  const f = fixture(false, '', undefined);
+  f.jwt.verifyAsync.mockResolvedValue({ sub: 'user' } as any);
+  const id = '00000000-0000-4000-8000-000000000002';
+  const find = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({
+    id,
+    kind: 'ORGANIZATION',
+    role: 'MEMBER',
+    team: 'ops',
+  });
+  const workspaces = { find, ensurePersonal: vi.fn() };
+  const guard = new AuthGuard(
+    f.reflector as any,
+    f.jwt as any,
+    f.users as any,
+    workspaces as any,
+  );
+  (f.request.headers as any)['x-workspace-id'] = id;
+  await expect(guard.canActivate(f.context as any)).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(workspaces.ensurePersonal).not.toHaveBeenCalled();
+  await expect(guard.canActivate(f.context as any)).resolves.toBe(true);
+  expect(f.request.user).toMatchObject({
+    role: 'MEMBER',
+    team: 'ops',
+    workspace: { id },
+  });
+  (f.request.headers as any)['x-workspace-id'] = 'malformed';
+  await expect(guard.canActivate(f.context as any)).rejects.toMatchObject({
+    status: 400,
+  });
+});

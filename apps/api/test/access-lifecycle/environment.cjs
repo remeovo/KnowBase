@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   ResilienceEnvironment,
@@ -21,6 +22,11 @@ class LifecycleEnvironment extends ResilienceEnvironment {
   };
   constructor() {
     super();
+    if (process.env.INDEX_TEST_STARTUP_SECONDS) {
+      const seconds = Number(process.env.INDEX_TEST_STARTUP_SECONDS);
+      assert.ok(Number.isInteger(seconds) && seconds >= 90 && seconds <= 300);
+      this.startupWaitSeconds = seconds;
+    }
     if (process.env.LIFECYCLE_VECTOR_BACKEND === 'milvus') {
       this.composeFiles.push('docker-compose.milvus.yml');
       this.applicationEnvironment.RAG_VECTOR_BACKEND = 'milvus';

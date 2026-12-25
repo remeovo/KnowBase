@@ -8,12 +8,22 @@ import { requestJson } from './http-request';
  *
  */
 
+export interface Workspace {
+  id: string;
+  name: string;
+  kind: 'PERSONAL' | 'ORGANIZATION';
+  role: 'ADMIN' | 'MEMBER';
+}
+
 export interface AuthUser {
   id: string;
   username: string;
   displayName: string;
   role: 'ADMIN' | 'MEMBER';
   team: string | null;
+  superAdmin?: boolean;
+  evaluationMaintainer?: boolean;
+  workspace?: Workspace;
 }
 
 const AUTH_TOKEN_KEY = 'knowbase-access-token';
@@ -407,14 +417,24 @@ export interface SemanticSearchResult {
 
 const BASE = '/api/v1';
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = authStorage.getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  const workspace = authStorage.getUser()?.workspace?.id;
+  if (
+    workspace &&
+    !headers.has('X-Workspace-Id') &&
+    path !== '/auth/login' &&
+    !path.startsWith('/workspaces')
+  )
+    headers.set('X-Workspace-Id', workspace);
   return requestJson<T>(
     `${BASE}${path}`,
-    { ...init, headers },
-    authStorage.clear,
+    { cache: 'no-store', ...init, headers },
+    () => {
+      if (authStorage.getToken() === token) authStorage.clear();
+    },
   );
 }
 
@@ -647,11 +667,134 @@ export const authApi = {
     authStorage.set(auth);
     return auth;
   },
-  me() {
-    return request<AuthUser>('/auth/me');
+  me(signal?: AbortSignal, workspace?: string) {
+    return request<AuthUser>('/auth/me', {
+      signal,
+      cache: 'no-store',
+      headers: workspace ? { 'X-Workspace-Id': workspace } : undefined,
+    });
   },
   logout() {
     authStorage.clear();
+  },
+};
+
+export const workspaceApi = {
+  list(signal?: AbortSignal) {
+    return request<Workspace[]>('/workspaces', { signal, cache: 'no-store' });
+  },
+  organizations(signal?: AbortSignal) {
+    return request<{ id: string; name: string }[]>(
+      '/workspaces/organizations',
+      { signal, cache: 'no-store' },
+    );
+  },
+  createOrganization(name: string, administrator: string) {
+    return request<{ id: string; name: string }>('/workspaces/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, administrator }),
+    });
+  },
+};
+
+export interface EvaluationFileSummary {
+  name: string;
+  editable: boolean;
+}
+
+export interface EvaluationFile extends EvaluationFileSummary {
+  content: string;
+  revision: number;
+  updatedAt: string | null;
+}
+
+export const evaluationApi = {
+  files(signal: AbortSignal) {
+    return request<EvaluationFileSummary[]>('/evaluation/files', { signal });
+  },
+  read(name: string, signal: AbortSignal) {
+    return request<EvaluationFile>(
+      `/evaluation/files/${encodeURIComponent(name)}`,
+      { signal },
+    );
+  },
+  save(name: string, revision: number, content: string) {
+    return request<EvaluationFile>(
+      `/evaluation/files/${encodeURIComponent(name)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision, content }),
+      },
+    );
+  },
+};
+
+export interface OrganizationMember extends AuthUser {
+  active: boolean;
+  superAdmin: boolean;
+  evaluationMaintainer: boolean;
+}
+
+export interface OrganizationTeam {
+  name: string;
+}
+
+export type MemberAccessChanges = Partial<
+  Pick<OrganizationMember, 'role' | 'team' | 'evaluationMaintainer'>
+>;
+
+type NewMember = Pick<
+  OrganizationMember,
+  'username' | 'displayName' | 'role'
+> & {
+  team?: string;
+  password: string;
+};
+
+export const organizationApi = {
+  teams(signal: AbortSignal) {
+    return request<OrganizationTeam[]>('/organization/teams', { signal });
+  },
+  members(signal: AbortSignal) {
+    return request<OrganizationMember[]>('/organization/members', { signal });
+  },
+  createTeam(name: string) {
+    return request<OrganizationTeam>('/organization/teams', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+  },
+  updateMember(id: string, changes: MemberAccessChanges) {
+    return request<OrganizationMember>(
+      `/organization/members/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      },
+    );
+  },
+  addMember(username: string) {
+    return request<OrganizationMember>('/organization/members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username }),
+    });
+  },
+  removeMember(id: string) {
+    return request<void>(`/organization/members/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+  createMember(input: NewMember) {
+    return request<Pick<OrganizationMember, 'id'>>('/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
   },
 };
 
