@@ -411,6 +411,35 @@ test('exports a verified synthetic case and reopens the ticket when the reporter
   assert.ok(!JSON.stringify(exported).includes(answer.question));
   assert.ok(!JSON.stringify(exported).includes(id));
 
+  const permissionUrl = `${api}/${id}/permission-regression`;
+  const permissionInput = {
+    revision: verified.revision,
+    slug: 'team-shipping-limit',
+    question: input.question,
+    currentExcerpt: input.currentExcerpt,
+    quote: input.quote,
+    expectedAnswer: input.expectedAnswer,
+  };
+  await reader('POST', permissionUrl, permissionInput, 403);
+  await admin(
+    'POST',
+    permissionUrl,
+    { ...permissionInput, quote: '不存在的原句' },
+    400,
+  );
+  const permission = await admin(
+    'POST',
+    permissionUrl,
+    permissionInput,
+    201,
+  );
+  assert.deepEqual(
+    permission.cases.map(({ expected }) => expected.result),
+    ['answered', 'insufficient', 'blocked'],
+  );
+  assert.ok(!JSON.stringify(permission).includes(answer.question));
+  assert.ok(!JSON.stringify(permission).includes(id));
+
   const feedback = {
     ...request,
     category: 'missing_material',
@@ -438,6 +467,7 @@ test('exports a verified synthetic case and reopens the ticket when the reporter
   ])
     assert.equal(reopened[key], null, key);
   await admin('POST', exportUrl, exportInput, 409);
+  await admin('POST', permissionUrl, permissionInput, 409);
   await admin(
     'POST',
     `${api}/${id}/diagnosis`,

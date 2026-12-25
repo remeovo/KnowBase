@@ -5,29 +5,48 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AnswerFeedbackStore } from './answer-feedback.store';
-import type { RegressionCaseExportDto } from './regression-case-export.dto';
+import type {
+  PermissionRegressionExportDto,
+  RegressionCaseExportDto,
+} from './regression-case-export.dto';
+import { permissionRegressionBundle } from './permission-regression-fixture';
 
 @Injectable()
 export class RegressionCaseExportService {
   constructor(private readonly store: AnswerFeedbackStore) {}
 
-  async exportCase(id: string, input: RegressionCaseExportDto) {
+  private async verifiedTopK(id: string, revision: number) {
     const item = await this.store.find(id);
     if (!item) throw new NotFoundException('Feedback case not found');
     if (
       !item.regressionAddedAt ||
       !item.verifiedAt ||
-      item.revision !== input.revision
+      item.revision !== revision
     )
       throw new ConflictException(
         'A current verified regression case is required',
       );
+    return item.topK;
+  }
+
+  async exportPermissionCases(
+    id: string,
+    input: PermissionRegressionExportDto,
+  ) {
+    const topK = await this.verifiedTopK(id, input.revision);
+    this.checkQuote(input);
+    return permissionRegressionBundle(input, topK);
+  }
+
+  async exportCase(id: string, input: RegressionCaseExportDto) {
+    const topK = await this.verifiedTopK(id, input.revision);
+    this.checkQuote(input);
 
     // Use the administrator's synthetic excerpts and neutral fixture identifiers.
     const previous = input.previousExcerpt.trim();
     const current = input.currentExcerpt.trim();
     const quote = input.quote.trim();
-    if (!current.includes(quote) || previous.includes(quote))
+    if (previous.includes(quote))
       throw new BadRequestException(
         'The quote must appear only in the current excerpt',
       );
@@ -43,7 +62,7 @@ export class RegressionCaseExportService {
       id: `feedback-${input.slug}`,
       derivedFrom: 'verified-feedback-template',
       question: input.question.trim(),
-      topK: item.topK,
+      topK,
       actor: { team },
       documents: [
         { id: documentId, version: 2, visibility: input.visibility, team },
@@ -74,5 +93,12 @@ export class RegressionCaseExportService {
         excluded: ['stale-clause'],
       },
     };
+  }
+
+  private checkQuote(input: PermissionRegressionExportDto) {
+    if (!input.currentExcerpt.trim().includes(input.quote.trim()))
+      throw new BadRequestException(
+        'The quote must appear in the current excerpt',
+      );
   }
 }

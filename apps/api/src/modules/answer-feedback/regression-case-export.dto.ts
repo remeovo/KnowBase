@@ -7,7 +7,7 @@ import {
   Min,
 } from 'class-validator';
 
-export class RegressionCaseExportDto {
+class RegressionExportEvidenceDto {
   @IsInt()
   @Min(1)
   revision!: number;
@@ -24,11 +24,6 @@ export class RegressionCaseExportDto {
   @IsString()
   @MaxLength(1500)
   @Matches(/\S/)
-  previousExcerpt!: string;
-
-  @IsString()
-  @MaxLength(1500)
-  @Matches(/\S/)
   currentExcerpt!: string;
 
   @IsString()
@@ -40,7 +35,16 @@ export class RegressionCaseExportDto {
   @MaxLength(600)
   @Matches(/\S/)
   expectedAnswer!: string;
+}
+
+export class RegressionCaseExportDto extends RegressionExportEvidenceDto {
+  @IsString()
+  @MaxLength(1500)
+  @Matches(/\S/)
+  previousExcerpt!: string;
 
   @IsIn(['PUBLIC', 'TEAM'])
   visibility!: 'PUBLIC' | 'TEAM';
 }
+
+export class PermissionRegressionExportDto extends RegressionExportEvidenceDto {}

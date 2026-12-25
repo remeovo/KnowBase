@@ -44,9 +44,10 @@ node apps/api/test/rag-regression/run.cjs \
 
 ## 从已复验工单入库
 
-1. 在「问答反馈 → 回归用例」打开一条已复验工单，展开「生成换版回归用例」。填写虚构的问题、新旧证据、预期结论和引用，选择公开或同团队可见。旧片段在两路检索中分数更高，预期断言要求它被过滤，并使用新版原句。当前模板覆盖旧版本误召回。已入库的 `feedback-warehouse-freezer-temperature` 用虚构冷冻货架制度验证旧版过滤。
-2. 下载 JSON 后执行下列命令。工具用现有规则回放新用例和整套基线，发现重复编号、格式有误、用例失败或旧基线退化时返回非零状态。全部通过后生成待审阅的 `cases.json`、`baseline.json` 和 `report.json`。
-3. 审阅脱敏文本、预期断言和报告后，将生成的 `cases.json` 与 `baseline.json` 一起放到 `benchmarks/knowbase-rag-regression-v1/`，随 PR 审核。GitHub Actions 使用提交后的数据集执行门禁。
+1. 在「问答反馈 → 回归用例」打开一条已复验工单，展开「生成换版回归用例」。填写虚构的问题、新旧证据、预期结论和引用，选择公开或同团队可见。旧片段在两路检索中分数更高，预期断言要求它被过滤，并使用新版原句。换版模板覆盖旧版本误召回。已入库的 `feedback-warehouse-freezer-temperature` 用虚构冷冻货架制度验证旧版过滤。
+2. 权限问题使用「生成权限回归用例」。同一个问题和同一段团队资料生成三个用例：同组成员应看到证据并回答，外组成员的候选池中不得出现该片段，同组成员生成回答后若文档改为私有则必须在发布阶段拦截。
+3. 下载 JSON 后执行下列命令。工具回放新用例和整套基线，发现重复编号、权限组缺项、格式有误、用例失败或旧基线退化时返回非零状态。全部通过后生成待审阅的 `cases.json`、`baseline.json` 和 `report.json`。
+4. 审阅脱敏文本、预期断言和报告后，将生成的 `cases.json` 与 `baseline.json` 一起放到 `benchmarks/knowbase-rag-regression-v1/`，随 PR 审核。GitHub Actions 使用提交后的数据集执行门禁。
 
 ```sh
 pnpm --filter @knowbase/api build
@@ -54,3 +55,5 @@ node apps/api/test/rag-regression/prepare-case.cjs \
   --case /path/to/feedback-policy-revision.json \
   --output reports/rag-regression/proposed-policy-revision
 ```
+
+权限模板使用相同的入库命令，将 `--case` 指向下载的 `feedback-*-permissions.json`。三条权限对照须一起通过后才生成入库文件。

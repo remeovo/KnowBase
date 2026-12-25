@@ -26,6 +26,7 @@ vi.mock('@/lib/api', () => ({
     diagnose: vi.fn(),
     verify: vi.fn(),
     exportRegressionCase: vi.fn(),
+    exportPermissionRegression: vi.fn(),
   },
   documentsApi: { resolveSource: vi.fn() },
   searchApi: { hybrid: vi.fn() },
@@ -400,6 +401,39 @@ it('downloads a synthetic regression case only from a verified collected ticket'
     );
     expect(filename).toBe('feedback-stay-limit.json');
     expect(revokeUrl).toHaveBeenCalledWith('blob:fixture');
+
+    vi.mocked(
+      answerFeedbackApi.exportPermissionRegression,
+    ).mockResolvedValue({ cases: [] });
+    fireEvent.click(screen.getByText('生成权限回归用例'));
+    const permissions = screen.getByRole('form', {
+      name: '生成权限回归用例',
+    });
+    expect(within(permissions).queryByLabelText('旧版文档片段')).toBeNull();
+    const evidence = {
+      用例标识: 'team-limit',
+      脱敏后的问题: '例行演练要多久？',
+      团队文档片段: '演练为 30 分钟。',
+      预期引用原句: '演练为 30 分钟。',
+      预期结论: '30 分钟。',
+    };
+    for (const [label, value] of Object.entries(evidence))
+      fireEvent.change(within(permissions).getByLabelText(label), {
+        target: { value },
+      });
+    fireEvent.submit(permissions);
+    await within(permissions).findByText('已生成用例 JSON');
+    expect(
+      answerFeedbackApi.exportPermissionRegression,
+    ).toHaveBeenCalledExactlyOnceWith(record.id, {
+      revision: 3,
+      slug: evidence.用例标识,
+      question: evidence.脱敏后的问题,
+      currentExcerpt: evidence.团队文档片段,
+      quote: evidence.预期引用原句,
+      expectedAnswer: evidence.预期结论,
+    });
+    expect(filename).toBe('feedback-team-limit-permissions.json');
   } finally {
     click.mockRestore();
     revokeUrl.mockRestore();

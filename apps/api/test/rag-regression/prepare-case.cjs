@@ -11,32 +11,74 @@ const { validateCases, runCases, compareBaseline } = require('./score.cjs');
 const root = path.resolve(__dirname, '../../../..');
 const suite = path.join(root, 'benchmarks/knowbase-rag-regression-v1');
 
+function exportedCases(input) {
+  assert.match(input?.id, /^feedback-[a-z][a-z0-9-]{2,59}$/);
+  const isPermissionBundle =
+    input.schema === 'knowbase-rag-permission-cases-v1';
+  const exported = isPermissionBundle ? input.cases : [input];
+  if (isPermissionBundle) validatePermissionBundle(input.id, exported);
+  assert.ok(
+    exported.every(
+      ({ derivedFrom }) => derivedFrom === 'verified-feedback-template',
+    ),
+    'Expected an exported feedback regression case',
+  );
+  return exported;
+}
+
+function validatePermissionBundle(id, cases) {
+  assert.ok(Array.isArray(cases), 'Expected a permission case list');
+  assert.deepEqual(
+    cases.map(({ id, expected }) => [id, expected?.result]),
+    [
+      [`${id}-allowed`, 'answered'],
+      [`${id}-denied`, 'insufficient'],
+      [`${id}-revoked`, 'blocked'],
+    ],
+    'Expected all three permission comparisons',
+  );
+  const [allowed, denied, revoked] = cases;
+  const [chunk] = allowed.chunks;
+  assert.equal(
+    allowed.chunks.length,
+    1,
+    'Expected one shared evidence fragment',
+  );
+  for (const scenario of [denied, revoked]) {
+    assert.equal(scenario.question, allowed.question);
+    assert.equal(scenario.topK, allowed.topK);
+    assert.deepEqual(scenario.documents, allowed.documents);
+    assert.deepEqual(scenario.chunks, allowed.chunks);
+  }
+  assert.deepEqual(allowed.expected.required, [chunk.id]);
+  assert.deepEqual(denied.expected.excluded, [chunk.id]);
+  assert.deepEqual(revoked.expected.required, [chunk.id]);
+}
+
 async function prepareCase(input, output) {
   const caseFile = await readFile(path.join(suite, 'cases.json'));
   const dataset = JSON.parse(caseFile);
   const baseline = JSON.parse(
     await readFile(path.join(suite, 'baseline.json'), 'utf8'),
   );
-  const candidate = JSON.parse(await readFile(input, 'utf8'));
-  assert.equal(
-    candidate?.derivedFrom,
-    'verified-feedback-template',
-    'Expected an exported feedback regression case',
+  const candidates = exportedCases(
+    JSON.parse(await readFile(input, 'utf8')),
   );
-  assert.match(candidate.id, /^feedback-[a-z][a-z0-9-]{2,59}$/);
   const cases = validateCases({
     ...dataset,
-    cases: [...dataset.cases, candidate],
+    cases: [...dataset.cases, ...candidates],
   });
   const results = await runCases(cases);
-  const candidateResult = results.at(-1);
+  const candidateResults = results.slice(dataset.cases.length);
   const comparison = compareBaseline(
-    results.slice(0, -1),
+    results.slice(0, dataset.cases.length),
     baseline,
     digest(caseFile),
   );
-  const regressions = [...comparison.regressions];
-  if (!candidateResult.passed) regressions.push(candidateResult);
+  const regressions = [
+    ...comparison.regressions,
+    ...candidateResults.filter(({ passed }) => !passed),
+  ];
   for (const { id, failures } of regressions) {
     const reasons = failures.map(({ stage, code, chunk }) =>
       [stage, code, chunk].filter(Boolean).join('/'),
@@ -64,7 +106,9 @@ async function prepareCase(input, output) {
     await save('report.json', {
       caseDigest: updated.caseDigest,
       baselineCases: comparison.total,
-      candidate: candidateResult,
+      ...(candidateResults.length === 1
+        ? { candidate: candidateResults[0] }
+        : { candidates: candidateResults }),
     });
     // The digest covers the actual, formatted bytes that will be reviewed in the PR.
     await writeFile(path.join(output, 'cases.json'), text, { flag: 'wx' });

@@ -697,14 +697,17 @@ export interface FeedbackCase {
   verifiedAt: string | null;
 }
 
-export interface RegressionCaseExportInput {
+export interface RegressionEvidenceInput {
   revision: number;
   slug: string;
   question: string;
-  previousExcerpt: string;
   currentExcerpt: string;
   quote: string;
   expectedAnswer: string;
+}
+
+export interface RegressionCaseExportInput extends RegressionEvidenceInput {
+  previousExcerpt: string;
   visibility: 'PUBLIC' | 'TEAM';
 }
 
@@ -730,7 +733,16 @@ export const answerFeedbackApi = {
     return sendFeedback<{ id: string }>('/regression', input);
   },
   exportRegressionCase(id: string, input: RegressionCaseExportInput) {
-    return sendFeedback<unknown>(`/${encodeURIComponent(id)}/regression-case`, input);
+    return sendFeedback<unknown>(
+      `/${encodeURIComponent(id)}/regression-case`,
+      input,
+    );
+  },
+  exportPermissionRegression(id: string, input: RegressionEvidenceInput) {
+    return sendFeedback<unknown>(
+      `/${encodeURIComponent(id)}/permission-regression`,
+      input,
+    );
   },
   list(
     query: { offset: number; status?: FeedbackStatus },
