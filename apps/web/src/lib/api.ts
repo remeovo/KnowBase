@@ -43,8 +43,7 @@ export const authStorage = {
   },
   subscribe: (listener: () => void) => {
     window.addEventListener('knowbase-auth-changed', listener);
-    return () =>
-      window.removeEventListener('knowbase-auth-changed', listener);
+    return () => window.removeEventListener('knowbase-auth-changed', listener);
   },
 };
 
@@ -351,6 +350,7 @@ export interface GraphSearchRelation {
   type: string;
   documentId: string;
   chunkId: string;
+  source?: { quote: string; reference: SourceReference };
 }
 
 export interface GraphSearchPath {
@@ -363,6 +363,24 @@ export interface GraphSearchResult {
   query: string;
   maxHops: number;
   items: GraphSearchPath[];
+}
+
+export interface GraphRouteRequest {
+  fromId: string;
+  toId: string;
+  kind: 'forwards-to' | 'archives-to';
+}
+
+export interface GraphRouteResult extends GraphRouteRequest {
+  hops: Array<{
+    fromId: string;
+    toId: string;
+    quote: string;
+    documentId: string;
+    title: string;
+    sourceReference: SourceReference;
+    support: { quote: string; sourceReference: SourceReference };
+  }>;
 }
 
 export interface SemanticSearchItem {
@@ -787,6 +805,26 @@ const httpGraphApi = {
 };
 
 export const graphApi = {
+  async lookupRoute(
+    { fromId, toId, kind }: GraphRouteRequest,
+    signal: AbortSignal,
+  ): Promise<GraphRouteResult> {
+    const params = new URLSearchParams({ fromId, toId, kind });
+    const result = await request<GraphRouteResult>(`/graph/route?${params}`, {
+      signal,
+    });
+    if (
+      !Array.isArray(result?.hops) ||
+      result.hops.some(
+        (hop) =>
+          typeof hop?.support?.quote !== 'string' ||
+          !hop.support.sourceReference ||
+          !hop.sourceReference,
+      )
+    )
+      throw createApiError('INVALID_RESPONSE', { kind: 'response' });
+    return result;
+  },
   search(
     query: string,
     maxHops: number,

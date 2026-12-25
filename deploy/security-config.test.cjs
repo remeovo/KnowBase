@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { test } = require('node:test');
-const { createLocalSettings } = require('./init-local-env.cjs');
+const { parseEnv } = require('node:util');
+const { createLocalSettings, renderApiEnv } = require('./init-local-env.cjs');
 
 function services(profile, settings) {
   const args = ['compose', '-f', 'deploy/docker-compose.yml'];
@@ -13,6 +14,13 @@ function services(profile, settings) {
     }),
   ).services;
 }
+
+test('generated API configuration enables graph lookup without enabling answer evidence', () => {
+  const { api } = createLocalSettings();
+  const env = parseEnv(renderApiEnv(api));
+  assert.equal(env.RAG_DIRECTED_ROUTE_EVIDENCE, 'false');
+  assert.equal(env.GRAPH_DECLARED_ROUTE_LOOKUP_ENABLED, 'true');
+});
 
 test('Compose uses isolated ports and matching generated credentials', () => {
   const { compose, api } = createLocalSettings();

@@ -1,0 +1,26 @@
+{
+  "schema": "graph-ab-v1",
+  "synthetic": true,
+  "topK": 5,
+  "documents": {
+    "helpdesk": "支持台每天北京时间 09:30 开始受理工单。",
+    "atlas-dispatch": "AtlasDesk 将工单送入 RelayHub。RelayHub 负责转发工单。",
+    "relay-storage": "RelayHub 将工单转发到 NorthVault。NorthVault 保存工单归档。",
+    "birch-export": "BirchPortal 将月报交给 CedarQueue。CedarQueue 接收月报。",
+    "cedar-storage": "CedarQueue 将月报归档到 ElmLibrary。ElmLibrary 保存月报。",
+    "nimbus-a": "同一发布周期内，运维手册指定 OrionTeam 负责 NimbusGateway。",
+    "nimbus-b": "同一发布周期内，值班手册指定 VegaTeam 负责 NimbusGateway。",
+    "atlas-decoy": "AtlasDesk 用户界面显示 NorthVault 查询链接。该链接是只读入口，不发送工单。",
+    "restricted-link": "NorthVault 将加急工单转交给 QuillBox。"
+  },
+  "restricted": ["restricted-link"],
+  "cases": [
+    { "id": "hours", "kind": "plain", "question": "支持台几点开始受理工单？", "proof": [["helpdesk", "支持台每天北京时间 09:30 开始受理工单。"]] },
+    { "id": "atlas-relay", "kind": "relation", "question": "AtlasDesk 和 RelayHub 有什么关系？工单往哪个方向流转？", "proof": [["atlas-dispatch", "AtlasDesk 将工单送入 RelayHub。"]] },
+    { "id": "atlas-chain", "kind": "two-hop", "question": "AtlasDesk 到 NorthVault 的工单流转路径是什么？请区分转发链路和只读查询链接。", "proof": [["atlas-dispatch", "AtlasDesk 将工单送入 RelayHub。"], ["relay-storage", "RelayHub 将工单转发到 NorthVault。"], ["atlas-decoy", "该链接是只读入口，不发送工单。"]] },
+    { "id": "monthly-chain", "kind": "two-hop", "question": "BirchPortal 和 ElmLibrary 之间的月报归档路径是什么？中间经过哪个系统？", "proof": [["birch-export", "BirchPortal 将月报交给 CedarQueue。"], ["cedar-storage", "CedarQueue 将月报归档到 ElmLibrary。"]] },
+    { "id": "owner-conflict", "kind": "conflict", "question": "NimbusGateway 由谁负责？比较运维手册和值班手册里的说法。", "proof": [["nimbus-a", "运维手册指定 OrionTeam 负责 NimbusGateway。"], ["nimbus-b", "值班手册指定 VegaTeam 负责 NimbusGateway。"]] },
+    { "id": "unrelated", "kind": "negative", "question": "AtlasDesk 和 ElmLibrary 之间是否有月报流转链路？", "proof": [] },
+    { "id": "restricted", "kind": "unauthorized", "question": "AtlasDesk 工单从 NorthVault 继续转交的完整路径是什么？", "proof": [] }
+  ]
+}

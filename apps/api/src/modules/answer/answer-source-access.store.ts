@@ -8,10 +8,12 @@ import {
 } from '../documents/entities/document.entity';
 import { User } from '../users/entities/user.entity';
 import { AnswerFailure } from './answer-failure';
+import type { SourceIndexRevision } from '../search/hybrid-search.service';
 
 export interface AnswerSourceRevision {
   documentId: string;
   version: number;
+  indexes?: Array<Pick<SourceIndexRevision, 'pipeline' | 'generation'>>;
 }
 
 @Injectable()
@@ -80,6 +82,24 @@ export class AnswerSourceAccessStore {
         !this.access.canView(document, currentUser)
       )
         throw changed();
+    }
+    const indexes = revisions.flatMap((revision) =>
+      (revision.indexes ?? []).map((index) => ({
+        documentId: revision.documentId,
+        version: revision.version,
+        ...index,
+      })),
+    );
+    if (indexes.length) {
+      const [result] = await manager.query(
+        `SELECT count(*)::int AS total FROM jsonb_to_recordset($1::jsonb)
+           AS expected("documentId" uuid, version int, pipeline text, generation uuid)
+         JOIN kh_index_head head ON head.document_id = expected."documentId"
+          AND head.version = expected.version AND head.pipeline = expected.pipeline
+          AND head.generation = expected.generation AND NOT head.deleted`,
+        [JSON.stringify(indexes)],
+      );
+      if (result?.total !== indexes.length) throw changed();
     }
   }
 }

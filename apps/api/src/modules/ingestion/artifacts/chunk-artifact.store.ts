@@ -66,6 +66,7 @@ export class ChunkArtifactStore {
             upsert: true,
           },
         })),
+        { ignoreUndefined: true },
       );
     }
     await this.model.updateOne(

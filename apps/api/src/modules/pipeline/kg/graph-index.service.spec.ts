@@ -131,6 +131,83 @@ describe('GraphIndexService', () => {
     expect(params.generations).toEqual(['active-gen']);
   });
 
+  it('does not acquire a graph session when the directed route is cancelled during head lookup', async () => {
+    const controller = new AbortController();
+    const heads = {
+      active: async () => {
+        controller.abort(new Error('route budget expired'));
+        return ['gen'];
+      },
+    };
+    const service = new GraphIndexService(
+      { get: (_key: string, fallback: unknown) => fallback } as any,
+      heads as any,
+    );
+    await expect(
+      service.directedRoutes('atlasdesk', 'relayhub', [], {
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow('route budget expired');
+    expect(driver.session).not.toHaveBeenCalled();
+  });
+
+  it('does not traverse if the shared generation lookup finishes after cancellation', async () => {
+    const controller = new AbortController();
+    const active = vi.fn();
+    const service = new GraphIndexService(
+      { get: (_key: string, fallback: unknown) => fallback } as any,
+      { active } as any,
+    );
+    await expect(
+      service.directedRoutes(
+        'fixture.from',
+        'fixture.to',
+        [{ documentId: 'doc', version: 1 }],
+        {
+          matchById: true,
+          signal: controller.signal,
+          resolveActiveGenerations: async () => {
+            controller.abort(new Error('expired shared lookup'));
+            return ['active'];
+          },
+        },
+      ),
+    ).rejects.toThrow('expired shared lookup');
+    expect(active).not.toHaveBeenCalled();
+    expect(driver.session).not.toHaveBeenCalled();
+  });
+
+  it('uses only the discovery budget left after the active generation read', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      const heads = {
+        active: async () => {
+          vi.advanceTimersByTime(250);
+          return ['active'];
+        },
+      };
+      const service = new GraphIndexService(
+        { get: (_key: string, fallback: unknown) => fallback } as any,
+        heads as any,
+      );
+      const scope = [{ documentId: 'doc', version: 1 }];
+      const signal = new AbortController().signal;
+      await service.declaredNeighborhood('inbox', 2, scope, signal, 1500);
+      expect(session.run).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ generations: ['active'] }),
+        { timeout: 1250 },
+      );
+      driver.session.mockClear();
+      await expect(
+        service.declaredNeighborhood('inbox', 2, scope, signal, 500),
+      ).resolves.toEqual([]);
+      expect(driver.session).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('deletes a document graph and orphaned knowledge entities', async () => {
     const service = new GraphIndexService(
       {

@@ -1,0 +1,142 @@
+{
+  "schema": "graph-public-workflows-v2",
+  "baseFixtureSha256": "bb9f2281f51dce57f14ed3c9f3e3257729dfea6999ef0b828329362d26ee5e8c",
+  "documents": {
+    "service": {
+      "path": "docs/concepts/services-networking/service.md",
+      "lines": [111, 124],
+      "sha256": "19b1245ec2e1839d5325aa220fb5507e1618f729c4d1f61e2b56756b505b6f5a"
+    },
+    "selectorless-service": {
+      "path": "docs/concepts/services-networking/service.md",
+      "lines": [222, 225],
+      "sha256": "19b1245ec2e1839d5325aa220fb5507e1618f729c4d1f61e2b56756b505b6f5a"
+    },
+    "ingress": {
+      "path": "docs/concepts/services-networking/ingress.md",
+      "lines": [55, 60],
+      "sha256": "b93613d1621fe883b67f79a393cf4b5f6a71f0b7f722b162388f3a21e10fa47e"
+    },
+    "endpoint-slices": {
+      "path": "docs/concepts/services-networking/endpoint-slices.md",
+      "lines": [25, 35],
+      "sha256": "3728dde021155cb37ae1da6a9a9e0c8d02bbe8568fceb24fe0b40bc6e16c9caf"
+    },
+    "virtual-ips": {
+      "path": "docs/reference/networking/virtual-ips.md",
+      "lines": [13, 26],
+      "sha256": "c8123d9db28aa410224d085018ffae16b177484971cd099f32a8eac0c1a95114"
+    },
+    "service-dns": {
+      "path": "docs/concepts/services-networking/dns-pod-service.md",
+      "lines": [70, 77],
+      "sha256": "29dad6c4a41b72ee310938f10902761877eebe38f5bd548172413b2a4801a568"
+    },
+    "persistent-volumes": {
+      "path": "docs/concepts/storage/persistent-volumes.md",
+      "lines": [75, 83],
+      "sha256": "e0ecba8ea6a8a16edafd993be15d8ed85b48512925efc1b0272d00da9a90b526"
+    },
+    "storage-classes": {
+      "path": "docs/concepts/storage/storage-classes.md",
+      "lines": [171, 190],
+      "sha256": "b668cb47027b4f989bf512a44761cb7c65c67e6dd38fd8f87a03cfc5fd0b55e1"
+    },
+    "dynamic-provisioning": {
+      "path": "docs/concepts/storage/dynamic-provisioning.md",
+      "lines": [25, 36],
+      "sha256": "87c555847a8ece97931f9547cd40722e77eb3629f137ad9b78f517ba470997fa"
+    },
+    "horizontal-autoscaling": {
+      "path": "docs/tasks/run-application/horizontal-pod-autoscale.md",
+      "lines": [75, 101],
+      "sha256": "bca5ecd424ce82d98ec96600acb5fbd711916c8c20d5f41ae6e3f06e2981a906"
+    },
+    "metrics-pipeline": {
+      "path": "docs/tasks/debug/debug-cluster/resource-metrics-pipeline.md",
+      "lines": [215, 233],
+      "sha256": "bcc6713846d01699cf504094399ffcad235dea3b1d83fc450fff60c3f14a33af"
+    },
+    "container-resources": {
+      "path": "docs/concepts/configuration/manage-resources-containers.md",
+      "lines": [27, 46],
+      "sha256": "fcf192732a4f0cb48beb926f764c27b385927224c50b5247de3bfacdd324b785"
+    },
+    "api-eviction": {
+      "path": "docs/concepts/scheduling-eviction/api-eviction.md",
+      "lines": [68, 84],
+      "sha256": "786a7b30a738381ed607aec7b758c02948267b0b469a0f5e8c820b1c8ecee0cb"
+    },
+    "disruption-budget": {
+      "path": "docs/concepts/workloads/pods/disruptions.md",
+      "lines": [99, 116],
+      "sha256": "1e271a28d6a8adf51b19b123d7a0642646c08f0a4103e18a7869cccc888ca320"
+    },
+    "drain-node": {
+      "path": "docs/tasks/administer-cluster/safely-drain-node.md",
+      "lines": [112, 126],
+      "sha256": "1f53a4ee6c6180d3764a82d52d1861531d664e2774118b813787419287f97c69"
+    },
+    "taints-and-tolerations": {
+      "path": "docs/concepts/scheduling-eviction/taint-and-toleration.md",
+      "lines": [18, 25],
+      "sha256": "4f92b8eb38579a4d66d5df3f5ef0d78954084ab7c97f8e49c5b4c0d8db56daea"
+    }
+  },
+  "cases": [
+    {
+      "id": "ingress-backend-discovery",
+      "group": "identity",
+      "question": "Ingress 到 Pod 的流量链路中，外部 HTTP 规则先指向哪类对象、谁更新后端列表、哪个组件把集群虚拟地址的流量送到一个后端？",
+      "proof": [
+        ["ingress", "exposes HTTP and HTTPS routes from outside the cluster to {{< link text=\"services\" url=\"/docs/concepts/services-networking/service/\" >}} within the cluster."],
+        ["service", "The controller for that Service continuously scans for Pods that match its selector, and then makes any necessary updates to the set of EndpointSlices for the Service."],
+        ["virtual-ips", "For each Service, kube-proxy calls appropriate APIs (depending on the kube-proxy mode) to configure the node to capture traffic to the Service's `clusterIP` and `port`, and redirect that traffic to one of the Service's endpoints"]
+      ]
+    },
+    {
+      "id": "service-dns-forwarding",
+      "group": "identity",
+      "question": "普通 Service 到 Pod 的访问链路里，客户端先解析服务名，这个地址代表什么？随后如何将流量送给真正的后端？",
+      "proof": [
+        ["service-dns", "This resolves to the cluster IP of the Service."],
+        ["virtual-ips", "For each Service, kube-proxy calls appropriate APIs (depending on the kube-proxy mode) to configure the node to capture traffic to the Service's `clusterIP` and `port`, and redirect that traffic to one of the Service's endpoints"]
+      ]
+    },
+    {
+      "id": "autoscaler-resource-origin",
+      "group": "identity",
+      "question": "HorizontalPodAutoscaler 到 kubelet 的指标读取链路是什么？按 Pod 的 CPU 使用率做伸缩时，控制器实际查询什么接口，节点数据又是谁收集的？",
+      "proof": [
+        ["horizontal-autoscaling", "from the resource metrics API for each Pod targeted by the HorizontalPodAutoscaler."],
+        ["metrics-pipeline", "The metrics-server fetches resource metrics from the kubelets and exposes them in the Kubernetes API server through the Metrics API for use by the HPA and VPA."]
+      ]
+    },
+    {
+      "id": "claim-topology-binding",
+      "group": "temporal",
+      "question": "PersistentVolumeClaim 到 Pod 的存储链路里，如果没有匹配的预建卷，申请靠什么对象动态建卷？使用拓扑受限存储时，怎样延后绑定以尊重工作负载的调度约束？",
+      "proof": [
+        ["persistent-volumes", "the cluster may try to dynamically provision a volume specially for the PVC. This provisioning is based on StorageClasses:"],
+        ["storage-classes", "will delay the binding and provisioning of a PersistentVolume until a Pod using the PersistentVolumeClaim is created. PersistentVolumes will be selected or provisioned conforming to the topology that is specified by the Pod's scheduling constraints."]
+      ]
+    },
+    {
+      "id": "drain-budget-retry",
+      "group": "temporal",
+      "question": "kubectl 从维护节点移走 Pod 的过程中，如果应用的可用副本预算暂时不允许中断，API 会给什么结果，维护操作接着怎么处理？",
+      "proof": [
+        ["api-eviction", "`429 Too Many Requests`: the eviction is not currently allowed because of the configured"],
+        ["disruption-budget", "your behalf may be temporarily rejected, so the tool periodically retries all failed requests until all Pods on the target node are terminated, or until a configurable timeout is reached."]
+      ]
+    },
+    {
+      "id": "selectorless-endpoint-control",
+      "group": "negative",
+      "question": "不给 Service 写 selector，集群控制面还会以同样的方式自动帮它创建 EndpointSlice 吗？",
+      "proof": [
+        ["selectorless-service", "Because this Service has no selector, the corresponding EndpointSlice objects are not created automatically."]
+      ]
+    }
+  ]
+}

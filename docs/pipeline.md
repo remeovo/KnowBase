@@ -277,10 +277,20 @@ OLLAMA_CHAT_SEED=42
 OLLAMA_KG_MODEL=qwen2.5:0.5b
 OLLAMA_KG_TEMPERATURE=0
 OLLAMA_KG_SEED=42
+OLLAMA_KG_MAX_OUTPUT_TOKENS=768
+OLLAMA_KG_TIMEOUT_MS=35000
+OLLAMA_KG_SPLIT_ON_OVERFLOW=false
+OLLAMA_KG_PROSE_ONLY=false
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-Ollama 图谱抽取通过 `/api/chat` 的 JSON Schema 约束输出，部署端需支持结构化输出。缺少实体或关系数组、JSON 损坏或模型触及输出上限时，该次构建失败并沿用现有重试流程。图谱索引升级预览的目标摘要包含此 Schema，升级后须为待执行的旧计划重新生成预览。[索引升级操作](index-upgrades.md)
+Ollama 图谱抽取通过 `/api/chat` 的 JSON Schema 约束输出，部署端需支持结构化输出。每个分块默认最多生成 768 tokens、等待 35 秒；两个设置分别接受 1–8192 tokens 和 1–120000 毫秒。超时会中断 HTTP 响应流，SDK 不自行重试；发布任务继续遵循已有的有界重试策略。输出触顶、缺少结束标记、JSON 损坏或缺少实体与关系数组，都不视为空图成功。
+
+图谱进度在每个分块完成后更新；抽取失败时记录 `failed`、`graph_extract` 和已完成/总分块数，不写入或激活部分图谱。当前版本已有的活跃图谱保持不变，已换版的旧图谱仍按正常可见性规则过滤；没有旧图谱时继续依赖独立的混合检索。图谱索引升级预览的目标摘要包含输出上限、完成校验和 Schema，升级后须为待执行的旧计划重新生成预览。[索引升级操作](index-upgrades.md)
+
+可在隔离环境将 `OLLAMA_KG_SPLIT_ON_OVERFLOW` 设为 `true` 试验有界拆分。仅当原分块明确触及输出上限时，在原文中部寻找 Markdown 块、正文句子或无缩进的同级列表项边界，拆成两段。没有这些边界时，只对带横线分列且记录不换行的封闭、无语言标签终端输出按整行拆分，原有标题、列分隔线和围栏保留在两段；不强行切开普通代码、嵌套列表、表格或无可靠边界的短块。每个原块一次抽取最多三次模型请求，子段必须都完成，否则整批失败。关系仍归属原块，不改变 RAG 分块或引用位置。拆分策略纳入图谱摘要；开关默认关闭。
+
+`OLLAMA_KG_PROSE_ONLY=true` 仅在隔离评估时从模型输入移除 Markdown 代码围栏；如果只剩标题则不请求模型。保留围栏外正文、行内标识、表格及索引中的原始分块。仅在代码示例出现的图谱事实可能丢失，不能用建库完成率替代关系覆盖评估。策略单独纳入图谱摘要，默认关闭。
 
 图谱构建从显式地理列（如 `Destination Port`、`目的地`）以及带物流表头的 `Destination` 列保留完整地点值，并按表格行范围关联原始来源块。此规则处理单行表头和完整表格行，关系仍由图谱抽取产生，关系搜索展示存在关系的路径。修复存量索引时，管理员可以从已保存正文重建。[索引升级操作](index-upgrades.md)
 

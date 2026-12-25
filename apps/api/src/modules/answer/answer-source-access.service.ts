@@ -24,8 +24,10 @@ function safeFailure(error: unknown): AnswerFailure {
       );
 }
 
-function sourceRevisions(items: HybridSearchItem[]): AnswerSourceRevision[] {
-  const revisions = new Map<string, number>();
+function sourceRevisions(
+  items: HybridSearchItem[],
+): AnswerSourceRevision[] {
+  const revisions = new Map<string, AnswerSourceRevision>();
   for (const item of items) {
     const sources = item.sourceRevisions ?? [
       { documentId: item.documentId, version: item.documentVersion! },
@@ -44,18 +46,43 @@ function sourceRevisions(items: HybridSearchItem[]): AnswerSourceRevision[] {
         !Number.isSafeInteger(source.version) ||
         source.version <= 0 ||
         (revisions.has(source.documentId) &&
-          revisions.get(source.documentId) !== source.version)
+          revisions.get(source.documentId)?.version !== source.version)
       )
         throw new AnswerFailure(
           'ANSWER_SOURCE_CHANGED',
           'Answer source revision is missing or inconsistent',
         );
-      revisions.set(source.documentId, source.version);
+      if (!revisions.has(source.documentId))
+        revisions.set(source.documentId, {
+          documentId: source.documentId,
+          version: source.version,
+        });
+    }
+    for (const index of item.sourceIndexRevisions ?? []) {
+      const revision = revisions.get(index.documentId);
+      const existing = revision?.indexes?.find(
+        ({ pipeline }) => pipeline === index.pipeline,
+      );
+      if (
+        !revision ||
+        revision.version !== index.version ||
+        !index.generation ||
+        (existing && existing.generation !== index.generation)
+      )
+        throw new AnswerFailure(
+          'ANSWER_SOURCE_CHANGED',
+          'Answer index revision is missing or inconsistent',
+        );
+      if (!existing)
+        (revision.indexes ??= []).push({
+          pipeline: index.pipeline,
+          generation: index.generation,
+        });
     }
   }
-  return [...revisions]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([documentId, version]) => ({ documentId, version }));
+  return [...revisions.values()].sort((left, right) =>
+    left.documentId.localeCompare(right.documentId),
+  );
 }
 
 @Injectable()

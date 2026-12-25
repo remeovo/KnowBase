@@ -1,0 +1,120 @@
+{
+  "schema": "graph-public-independent-v1",
+  "sourceCommit": "6328c9c8f33fb88f1aad816bc9e4911da9f3678b",
+  "ruleSha256": "58495b9d599ef712539f9e6e697cf53bd2810c149c1c0f01209493b9186dc4c9",
+  "topK": 5,
+  "restricted": ["internal-policy"],
+  "documents": {
+    "network-model": {
+      "path": "docs/concepts/services-networking/_index.md",
+      "lines": [18, 56],
+      "sha256": "9c131bf06e82231bf6766834c7df881af544bc2831386273d853a0e47608f031"
+    },
+    "connect-service": {
+      "path": "docs/tutorials/services/connect-applications-service.md",
+      "lines": [70, 260],
+      "sha256": "6a70cd9541a54311e90b65a147084ddb5c11b25a8926afed39403826d8529d72"
+    },
+    "owner-dependents": {
+      "path": "docs/concepts/overview/working-with-objects/owners-dependents.md",
+      "lines": [7, 39],
+      "sha256": "cc473b45d4537dda3a2e5835af62c2099a4cc17010fa65c93adb284ef7395c6c"
+    },
+    "apply-deployment": {
+      "path": "docs/tasks/run-application/run-stateless-application-deployment.md",
+      "lines": [98, 116],
+      "sha256": "1c388ed283b4ad33139cfc437d4f6bdfbebce98e327b7f53359e3084663d6397"
+    },
+    "rolling-tutorial": {
+      "path": "docs/tutorials/kubernetes-basics/update/update-intro.md",
+      "lines": [49, 65],
+      "sha256": "7bcc8d7ecff11aa2bcf7941129d1d6e69ebea16b1903d327526d77fb915171fc"
+    },
+    "readiness-and-startup": {
+      "path": "docs/concepts/configuration/liveness-readiness-startup-probes.md",
+      "lines": [27, 43],
+      "sha256": "c51981545a4d8f22b359fdc3694c5408ab304cb265e2a7d12ca04d6b4f225739"
+    },
+    "internal-policy": {
+      "path": "docs/concepts/services-networking/service-traffic-policy.md",
+      "lines": [24, 38],
+      "sha256": "35017c2a24874d47b58759ba0e68bd3871693d04fb0835c465bb251cf087b506"
+    },
+    "container-hooks": {
+      "path": "docs/concepts/containers/container-lifecycle-hooks.md",
+      "lines": [27, 45],
+      "sha256": "14700aa380c724fdbd8626e54a5848ed6169129f28aa903c1d6bf1f67ad59913"
+    },
+    "ingress-controllers": {
+      "path": "docs/concepts/services-networking/ingress-controllers.md",
+      "lines": [16, 32],
+      "sha256": "e8d4ea4be1e48422e2666a442539c9f206f679f7bd2ebdec7cbbbce3d6794b88"
+    }
+  },
+  "cases": [
+    {
+      "id": "apply-rollout-owner-field",
+      "group": "identity",
+      "question": "Deployment 到 Pod 的滚动更新链路中，应用新清单后旧 Pod 怎么变化？用哪个所有者字段判断新 Pod 直接归哪个对象？",
+      "proof": [
+        ["apply-deployment", "Watch the deployment create pods with new names and delete the old pods:"],
+        ["owner-dependents", "is the owner of a set of Pods."],
+        ["owner-dependents", "Dependent objects have a `metadata.ownerReferences` field that references their owner object."]
+      ]
+    },
+    {
+      "id": "public-ingress-endpoint-list",
+      "group": "identity",
+      "question": "Ingress 到 Pod 的流量链路中，对外开放的是什么对象？后端列表怎么跟上 selector 的变化，代理根据哪些对象转发？",
+      "proof": [
+        ["network-model", "allows you to make Services accessible to clients that are outside the cluster."],
+        ["connect-service", "The Service's selector will be evaluated continuously and the results will be POSTed to an EndpointSlice"],
+        ["network-model", "A service proxy implementation monitors the set of Service and EndpointSlice objects, and programs the data plane to route service traffic to its backends"]
+      ]
+    },
+    {
+      "id": "dns-long-lived-address",
+      "group": "identity",
+      "question": "普通 Service 到 Pod 的链路怎么工作？客户端用 DNS 解析服务名拿到哪种稳定地址，代理如何据后端集合将请求发往成员？",
+      "proof": [
+        ["connect-service", "The rest of this section will assume you have a Service with a long lived IP (my-nginx), and a DNS server that has assigned a name to that IP."],
+        ["connect-service", "each Service is assigned a unique IP address (also called clusterIP)."],
+        ["network-model", "A service proxy implementation monitors the set of Service and EndpointSlice objects, and programs the data plane to route service traffic to its backends"]
+      ]
+    },
+    {
+      "id": "rolling-readiness-admission",
+      "group": "temporal",
+      "question": "Deployment 到 Pod 的滚动更新链路里，对外公开时 Service 会把流量送到哪些实例？新 Pod 的 readiness 失败后，Service 端点怎么处理？",
+      "proof": [
+        ["rolling-tutorial", "the Service will load-balance the traffic only to available Pods during the update."],
+        ["readiness-and-startup", "If the readiness probe returns a failed state, Kubernetes removes the pod from all matching service endpoints."]
+      ]
+    },
+    {
+      "id": "prestop-order",
+      "group": "ordinary",
+      "question": "PreStop hook 是在 TERM 信号之前执行完还是之后？",
+      "proof": [["container-hooks", "hook must complete before the TERM signal to stop the container can be sent."]]
+    },
+    {
+      "id": "pod-owner-reverse",
+      "group": "negative",
+      "question": "Pod 到 Deployment 的滚动更新链路里，Pod 是 ReplicaSet 的所有者吗？",
+      "proof": [["owner-dependents", "is the owner of a set of Pods. These owned objects are *dependents* of their owner."]]
+    },
+    {
+      "id": "startup-gates-readiness",
+      "group": "negative",
+      "question": "配置 startup probe 后，在它还未成功时 readiness 和 liveness 会先运行吗？",
+      "proof": [["readiness-and-startup", "it disables liveness and readiness checks until it succeeds."]]
+    },
+    {
+      "id": "restricted-service-policy",
+      "group": "access",
+      "question": "Service Internal Traffic Policy 设为 Local 后 kube-proxy 会用哪些端点？",
+      "proof": [],
+      "withheldProof": [["internal-policy", "This tells kube-proxy to only use node local endpoints for cluster internal traffic."]]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schema": "graph-public-workflows-v1",
+  "sourceCommit": "6328c9c8f33fb88f1aad816bc9e4911da9f3678b",
+  "topK": 5,
+  "documents": {
+    "cron-jobs": {
+      "path": "docs/concepts/workloads/controllers/cron-jobs.md",
+      "lines": [200, 222],
+      "sha256": "ad4041ca07f8497ba71cea1edc92ce9d1370d7898bc530917daa04e0cd44d7e0"
+    },
+    "job": {
+      "path": "docs/concepts/workloads/controllers/job.md",
+      "lines": [23, 36],
+      "sha256": "5504eb7aaec3732bc7eab3953fdaed7ac0cd550bf530d3bc56f0bfb495ca3c75"
+    },
+    "deployment": {
+      "path": "docs/concepts/workloads/controllers/deployment.md",
+      "lines": [32, 42],
+      "sha256": "36e78c3425e4adcf55d9af4c01782e84ae2e46517c7262c2863fcb84d88cddc2"
+    },
+    "replicaset": {
+      "path": "docs/concepts/workloads/controllers/replicaset.md",
+      "lines": [31, 42],
+      "sha256": "a65a21df75853976d9bd939f09923191a2d29321439ceb8de096f7120109339f"
+    },
+    "ttl-after-finished": {
+      "path": "docs/concepts/workloads/controllers/ttlafterfinished.md",
+      "lines": [24, 40],
+      "sha256": "ce1f476bd9bc596535efed8e57b292ae475931baa14d2496112dee1717b19c41"
+    },
+    "statefulset": {
+      "path": "docs/concepts/workloads/controllers/statefulset.md",
+      "lines": [30, 38],
+      "sha256": "70919e51d8e75343956467b76997a31b653fe35cf0b9bb23df2b80d4fd32e5cf"
+    },
+    "daemonset": {
+      "path": "docs/concepts/workloads/controllers/daemonset.md",
+      "lines": [21, 33],
+      "sha256": "cbc36d3260c95427aa8e17c6d3eda7748699fdc51ed6fd76a479cc0a22ea16d1"
+    },
+    "pod-lifecycle": {
+      "path": "docs/concepts/workloads/pods/pod-lifecycle.md",
+      "lines": [26, 43],
+      "sha256": "ff26050eae537006aac2ba526efac3a392950bfa2922e153385868e88e4201b1"
+    }
+  },
+  "restricted": ["statefulset"],
+  "cases": [
+    {
+      "id": "scheduled-pod-retry",
+      "group": "identity",
+      "question": "CronJob 到 Pod 的运行链路是什么？定时触发后谁负责重试，什么条件满足后停止重试？",
+      "proof": [
+        ["cron-jobs", "A CronJob creates a Job object approximately once per execution time of its schedule."],
+        ["job", "A Job creates one or more Pods and will continue to retry execution of the Pods until a specified number of them successfully terminate."]
+      ]
+    },
+    {
+      "id": "deployment-replica-ownership",
+      "group": "identity",
+      "question": "Deployment 到 Pod 的滚动更新链路里，改模板后新建哪种中间对象？Pod 通过哪个字段标识它的直接所有者？",
+      "proof": [
+        ["deployment", "A new ReplicaSet is created, and the Deployment gradually scales it up while scaling down the old ReplicaSet"],
+        ["replicaset", "A ReplicaSet is linked to its Pods via the Pods' [metadata.ownerReferences]"]
+      ]
+    },
+    {
+      "id": "scheduled-job-cleanup",
+      "group": "temporal",
+      "question": "CronJob 到 Job 的处理链路里，调度创建的是哪种对象？失败后自动清理的 TTL 从哪个状态开始计算？",
+      "proof": [
+        ["cron-jobs", "A CronJob creates a Job object approximately once per execution time of its schedule."],
+        ["ttl-after-finished", "The timer starts once the status condition of the Job changes to show that the Job is either `Complete` or `Failed`"]
+      ]
+    },
+    {
+      "id": "daemonset-new-node",
+      "group": "ordinary",
+      "question": "新增节点时，DaemonSet 如何让日志采集进程覆盖新节点？",
+      "proof": [["daemonset", "As nodes are added to the cluster, Pods are added to them."]]
+    },
+    {
+      "id": "cronjob-existing-job",
+      "group": "negative",
+      "question": "修改 CronJob 的模板会更新已经开始运行的 Job 吗？",
+      "proof": [["cron-jobs", "the CronJob does _not_ update existing Jobs, even if those remain running."]]
+    },
+    {
+      "id": "stateful-storage-access",
+      "group": "access",
+      "question": "StatefulSet 能提供怎样的持久存储？",
+      "proof": [],
+      "withheldProof": [["statefulset", "Stable, persistent storage."]]
+    }
+  ]
+}

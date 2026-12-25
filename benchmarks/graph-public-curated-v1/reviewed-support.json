@@ -1,0 +1,22 @@
+{
+  "schema": "graph-curated-reviewed-support-v1",
+  "profiles": {
+    "rollout-ownership": {
+      "route": ["rollout-replicaset", "replicaset-pod"],
+      "supports": [
+        {
+          "document": "owner-dependents",
+          "quote": "Dependent objects have a `metadata.ownerReferences` field that references their"
+        }
+      ]
+    },
+    "ingress-backend-discovery": {
+      "route": [
+        "ingress-service",
+        "service-endpointslice",
+        "endpointslice-backend"
+      ],
+      "supports": []
+    }
+  }
+}
