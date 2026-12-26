@@ -583,6 +583,111 @@ describe('controlled decision RAG', () => {
       expect(f.publish).toHaveBeenCalledOnce();
     },
   );
+  it.each([
+    {
+      question: '领证需要什么材料，证书有效多久？',
+      requirements: ['领证材料', '证书有效期'],
+      quotes: [
+        '领证须出示身份证。',
+        '证书有效期为一年。',
+        '证书有效期为两年。',
+      ],
+    },
+    {
+      question: '归档文件是什么格式，保留多久？',
+      requirements: ['归档格式', '保留时间'],
+      quotes: [
+        '归档文件采用 CSV 格式。',
+        '归档文件保留 30 天。',
+        '归档文件保留 60 天。',
+      ],
+    },
+  ])(
+    'keeps the checked answer when supplementing $question reveals a separate conflict',
+    async ({ question, requirements, quotes: [fact, first, second] }) => {
+      const supported = {
+        requirement: 1,
+        status: 'supported',
+        evidence: [{ sourceId: 'S1', quote: fact }],
+      };
+      const original = { sourceId: 'S2', quote: first };
+      const competing = { sourceId: 'S3', quote: second };
+      const conflict = {
+        requirement: 2,
+        status: 'conflict',
+        evidence: [original, competing],
+      };
+      const f = fixture(
+        [
+          { ...plan, query: question, requirements },
+          {
+            items: [
+              supported,
+              { requirement: 2, status: 'supported', evidence: [original] },
+            ],
+          },
+          answerOutput(fact, fact),
+          review([2]),
+          { status: 'conflict', claims: [] },
+          { items: [supported, conflict] },
+        ],
+        [[source('a', fact), source('b', first), source('c', second)]],
+      );
+      const result = await f.run(undefined, question);
+      expect(result).toMatchObject({
+        status: 'partial',
+        answer: `${fact} [S1]`,
+        citations: [{ sourceId: 'S1', quotes: [fact] }],
+        conflicts: [
+          { ...original, requirement: requirements[1] },
+          { ...competing, requirement: requirements[1] },
+        ],
+        decision: { missing: [], stopReason: 'incomplete_answer' },
+      });
+      expect(f.publish).toHaveBeenCalledExactlyOnceWith(result);
+      expect(f.model.generate).toHaveBeenCalledTimes(6);
+    },
+  );
+  it('withholds a checked answer if the later conflict affects that same requirement', async () => {
+    const original = { sourceId: 'S1', quote: '须交申请表。' };
+    const competing = { sourceId: 'S3', quote: '无需申请表。' };
+    const f = fixture(
+      [
+        plan,
+        evidence(['supported', 'supported']),
+        answerOutput(original.quote, original.quote),
+        review([2]),
+        { status: 'conflict', claims: [] },
+        {
+          items: [
+            {
+              requirement: 1,
+              status: 'conflict',
+              evidence: [original, competing],
+            },
+            { requirement: 2, status: 'missing', evidence: [] },
+          ],
+        },
+      ],
+      [
+        [
+          source('a', original.quote),
+          source('b', '额度五千元。'),
+          source('c', competing.quote),
+        ],
+      ],
+    );
+    const result = await f.run();
+    expect(result).toMatchObject({
+      status: 'conflict',
+      citations: [],
+      contexts: [],
+      conflicts: [original, competing],
+      decision: { missing: ['额度'], stopReason: 'source_conflict' },
+    });
+    expect(f.publish).toHaveBeenCalledExactlyOnceWith(result);
+    expect(f.model.generate).toHaveBeenCalledTimes(6);
+  });
   it('publishes verified conflict without upgrading background to a partial answer', async () => {
     const background = '可在门户提交申请。';
     const items = [

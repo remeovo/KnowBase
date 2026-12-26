@@ -228,6 +228,23 @@ export class AnswerDecisionFlowService {
           return restoreVerifiedAnswer('unsupported_answer');
         assessment = checkedConflict;
         missing = missingRequirements(plan, assessment);
+        const previouslyMissing = verified?.missing;
+        // Reuse the draft only if the updated assessment still supports every answered item.
+        if (
+          verified &&
+          previouslyMissing &&
+          assessment.items.every(
+            ({ requirement, status }) =>
+              status === 'supported' ||
+              previouslyMissing.includes(plan.requirements[requirement - 1]),
+          )
+        ) {
+          verified.missing = assessment.items
+            .filter(({ status }) => status !== 'conflict')
+            .map(({ requirement }) => plan.requirements[requirement - 1])
+            .filter((requirement) => previouslyMissing.includes(requirement));
+          return restoreVerifiedAnswer('unsupported_answer');
+        }
         verified = undefined;
         if (hasSupported() && !completionUsed) return 'complete';
         finishConflict();
