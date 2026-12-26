@@ -24,16 +24,6 @@ describe('structured workflow contracts', () => {
   it.each([
     { items: [{ requirement: 1, status: 'supported', evidence: [] }] },
     {
-      clarification: '你问的是哪个版本？',
-      items: [
-        {
-          requirement: 1,
-          status: 'supported',
-          evidence: [{ sourceId: 'S1', quote: '申请表' }],
-        },
-      ],
-    },
-    {
       items: [
         {
           requirement: 1,

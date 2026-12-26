@@ -78,7 +78,7 @@ function fixture(
     new AnswerSourceAccessService(accessStore as any),
   );
   const publish = vi.fn();
-  const run = (signal?: AbortSignal, question = '差旅材料和额度') =>
+  const run = (signal?: AbortSignal, question = plan.query) =>
     runWithAnswerDeadline(
       (e) =>
         flow.run(
@@ -195,91 +195,81 @@ describe('controlled decision RAG', () => {
     expect(f.model.generate).toHaveBeenCalledOnce();
   });
   it.each([
-    ['这个版本支持多大附件？', '请提供软件版本。', '附件大小上限'],
+    ['证书的有效期是多久？', '证书有效期', '证书会在三个工作日内寄达。'],
     [
-      '我下周能提交申请吗？具体日期没定。',
-      '请确认具体提交日期。',
-      '是否可以提交申请',
+      '企业版的并发任务上限是多少？',
+      '企业版并发上限',
+      '基础版最多同时运行 3 个任务。',
+    ],
+    [
+      '1 月 3 日的申请费是多少？',
+      '1 月 3 日的申请费',
+      '1 月 2 日前的申请费为 50 元。',
     ],
   ])(
-    'asks for a missing applicability condition in %s',
-    async (question, clarification, requirement) => {
-      const f = fixture([
-        { query: question, clarification, requirements: [requirement] },
-      ]);
-      expect(await f.run(undefined, question)).toMatchObject({
-        status: 'clarification',
-        answer: clarification,
+    'withholds sourced background after a correction still does not answer %s',
+    async (question, requirement, quote) => {
+      const assessment = {
+        items: [
+          {
+            requirement: 1,
+            status: 'supported',
+            evidence: [{ sourceId: 'S1', quote }],
+          },
+        ],
+      };
+      const background = answerOutput(quote, quote);
+      const f = fixture(
+        [
+          { query: question, clarification: null, requirements: [requirement] },
+          assessment,
+          background,
+          review([1]),
+          background,
+          review([1]),
+        ],
+        [[source('a', quote)]],
+      );
+      const result = await f.run(undefined, question);
+      expect(result).toMatchObject({
+        status: 'insufficient',
+        answer: '知识库中没有找到足够信息',
         citations: [],
+        contexts: [],
+        decision: { missing: [requirement], stopReason: 'incomplete_answer' },
       });
-      expect(f.retrieval.retrieve).not.toHaveBeenCalled();
-      expect(f.model.generate).toHaveBeenCalledOnce();
+      expect(f.publish).toHaveBeenCalledExactlyOnceWith(result);
+      expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+      expect(f.model.generate).toHaveBeenCalledTimes(6);
     },
   );
-  it('asks about scope when authorized evidence reveals different limits', async () => {
-    const question = '上传附件的大小上限是多少？';
+  it('recovers a complete answer without carrying over background from a draft that answered nothing', async () => {
+    const background = '可在门户提交申请。';
     const f = fixture(
       [
-        {
-          query: question,
-          clarification: null,
-          requirements: ['附件大小上限'],
-        },
-        {
-          clarification: '请问你使用的是哪个软件版本？',
-          items: [{ requirement: 1, status: 'missing', evidence: [] }],
-        },
+        plan,
+        evidence(['supported', 'supported']),
+        answerOutput(background, background, 'S3'),
+        review([1, 2]),
+        full,
+        review(),
       ],
       [
         [
-          source('a', '版本 1 的上限为 10 MB。'),
-          source('b', '版本 2 的上限为 50 MB。'),
+          source('a', '须交申请表。'),
+          source('b', '额度五千元。'),
+          source('c', background),
         ],
       ],
     );
-    expect(await f.run(undefined, question)).toMatchObject({
-      status: 'clarification',
-      answer: '请问你使用的是哪个软件版本？',
-      citations: [],
-      contexts: [],
+    expect(await f.run()).toMatchObject({
+      status: 'answered',
+      answer: '须交申请表。 [S1]\n额度五千元。 [S2]',
+      citations: [{ sourceId: 'S1' }, { sourceId: 'S2' }],
+      decision: { missing: [] },
     });
-    expect(f.accessStore.validate).toHaveBeenCalled();
     expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
-    expect(f.model.generate).toHaveBeenCalledTimes(2);
-  });
-  it('does not publish grounded background as partial when it covers none of the requested facts', async () => {
-    const question = '1 月 3 日提交资料，申请费是多少？';
-    const quote = '1 月 2 日前的申请费为 50 元。';
-    const f = fixture(
-      [
-        {
-          query: question,
-          clarification: null,
-          requirements: ['1 月 3 日的申请费'],
-        },
-        {
-          items: [
-            {
-              requirement: 1,
-              status: 'supported',
-              evidence: [{ sourceId: 'S1', quote }],
-            },
-          ],
-        },
-        answerOutput('所引规定没有覆盖 1 月 3 日。', quote),
-        review([1]),
-        { query: null },
-      ],
-      [[source('a', quote)]],
-    );
-    expect(await f.run(undefined, question)).toMatchObject({
-      status: 'insufficient',
-      citations: [],
-      contexts: [],
-      decision: { missing: ['1 月 3 日的申请费'] },
-    });
-    expect(f.publish).toHaveBeenCalledOnce();
-    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+    expect(f.model.generate).toHaveBeenCalledTimes(6);
   });
   it('fills an omitted answer from existing evidence without re-retrieving', async () => {
     const f = fixture([
@@ -558,6 +548,43 @@ describe('controlled decision RAG', () => {
       expect(f.publish).toHaveBeenCalledOnce();
     },
   );
+  it('publishes verified conflict without upgrading background to a partial answer', async () => {
+    const background = '可在门户提交申请。';
+    const items = [
+      {
+        requirement: 1,
+        status: 'supported',
+        evidence: [{ sourceId: 'S1', quote: background }],
+      },
+      {
+        requirement: 2,
+        status: 'conflict',
+        evidence: [
+          { sourceId: 'S2', quote: '额度五千元。' },
+          { sourceId: 'S3', quote: '额度三千元。' },
+        ],
+      },
+    ];
+    const draft = answerOutput(background, background);
+    const f = fixture(
+      [plan, { items }, draft, review([1, 2]), draft, review([1, 2])],
+      [
+        [
+          source('a', background),
+          source('b', '额度五千元。'),
+          source('c', '额度三千元。'),
+        ],
+      ],
+    );
+    expect(await f.run()).toMatchObject({
+      status: 'conflict',
+      citations: [],
+      contexts: [],
+      decision: { missing: ['申请材料'] },
+      conflicts: items[1].evidence.map(({ quote }) => ({ quote })),
+    });
+    expect(f.publish).toHaveBeenCalledOnce();
+  });
   it('reports conflict without choosing a side when generation fails review twice', async () => {
     const item = {
       requirement: 2,
