@@ -648,6 +648,89 @@ describe('controlled decision RAG', () => {
       expect(f.model.generate).toHaveBeenCalledTimes(6);
     },
   );
+  it.each([
+    {
+      question: '申请应交什么材料，审核多久？',
+      requirements: ['申请材料', '审核时间'],
+      quotes: [
+        '申请时须提交登记表。',
+        '审核在 3 天内完成。',
+        '审核在 5 天内完成。',
+      ],
+      completes: true,
+    },
+    {
+      question: '日志由谁导出，保存多久？',
+      requirements: ['导出人', '保存期限'],
+      quotes: ['值班员负责导出日志。', '日志保存 30 天。', '日志保存 90 天。'],
+      completes: true,
+    },
+    {
+      question: '供应商找谁接洽，多久结算？',
+      requirements: ['接洽人', '结算时间'],
+      quotes: [
+        '由采购专员接洽供应商。',
+        '验收后 15 天内结算。',
+        '验收后 30 天内结算。',
+      ],
+      completes: false,
+    },
+  ])(
+    'gives generation one chance to answer around a known conflict: $question',
+    async ({
+      question,
+      requirements,
+      quotes: [fact, first, second],
+      completes,
+    }) => {
+      const decline = { status: 'conflict', claims: [] };
+      const conflictEvidence = [
+        { sourceId: 'S2', quote: first },
+        { sourceId: 'S3', quote: second },
+      ];
+      const assessment = {
+        items: [
+          {
+            requirement: 1,
+            status: 'supported',
+            evidence: [{ sourceId: 'S1', quote: fact }],
+          },
+          { requirement: 2, status: 'conflict', evidence: conflictEvidence },
+        ],
+      };
+      const f = fixture(
+        [
+          { query: question, clarification: null, requirements },
+          assessment,
+          decline,
+          ...(completes ? [answerOutput(fact, fact), review([2])] : [decline]),
+        ],
+        [[source('a', fact), source('b', first), source('c', second)]],
+      );
+      const result = await f.run(undefined, question);
+      expect(result).toMatchObject({
+        status: completes ? 'partial' : 'conflict',
+        conflicts: conflictEvidence.map((excerpt) => ({
+          ...excerpt,
+          requirement: requirements[1],
+        })),
+        citations: completes ? [{ sourceId: 'S1', quotes: [fact] }] : [],
+        decision: {
+          missing: completes ? [] : [requirements[0]],
+          retrievalRounds: 1,
+          stopReason: completes ? 'incomplete_answer' : 'source_conflict',
+        },
+        ...(completes ? {} : { contexts: [] }),
+      });
+      if (completes) expect(result.answer).toBe(`${fact} [S1]`);
+      expect(f.model.generate.mock.calls[3][0]).toContain(
+        `"answerOnly":${JSON.stringify([requirements[0]])}`,
+      );
+      expect(f.model.generate).toHaveBeenCalledTimes(completes ? 5 : 4);
+      expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+      expect(f.publish).toHaveBeenCalledExactlyOnceWith(result);
+    },
+  );
   it('withholds a checked answer if the later conflict affects that same requirement', async () => {
     const original = { sourceId: 'S1', quote: '须交申请表。' };
     const competing = { sourceId: 'S3', quote: '无需申请表。' };
