@@ -37,12 +37,8 @@ class ShadowTestEnvironment {
       '--wait-timeout',
       '120',
     );
-    for (const file of [
-      'init/001_document_schema.sql',
-      'init/005_index_generations.sql',
-      'migrations/011_vector_shadow.sql',
-    ])
-      await this.compose(
+    const applySql = (file) =>
+      this.compose(
         'exec',
         '-T',
         'postgres',
@@ -56,6 +52,19 @@ class ShadowTestEnvironment {
         '-f',
         `/schema/${file}`,
       );
+    await applySql('init/001_document_schema.sql');
+    await this.compose(
+      'exec',
+      '-T',
+      '-e',
+      'PGUSER=shadow_test',
+      '-e',
+      'PGDATABASE=shadow_test',
+      'postgres',
+      'sh',
+      '/schema/migrate.sh',
+    );
+    await applySql('migrations/011_vector_shadow.sql');
     return {
       postgresUrl: `postgresql://shadow_test:shadow_test@127.0.0.1:${await this.port('postgres', 5432)}/shadow_test`,
       esNode: `http://127.0.0.1:${await this.port('elasticsearch', 9200)}`,
