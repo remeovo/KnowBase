@@ -338,6 +338,16 @@ export class AnswerDecisionFlowService {
           generate,
           review,
           refine: async () => {
+            const originalKey = queryKey(question);
+            const searchedKey = queryKey(retrievalQuery);
+            if (
+              !context!.items.length &&
+              originalKey &&
+              originalKey !== searchedKey
+            ) {
+              retrievalQuery = question;
+              return true;
+            }
             const refined = await this.refinement.refine(
               question +
                 (missing.length
@@ -349,7 +359,8 @@ export class AnswerDecisionFlowService {
             if (
               !refined ||
               !refinedKey ||
-              [question, retrievalQuery].some((q) => queryKey(q) === refinedKey)
+              refinedKey === originalKey ||
+              refinedKey === searchedKey
             ) {
               if (
                 !generated &&

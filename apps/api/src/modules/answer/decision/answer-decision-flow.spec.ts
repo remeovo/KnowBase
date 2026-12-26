@@ -345,6 +345,41 @@ describe('controlled decision RAG', () => {
       expect.any(Object),
     );
   });
+  it('tries the original question when the analyzed query alone returned no evidence', async () => {
+    const f = fixture(
+      [],
+      [[], [source('a', '须交申请表。'), source('b', '额度五千元。')]],
+    );
+    const outputs = [
+      JSON.stringify({ ...plan, query: '异地公务报账凭证及封顶金额' }),
+      evidence(['supported', 'supported']),
+      full,
+      review(),
+    ];
+    f.model.generate.mockImplementation(async (prompt: string) =>
+      prompt.startsWith('你是知识库检索查询改写器')
+        ? JSON.stringify({ query: null })
+        : outputs.shift(),
+    );
+    expect(await f.run()).toMatchObject({
+      status: 'answered',
+      decision: { retrievalRounds: 2 },
+      citations: [{ sourceId: 'S1' }, { sourceId: 'S2' }],
+    });
+    expect(f.retrieval.retrieve.mock.calls.map(([query]) => query)).toEqual([
+      '异地公务报账凭证及封顶金额',
+      '差旅材料和额度',
+    ]);
+    expect(f.model.generate).toHaveBeenCalledTimes(4);
+    expect(f.publish).toHaveBeenCalledOnce();
+  });
+  it('does not bypass source readiness to retry the original question', async () => {
+    const f = fixture([{ ...plan, query: '报账凭证' }], [[]]);
+    f.readiness.pending.mockResolvedValue(true);
+    expect(await f.run()).toMatchObject({ status: 'updating' });
+    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+    expect(f.model.generate).toHaveBeenCalledOnce();
+  });
   it('reports all missing requirements when the second retrieval is also empty', async () => {
     const f = fixture([plan, { query: '差旅报销凭证与限额' }], [[], []]);
     expect(await f.run()).toMatchObject({

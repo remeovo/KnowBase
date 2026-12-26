@@ -30,27 +30,6 @@ class VectorEnvironment extends ShadowTestEnvironment {
   }
   async start() {
     const endpoints = await super.start();
-    for (const file of [
-      '004_pipeline_delivery',
-      '007_generation_retention',
-      '009_index_build_progress',
-      '010_index_upgrades',
-      '012_vector_backend',
-    ])
-      await this.compose(
-        'exec',
-        '-T',
-        'postgres',
-        'psql',
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-U',
-        'shadow_test',
-        '-d',
-        'shadow_test',
-        '-f',
-        `/schema/migrations/${file}.sql`,
-      );
     return {
       ...endpoints,
       brokerUrl: `amqp://migration_test:migration_test@127.0.0.1:${await this.port('rabbitmq', 5672)}`,

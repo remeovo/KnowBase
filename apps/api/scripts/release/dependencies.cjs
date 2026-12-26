@@ -36,13 +36,17 @@ async function postgres(config, timeout) {
     if (missing.length) return { ...failed('schema_missing'), missing };
     if ((config.RAG_VECTOR_BACKEND ?? 'milvus') === 'elasticsearch') return ok;
     const { rows } = await client.query(
-      `SELECT collection.name FROM kh_vector_route route
+      `SELECT collection.name, collection.dimensions, collection.space_id FROM kh_vector_route route
        JOIN kh_vector_collection collection ON collection.name = route.collection_name
        WHERE route.id = 1 AND collection.state = 'active'`,
     );
-    const collection = rows[0]?.name;
-    return typeof collection === 'string' &&
-      /^kb_vector_[a-f0-9]{32}$/.test(collection)
+    const collection = rows[0];
+    return collection &&
+      /^kb_vector_[a-f0-9]{32}$/.test(collection.name) &&
+      /^[a-f0-9]{64}$/.test(collection.space_id) &&
+      Number.isInteger(collection.dimensions) &&
+      collection.dimensions >= 2 &&
+      collection.dimensions <= 32768
       ? { ...ok, collection }
       : failed('vector_route_missing');
   } finally {
@@ -147,7 +151,7 @@ async function neo4j(config, timeout) {
 }
 
 async function milvus(config, timeout, collection) {
-  const { MilvusClient } = require('@zilliz/milvus2-sdk-node');
+  const { DataType, MilvusClient } = require('@zilliz/milvus2-sdk-node');
   const client = new MilvusClient({
     address: requireSetting(config, 'MILVUS_ADDRESS'),
     token: config.MILVUS_TOKEN,
@@ -157,11 +161,23 @@ async function milvus(config, timeout, collection) {
   });
   try {
     await client.connectPromise;
-    const response = await client.hasCollection({
-      collection_name: collection,
-    });
+    const target = { collection_name: collection.name };
+    const response = await client.hasCollection(target);
     if (response.status.error_code !== 'Success') return failed('unavailable');
-    return response.value === true ? ok : failed('collection_missing');
+    if (response.value !== true) return failed('collection_missing');
+    const description = await client.describeCollection(target);
+    if (description.status.error_code !== 'Success')
+      return failed('unavailable');
+    const schema = description.schema;
+    const embedding = schema?.fields?.find(({ name }) => name === 'embedding');
+    const dimension = embedding?.type_params?.find(({ key }) => key === 'dim');
+    return schema?.description ===
+      `knowbase-vector-v1:${collection.dimensions}:${collection.space_id}` &&
+      (embedding?.data_type === DataType.FloatVector ||
+        embedding?.data_type === 'FloatVector') &&
+      dimension?.value === String(collection.dimensions)
+      ? ok
+      : failed('vector_schema_mismatch');
   } finally {
     await client.closeConnection();
   }
