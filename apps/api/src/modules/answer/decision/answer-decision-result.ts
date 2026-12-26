@@ -64,7 +64,7 @@ export function buildDecisionResult(
       : [],
     decision: {
       requirements: plan.requirements,
-      missing,
+      missing: status === 'insufficient' ? plan.requirements : missing,
       stopReason: reason,
       retrievalRounds: round,
     },

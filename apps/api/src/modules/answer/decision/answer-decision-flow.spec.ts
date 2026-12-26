@@ -669,7 +669,10 @@ describe('controlled decision RAG', () => {
     ]);
     expect(await f.run()).toMatchObject({
       status: 'insufficient',
-      decision: { stopReason: 'unsupported_answer' },
+      decision: {
+        missing: plan.requirements,
+        stopReason: 'unsupported_answer',
+      },
       contexts: [],
       citations: [],
     });
