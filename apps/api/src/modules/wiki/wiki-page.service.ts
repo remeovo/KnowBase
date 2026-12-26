@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
+import { observeAsyncStage } from '../observability/answer-telemetry';
 import { workspaceId } from '../workspaces/workspace-context';
 import { UserRole } from '../users/entities/user.entity';
 import type {
@@ -48,13 +49,12 @@ export class WikiPageService {
     inputSources: readonly WikiCitationDto[] = [],
     signal?: AbortSignal,
   ) {
-    await this.sources.assertCurrent(draft, user, inputSources);
+    await observeAsyncStage('wiki.recheck_sources', () =>
+      this.sources.assertCurrent(draft, user, inputSources),
+    );
     signal?.throwIfAborted();
-    const { id } = await this.pages.insert(
-      user.id,
-      draft,
-      inputSources,
-      workspaceId(user),
+    const { id } = await observeAsyncStage('wiki.save_draft', () =>
+      this.pages.insert(user.id, draft, inputSources, workspaceId(user)),
     );
     return { id, status: 'draft' as const };
   }

@@ -15,23 +15,26 @@ export async function invokeAnswerModel(
   model = 'unknown',
   expectedReturnedModel?: string,
   prompt?: string,
+  backup?: (signal: AbortSignal) => Promise<ModelResponse>,
 ): Promise<string> {
+  const observed = (request: typeof invoke) => async (signal: AbortSignal) => {
+    const response = await request(signal);
+    captureModelResponse(response);
+    if (
+      expectedReturnedModel &&
+      response.response_metadata?.model_name !== expectedReturnedModel
+    )
+      throw new AnswerFailure(
+        'MODEL_CONFIGURATION_ERROR',
+        'Gateway returned an unexpected chat model',
+      );
+    return validateResponse(response);
+  };
   return invokeWithModelRecovery(
-    async (signal) => {
-      const response = await invoke(signal);
-      captureModelResponse(response);
-      if (
-        expectedReturnedModel &&
-        response.response_metadata?.model_name !== expectedReturnedModel
-      )
-        throw new AnswerFailure(
-          'MODEL_CONFIGURATION_ERROR',
-          'Gateway returned an unexpected chat model',
-        );
-      return validateResponse(response);
-    },
+    observed(invoke),
     model,
     prompt,
+    backup ? observed(backup) : undefined,
   );
 }
 

@@ -31,10 +31,10 @@ jobs:
         run: |
           npm install --global pnpm@11.6.0
           pnpm install --frozen-lockfile
-      - name: API unit tests and build
-        run: |
-          pnpm --filter @knowbase/api test --maxWorkers=2
-          pnpm --filter @knowbase/api build
+      - name: Versioned API and Web release build
+        run: node deploy/release/build.cjs
+      - name: API unit tests
+        run: pnpm --filter @knowbase/api test --maxWorkers=2
       - name: Offline RAG regression
         run: node apps/api/test/rag-regression/run.cjs --output "$RUNNER_TEMP/knowbase-rag-regression"
       - name: Upload offline RAG regression report
@@ -46,10 +46,8 @@ jobs:
           if-no-files-found: ignore
       - name: Offline RAG regression tool tests
         run: node --test apps/api/test/rag-regression/*.test.cjs
-      - name: Web unit tests and build
-        run: |
-          pnpm --filter @knowbase/web test --maxWorkers=2
-          pnpm --filter @knowbase/web build
+      - name: Web unit tests
+        run: pnpm --filter @knowbase/web test --maxWorkers=2
       - name: Evaluation tools without model services
         run: |
           node --test apps/api/test/graph-ab/*.test.cjs
@@ -71,6 +69,7 @@ jobs:
         run: |
           node --test deploy/security-config.test.cjs apps/api/test/deployment/bootstrap-admin.test.cjs
           node --test apps/api/test/deployment/release-safety.test.cjs
+          node --test apps/api/test/deployment/release-verifier.test.cjs
           docker compose -f deploy/docker-compose.milvus-shadow-test.yml --profile inspect config --quiet
           docker compose -f deploy/docker-compose.milvus.yml --profile inspect config --quiet
           docker compose -f deploy/docker-compose.milvus-shadow-test.yml -f deploy/docker-compose.vector-migration-test.yml --profile inspect config --quiet
@@ -81,6 +80,13 @@ jobs:
       - name: Workspace and source lifecycle against local fixtures
         if: matrix.node-version == '24'
         run: node --test --test-concurrency=1 --test-name-pattern='workspace-isolation|document-release-keeps-old-policy|github-markdown-sync-is-incremental|wiki-onboarding-topic' apps/api/test/access-lifecycle/scenarios.test.cjs
+      - name: Verify release against isolated deployment
+        if: matrix.node-version == '24'
+        env:
+          RELEASE_TEST_REVISION: ${{ github.sha }}
+          LIFECYCLE_VECTOR_BACKEND: milvus
+          INDEX_TEST_STARTUP_SECONDS: '210'
+        run: node --test apps/api/test/deployment/release-verifier.integration.cjs
 
   model-gateway-contract:
     runs-on: ubuntu-latest

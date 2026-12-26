@@ -350,6 +350,7 @@ test(
       'kh_document_release',
       'kh_github_markdown_source',
       'kh_github_markdown_file',
+      'kh_workspace_answer_budget',
     ];
     const catalog = (database) =>
       psql(
@@ -603,6 +604,76 @@ test(
           ),
           't',
         );
+      },
+    );
+
+    await t.test(
+      'reserves a shared workspace quota atomically and keeps other workspaces independent',
+      async (subtest) => {
+        const database = await new DataSource({
+          type: 'postgres',
+          url: `postgresql://fixture:${api.POSTGRES_PASSWORD}@${db.endpoint}/fixture`,
+        }).initialize();
+        subtest.after(() => database.destroy());
+        const { ConfigService } = require('@nestjs/config');
+        const {
+          AnswerRequestBudgetService,
+        } = require('../../dist/src/modules/answer/answer-request-budget.service.js');
+        const budget = new AnswerRequestBudgetService(
+          database,
+          new ConfigService({
+            ANSWER_DAILY_REQUESTS_PER_USER: '5',
+            ANSWER_DAILY_REQUESTS_PER_WORKSPACE: '1',
+          }),
+        );
+        const accounts =
+          await database.query(`INSERT INTO kh_user(username, display_name, password_hash)
+        VALUES ('quota-alpha', 'Quota Alpha', 'fixture'), ('quota-beta', 'Quota Beta', 'fixture') RETURNING id`);
+        const [first, second] =
+          await database.query(`INSERT INTO kh_workspace(name, kind)
+        VALUES ('Quota First', 'ORGANIZATION'), ('Quota Second', 'ORGANIZATION') RETURNING id`);
+        const attempts = await Promise.allSettled(
+          accounts.map(({ id }) => budget.reserve(id, first.id)),
+        );
+        assert.equal(
+          attempts.filter((result) => result.status === 'fulfilled').length,
+          1,
+        );
+        const rejected = attempts.findIndex(
+          (result) => result.status === 'rejected',
+        );
+        assert.equal(
+          attempts[rejected].reason.getResponse().code,
+          'WORKSPACE_ANSWER_DAILY_LIMIT',
+        );
+        const userId = accounts[rejected].id;
+        assert.deepEqual(
+          await database.query(
+            'SELECT requests FROM kh_answer_request_budget WHERE user_id=$1',
+            [userId],
+          ),
+          [],
+        );
+        await budget.reserve(userId, second.id);
+        await database.query(
+          "UPDATE kh_workspace_answer_budget SET window_day=(now() AT TIME ZONE 'UTC')::date-1 WHERE workspace_id=$1",
+          [first.id],
+        );
+        await budget.reserve(userId, first.id);
+        assert.deepEqual(
+          await database.query(
+            'SELECT requests FROM kh_workspace_answer_budget WHERE workspace_id IN ($1,$2) ORDER BY requests',
+            [first.id, second.id],
+          ),
+          [{ requests: 1 }, { requests: 1 }],
+        );
+        await database.query('DELETE FROM kh_workspace WHERE id IN ($1,$2)', [
+          first.id,
+          second.id,
+        ]);
+        await database.query('DELETE FROM kh_user WHERE id=ANY($1::uuid[])', [
+          accounts.map(({ id }) => id),
+        ]);
       },
     );
 
@@ -1614,8 +1685,8 @@ test(
         await subtest.test(
           'isolates Wiki operations for the same administrator in two workspaces',
           async () => {
+            const homeSpace = randomUUID();
             const otherSpace = randomUUID();
-            const legacySpace = '00000000-0000-4000-8000-000000000001';
             const pageId = randomUUID();
             const unfiledPageId = randomUUID();
             const privateSource = randomUUID();
@@ -1630,14 +1701,16 @@ test(
               'fixture',
               '-c',
               `
-            INSERT INTO kh_workspace (id, name, kind) VALUES ('${otherSpace}', 'Separate Wiki space', 'ORGANIZATION');
-            INSERT INTO kh_workspace_member (workspace_id, user_id, role) VALUES ('${otherSpace}', '${admin.user.id}', 'ADMIN');
+            INSERT INTO kh_workspace (id, name, kind)
+              VALUES ('${homeSpace}', 'Home Wiki space', 'ORGANIZATION'), ('${otherSpace}', 'Separate Wiki space', 'ORGANIZATION');
+            INSERT INTO kh_workspace_member (workspace_id, user_id, role)
+              VALUES ('${homeSpace}', '${admin.user.id}', 'ADMIN'), ('${otherSpace}', '${admin.user.id}', 'ADMIN');
             INSERT INTO kh_user (username, display_name, password_hash) VALUES ('other-wiki-user', 'Other only', 'fixture');
             INSERT INTO kh_workspace_member (workspace_id, user_id)
               SELECT '${otherSpace}', id FROM kh_user WHERE username = 'other-wiki-user';
             INSERT INTO kh_wiki_page (id, author_id, workspace_id, latest_revision, state_version)
-              VALUES ('${pageId}', '${admin.user.id}', '${legacySpace}', 2, 2);
-            INSERT INTO kh_wiki_page (id, author_id, workspace_id) VALUES ('${unfiledPageId}', '${admin.user.id}', '${legacySpace}');
+              VALUES ('${pageId}', '${admin.user.id}', '${homeSpace}', 2, 2);
+            INSERT INTO kh_wiki_page (id, author_id, workspace_id) VALUES ('${unfiledPageId}', '${admin.user.id}', '${homeSpace}');
             INSERT INTO kh_wiki_revision (page_id, revision, title, sections, input_sources)
               VALUES ('${pageId}', 1, 'Workspace handbook phrase', '[]', '[]'),
               ('${pageId}', 2, 'Private stale draft', '[]', '${JSON.stringify([{ documentId: privateSource, reference: missingReference }])}');
@@ -1646,7 +1719,7 @@ test(
             );
             const call = (workspace, method, path, body) =>
               request(method, `wiki/${path}`, token, body, workspace);
-            const create = await call(legacySpace, 'POST', 'books', {
+            const create = await call(homeSpace, 'POST', 'books', {
               title: 'Workspace book',
               description: '',
               pageIds: [pageId],
@@ -1656,20 +1729,26 @@ test(
             const searchPath = `books/${bookId}/search?q=handbook`;
             const pagePath = `pages/${pageId}`;
             assert.equal(
-              (await call(legacySpace, 'GET', pagePath)).status,
+              (await call(homeSpace, 'GET', pagePath)).status,
               200,
             );
             assert.equal(
-              (await (await call(legacySpace, 'GET', searchPath)).json())
+              (await (await call(homeSpace, 'GET', searchPath)).json())
                 .items[0].pageId,
               pageId,
             );
-            assert.equal(
-              (
-                await (await call(legacySpace, 'GET', 'source-reviews')).json()
-              ).items.some((item) => item.pageId === pageId),
-              true,
+            const sourceReviews = await call(homeSpace, 'GET', 'source-reviews');
+            assert.equal(sourceReviews.status, 200);
+            const { items, next } = await sourceReviews.json();
+            assert.deepEqual(
+              items.map(({ pageId, revision, reasons }) => ({
+                pageId,
+                revision,
+                reasons,
+              })),
+              [{ pageId, revision: 2, reasons: ['deleted'] }],
             );
+            assert.equal(next, null);
             for (const path of [
               pagePath,
               `${pagePath}/versions`,
@@ -1717,7 +1796,7 @@ test(
             );
             assert.equal(
               (
-                await call(legacySpace, 'POST', `${pagePath}/ownership`, {
+                await call(homeSpace, 'POST', `${pagePath}/ownership`, {
                   stateVersion: 2,
                   username: 'other-wiki-user',
                 })

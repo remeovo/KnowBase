@@ -66,6 +66,7 @@ const { DirectedRouteEvidenceService } = load(
 );
 const { GraphRouteLookupService } = load('graph/graph-route-lookup.service.js');
 const { GraphDiscoveryService } = load('graph/graph-discovery.service.js');
+const { GraphOperationTelemetry } = load('graph/graph-operation-telemetry.js');
 const { KnowledgeGraphController } = load(
   'graph/knowledge-graph.controller.js',
 );
@@ -910,6 +911,7 @@ async function openRouteHttp(
   const module = await Test.createTestingModule({
     controllers: [KnowledgeGraphController, SourceController],
     providers: [
+      GraphOperationTelemetry,
       {
         provide: GraphDiscoveryService,
         useValue: discovery,
@@ -1031,12 +1033,14 @@ test(
       );
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      assert.match(response.headers.get('x-request-id'), /^[a-f0-9-]{36}$/);
       return (await response.json()).items;
     };
     const hops = async (query, account) => {
       const response = await lookup(query, account);
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      assert.match(response.headers.get('x-request-id'), /^[a-f0-9-]{36}$/);
       return (await response.json()).hops;
     };
     const firstSearch = performance.now();

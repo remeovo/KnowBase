@@ -6,6 +6,12 @@ export function wikiBookHref(id: string) {
   return `/wiki/books/${encodeURIComponent(id)}`;
 }
 
+export const wikiBookSearchAnchor = 'wiki-book-search';
+
+export function wikiBookSearchHref(id: string) {
+  return `${wikiBookHref(id)}#${wikiBookSearchAnchor}`;
+}
+
 export function wikiChapterAnchor(sectionId: number) {
   return `wiki-chapter-${sectionId}`;
 }

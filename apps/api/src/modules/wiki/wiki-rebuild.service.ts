@@ -8,6 +8,7 @@ import {
   runWithAnswerDeadline,
 } from '../answer/answer-execution';
 import type { AuthUser } from '../auth/auth.types';
+import { observeAsyncStage } from '../observability/answer-telemetry';
 import { workspaceId } from '../workspaces/workspace-context';
 import { WikiDraftComposer } from './wiki-draft-composer';
 import type { RebuildWikiDraftDto } from './wiki-draft.dto';
@@ -42,24 +43,33 @@ export class WikiRebuildService {
     signal: AbortSignal,
   ) {
     return runWithAnswerDeadline(async (execution) => {
-      const head = await this.editorHead(id, user);
-      if (head.stateVersion !== input.stateVersion) throw changed();
-      if (head.draftRevision !== null && !input.replaceDraft)
-        throw new ConflictException('Confirm replacing the current Wiki draft');
+      const head = await observeAsyncStage('wiki.editable_page', async () => {
+        const current = await this.editorHead(id, user);
+        if (current.stateVersion !== input.stateVersion) throw changed();
+        if (current.draftRevision !== null && !input.replaceDraft)
+          throw new ConflictException(
+            'Confirm replacing the current Wiki draft',
+          );
+        return current;
+      });
       checkAnswerDeadline();
       const draft = await this.composer.compose(input, user, execution);
-      await this.sources.assertCurrent(draft, user, input.sources);
+      await observeAsyncStage('wiki.recheck_sources', () =>
+        this.sources.assertCurrent(draft, user, input.sources),
+      );
       checkAnswerDeadline();
       const sections = newWikiSectionIds(draft.sections, head.latestRevision);
-      if (
-        !(await this.pages.append(
-          head,
-          user.id,
-          { ...draft, sections },
-          input.sources,
-        ))
-      )
-        throw changed();
+      await observeAsyncStage('wiki.save_draft', async () => {
+        if (
+          !(await this.pages.append(
+            head,
+            user.id,
+            { ...draft, sections },
+            input.sources,
+          ))
+        )
+          throw changed();
+      });
       return { id, status: 'draft' as const };
     }, signal);
   }

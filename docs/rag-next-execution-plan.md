@@ -4,7 +4,7 @@
 
 ## 新路线入口（M0–M10）
 
-用户已确认保留 TS，新增成熟工具迁移和 Agent/图谱/Wiki 等能力。后续顺序见[技术对齐与功能升级路线](rag-modernization-execution-plan.md)。M0、M1、M2 正式代码与隔离迁移验收已完成；真实模型补充及引句覆盖修复见[M2 报告](modernization/m2-acceptance-report.md)。用户业务部署尚未执行 M2 迁移；三轮真实模型补充未完成，BGE 偶发回退按用户决定暂不处理。[M3 模型网关](modernization/m3-acceptance-report.md)代码与隔离验收已完成，用户接受记录的表述和超时边界；业务部署待配置，下一开发阶段为 M4。本页保留 main 已完成的阶段 4–7 记录，公网、质量和部署边界继续开放，不因换路线标记通过。
+用户已确认保留 TS，新增成熟工具迁移和 Agent/图谱/Wiki 等能力。目前 M0–M10 的计划内代码已合入 `main`，现状和遗留项见[升级路线收尾总览](rag-modernization-execution-plan.md#收尾总览)。本页保留原阶段 4–7 的历史记录；公网、质量和部署边界不因更换路线而标记通过。
 
 ## 现在在哪里
 

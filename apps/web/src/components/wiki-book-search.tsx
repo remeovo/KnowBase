@@ -1,21 +1,27 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { RequestFailure } from '@/components/request-failure';
 import { wikiBooksApi, type WikiBookHit } from '@/lib/api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
-import { wikiChapterAnchor, wikiReadingHref } from '@/lib/wiki-navigation';
+import {
+  wikiBookSearchAnchor,
+  wikiChapterAnchor,
+  wikiReadingHref,
+} from '@/lib/wiki-navigation';
 
 export function WikiBookSearch({ bookId }: { bookId: string }) {
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
   const term = (params.get('q') ?? '').trim().slice(0, 80);
   return (
     <WikiBookSearchPanel
       key={`${bookId}:${term}`}
       bookId={bookId}
       term={term}
+      focusSearch={hash === `#${wikiBookSearchAnchor}`}
       onSearch={(next) =>
         setParams((current) => {
           const updated = new URLSearchParams(current);
@@ -31,17 +37,26 @@ export function WikiBookSearch({ bookId }: { bookId: string }) {
 function WikiBookSearchPanel({
   bookId,
   term,
+  focusSearch,
   onSearch,
 }: {
   bookId: string;
   term: string;
+  focusSearch: boolean;
   onSearch: (term: string) => void;
 }) {
   const [query, setQuery] = useState(term);
+  const input = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<
     { items: WikiBookHit[] } | { failure: RequestFailureInfo }
   >();
+  useEffect(() => {
+    if (!focusSearch) return;
+    input.current?.focus({ preventScroll: true });
+    input.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [focusSearch]);
+
   useEffect(() => {
     if (!term) return;
     const pending = new AbortController();
@@ -74,7 +89,7 @@ function WikiBookSearchPanel({
 
   return (
     <section
-      id="wiki-book-search"
+      id={wikiBookSearchAnchor}
       className="space-y-3 border-b border-border px-5 py-5 sm:px-9"
       aria-label="书内搜索"
     >
@@ -104,6 +119,7 @@ function WikiBookSearchPanel({
         </div>
         <div className="flex gap-2">
           <Input
+            ref={input}
             id="wiki-book-search-term"
             value={query}
             maxLength={80}

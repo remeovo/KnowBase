@@ -37,7 +37,10 @@ describe('answer HTTP cancellation lifecycle', () => {
     const f = fixture();
     f.reserve.mockRejectedValue({ status: 429 });
     await expect(f.invoke()).rejects.toMatchObject({ status: 429 });
-    expect(f.reserve).toHaveBeenCalledWith('user-1');
+    expect(f.reserve).toHaveBeenCalledWith(
+      'user-1',
+      '00000000-0000-4000-8000-000000000001',
+    );
     expect(f.answer).not.toHaveBeenCalled();
     expect(f.response.listenerCount('close')).toBe(0);
   });
