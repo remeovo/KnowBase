@@ -115,6 +115,33 @@ test(
       );
       const rollback = JSON.parse((await run(revision)).stdout);
       assert.equal(rollback.checks.milvus.status, 'ok');
+
+      const [active] = await env.source.query(
+        `SELECT collection.name, collection.dimensions FROM kh_vector_route route
+         JOIN kh_vector_collection collection ON collection.name = route.collection_name
+         WHERE route.id = 1`,
+      );
+      try {
+        await env.source.query(
+          'UPDATE kh_vector_collection SET dimensions = $1 WHERE name = $2',
+          [active.dimensions === 2 ? 3 : 2, active.name],
+        );
+        await assert.rejects(run(revision), (error) => {
+          assert.equal(error.code, 1);
+          assert.doesNotMatch(error.stdout, /kb_vector_/);
+          const mismatch = JSON.parse(error.stdout);
+          assert.deepEqual(mismatch.checks.milvus, {
+            status: 'failed',
+            reason: 'vector_schema_mismatch',
+          });
+          return true;
+        });
+      } finally {
+        await env.source.query(
+          'UPDATE kh_vector_collection SET dimensions = $1 WHERE name = $2',
+          [active.dimensions, active.name],
+        );
+      }
     }
 
     await env.source.query(

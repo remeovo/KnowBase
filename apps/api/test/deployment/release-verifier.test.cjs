@@ -92,7 +92,11 @@ test('checks both served artifacts and resolves Milvus from the active database 
     '--runtime-env',
     env,
   ]);
-  const collection = 'kb_vector_' + 'a'.repeat(32);
+  const collection = {
+    name: 'kb_vector_' + 'a'.repeat(32),
+    dimensions: 3,
+    space_id: 'b'.repeat(64),
+  };
   const report = await verify(options, async (probe) => {
     if (probe.name === 'postgres') return { status: 'ok', collection };
     if (probe.name === 'milvus') assert.equal(probe.collection, collection);
@@ -104,7 +108,7 @@ test('checks both served artifacts and resolves Milvus from the active database 
   assert.equal(report.checks.api.revision, revision);
   assert.doesNotMatch(
     JSON.stringify(report),
-    /fixture-token|kb_vector_|127\.0\.0\.1/,
+    /fixture-token|kb_vector_|b{64}|127\.0\.0\.1/,
   );
   await assert.rejects(
     parseOptions([
