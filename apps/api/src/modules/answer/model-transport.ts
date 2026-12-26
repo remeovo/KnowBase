@@ -19,14 +19,35 @@ import {
   observeModelCall,
 } from '../observability/model-call-telemetry';
 
+function primaryConnectionRefused(error: unknown): boolean {
+  let refused = false;
+  for (
+    let depth = 0;
+    depth < 4 && error && typeof error === 'object';
+    depth++
+  ) {
+    const cause = error as {
+      status?: unknown;
+      code?: unknown;
+      cause?: unknown;
+    };
+    if (typeof cause.status === 'number') return false;
+    if (cause.code === 'ECONNREFUSED') refused = true;
+    error = cause.cause;
+  }
+  return refused;
+}
+
 // Only transport recovery lives here; content/citation repair is a separate step.
 export async function invokeWithModelRecovery<T>(
   invoke: (signal: AbortSignal) => Promise<T>,
   model = 'unknown',
   prompt?: string,
+  backup?: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const execution = currentAnswerExecution();
   let localRetryUsed = false;
+  let request = invoke;
   while (true) {
     checkAnswerDeadline();
     if (execution) {
@@ -51,13 +72,20 @@ export async function invokeWithModelRecovery<T>(
       execution.reservedModelTokens =
         (execution.reservedModelTokens ?? 0) + reservation;
     }
+    let refused = false;
     try {
       if (execution) execution.modelCalls++;
       return await observeModelCall(model, async () => {
         try {
-          return await invokeOnce(invoke, execution?.signal);
+          return await invokeOnce(request, execution?.signal);
         } catch (error) {
           checkAnswerDeadline();
+          refused = Boolean(
+            execution &&
+            backup &&
+            request === invoke &&
+            primaryConnectionRefused(error),
+          );
           throw classifyModelFailure(error);
         }
       });
@@ -86,10 +114,12 @@ export async function invokeWithModelRecovery<T>(
         execution.transportRetryUsed = true;
         execution.transportRetries++;
       }
+      if (backup && refused) request = backup;
       emitAnswerTelemetry({
         event: 'rag.answer.retry',
         waitMs,
         errorCode: failure.code,
+        ...(refused ? { strategy: 'gateway_failover' as const } : {}),
       });
       try {
         await delay(waitMs, undefined, { signal: execution?.signal });

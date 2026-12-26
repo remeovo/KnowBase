@@ -28,7 +28,14 @@ export type StageName =
   | 'context.expand'
   | 'generation.total'
   | 'citation.validate'
-  | 'citation.build';
+  | 'citation.build'
+  | 'wiki.editable_page'
+  | 'wiki.read_sources'
+  | 'wiki.reserve_quota'
+  | 'wiki.generate'
+  | 'wiki.validate_draft'
+  | 'wiki.recheck_sources'
+  | 'wiki.save_draft';
 
 export type RerankReason =
   | 'model_selected'
@@ -100,7 +107,12 @@ export type TelemetryDetail =
       failure?: ModelFailureDiagnostic;
       transport?: ModelTransportTiming;
     }
-  | { event: 'rag.answer.retry'; waitMs: number; errorCode: string }
+  | {
+      event: 'rag.answer.retry';
+      waitMs: number;
+      errorCode: string;
+      strategy?: 'gateway_failover';
+    }
   | { event: 'rag.answer.repair' };
 
 export interface StageStats {

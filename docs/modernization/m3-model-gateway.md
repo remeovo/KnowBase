@@ -50,6 +50,11 @@ docker compose --env-file /absolute/path/to/gateway.env \
 
 网关后续 TODO 统一维护在[总路线的 M3 小节](../rag-modernization-execution-plan.md#todo网关后续完善)。
 
+### M10：同模型备用网关与工作区限额
+
+- **备用网关默认关闭。** 要启用，须配置经授权且使用相同精确 `deepseek-flash` 路由的独立 LiteLLM 地址和密钥：`LITELLM_BACKUP_BASE_URL`、`LITELLM_BACKUP_API_KEY`。主备地址均须是最终端点，不跟随重定向。只在主网关连接被拒绝、未收到 HTTP 状态、且同一问答尚有传输恢复次数和总预算时尝试一次。鉴权、欠费、限流、HTTP 错误、生成超时、取消和模型输出异常不会触发切换；Wiki 仍只允许一次调用。下一个请求优先使用主地址，备用不可用不再级联。该能力覆盖网关连接故障，不承诺上游供应商容灾或自动换模型。
+- **工作区日限额默认关闭。** 先应用 PostgreSQL `028`，再按需设置 `ANSWER_DAILY_REQUESTS_PER_WORKSPACE`，`0` 表示仅保留已有用户限额。启用后，问答和 Wiki 生成/重建共同使用已授权工作区的请求额度；用户与工作区在同一事务、按 UTC 自然日预留，工作区拒绝不会扣用户额度。它限制请求次数，不统计费用，不覆盖其他内部网关客户端，也不是按任务、团队费率或 Token 的账本。
+
 ## 本地复跑
 
 ```sh

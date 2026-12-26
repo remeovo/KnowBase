@@ -15,7 +15,10 @@ describe('LiteLLM provider header normalization', () => {
       'http://gateway.test',
       init,
     );
-    expect(fetcher).toHaveBeenCalledWith('http://gateway.test', init);
+    expect(fetcher).toHaveBeenCalledWith('http://gateway.test', {
+      ...init,
+      redirect: 'manual',
+    });
     expect(result.status).toBe(429);
     expect(result.headers.get('retry-after')).toBe('10');
     expect(await result.text()).toBe('private error');
@@ -31,9 +34,9 @@ describe('LiteLLM provider header normalization', () => {
         },
       });
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-      expect(
-        await fetchWithGatewayDiagnostics('http://gateway.test'),
-      ).toBe(response);
+      expect(await fetchWithGatewayDiagnostics('http://gateway.test')).toBe(
+        response,
+      );
     },
   );
 });

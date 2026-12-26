@@ -25,9 +25,7 @@ afterEach(async () => {
 async function endpoint(handler: Parameters<typeof createServer>[0]) {
   const server = createServer(handler);
   servers.push(server);
-  await new Promise<void>((resolve) =>
-    server.listen(0, '127.0.0.1', resolve),
-  );
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
 }
 const config = (url: string) =>
@@ -57,6 +55,112 @@ const completion = {
 };
 
 describe('LiteLLM chat adapter', () => {
+  it('does not forward a prompt to a redirect target or treat a redirect as failover', async () => {
+    let targetRequests = 0;
+    let backupRequests = 0;
+    const target = await endpoint((_request, response) => {
+      targetRequests++;
+      response
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify(completion));
+    });
+    const gateway = await endpoint((_request, response) =>
+      response.writeHead(307, { location: target }).end(),
+    );
+    const backup = await endpoint((_request, response) => {
+      backupRequests++;
+      response.writeHead(500).end();
+    });
+    const provider = new ChatModelService(
+      new ConfigService({
+        LITELLM_BASE_URL: gateway,
+        LITELLM_API_KEY: 'primary-secret',
+        LITELLM_BACKUP_BASE_URL: backup,
+        LITELLM_BACKUP_API_KEY: 'backup-secret',
+      }),
+    );
+    await expect(
+      runWithAnswerDeadline(() => provider.generate('private fixture prompt')),
+    ).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    expect(targetRequests).toBe(0);
+    expect(backupRequests).toBe(0);
+  });
+
+  it('spends the existing retry slot on a same-model backup when the primary refuses connection', async () => {
+    const calls: { model: string; authorization?: string }[] = [];
+    const backup = await endpoint(async (request, response) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(chunk);
+      calls.push({
+        model: JSON.parse(Buffer.concat(chunks).toString()).model,
+        authorization: request.headers.authorization,
+      });
+      response
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify(completion));
+    });
+    const refused = await endpoint(() => {});
+    const closed = servers.pop()!;
+    await new Promise<void>((resolve) => closed.close(() => resolve()));
+    const service = new ChatModelService(
+      new ConfigService({
+        LITELLM_BASE_URL: refused,
+        LITELLM_API_KEY: 'primary-secret',
+        LITELLM_BACKUP_BASE_URL: backup,
+        LITELLM_BACKUP_API_KEY: 'backup-secret',
+      }),
+    );
+    const events: TelemetryEvent[] = [];
+    const telemetry = new AnswerTelemetry((event) => events.push(event));
+    await withAnswerTelemetry(telemetry, () =>
+      runWithAnswerDeadline(async (execution) => {
+        expect(await service.generate('private fixture prompt')).toBe('answer');
+        expect(execution).toMatchObject({ modelCalls: 2, transportRetries: 1 });
+        await expect(
+          service.generate('second invocation'),
+        ).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+      }),
+    );
+    expect(calls).toEqual([
+      { model: 'deepseek-flash', authorization: 'Bearer backup-secret' },
+    ]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        event: 'rag.answer.retry',
+        strategy: 'gateway_failover',
+      }),
+    );
+    expect(JSON.stringify(events)).not.toMatch(
+      /primary-secret|backup-secret|private fixture prompt/,
+    );
+  });
+
+  it.each([401, 402, 429, 503])(
+    'never sends a request to the backup after HTTP %s',
+    async (status) => {
+      let calls = 0;
+      const primary = await endpoint((_request, response) =>
+        response.writeHead(status, { 'retry-after': '10' }).end(),
+      );
+      const backup = await endpoint((_request, response) => {
+        calls++;
+        response.writeHead(500).end();
+      });
+      const service = new ChatModelService(
+        new ConfigService({
+          LITELLM_BASE_URL: primary,
+          LITELLM_API_KEY: 'primary-secret',
+          LITELLM_BACKUP_BASE_URL: backup,
+          LITELLM_BACKUP_API_KEY: 'backup-secret',
+        }),
+      );
+      await expect(
+        runWithAnswerDeadline(() => service.generate('fixture')),
+      ).rejects.toHaveProperty('code');
+      expect(calls).toBe(0);
+    },
+  );
+
   it('sends the gateway key and fixed answer parameters; records route and cache usage', async () => {
     let request: any, auth: string | undefined;
     const url = await endpoint(async (req, res) => {
@@ -83,9 +187,7 @@ describe('LiteLLM chat adapter', () => {
       max_tokens: 4096,
       temperature: 0,
     });
-    expect(
-      events.find((e) => e.event === 'rag.answer.model'),
-    ).toMatchObject({
+    expect(events.find((e) => e.event === 'rag.answer.model')).toMatchObject({
       gateway: { provider: 'litellm', revision: '1.112.0' },
       cacheReadTokens: 7,
       usage: { totalTokens: 20 },
@@ -106,9 +208,7 @@ describe('LiteLLM chat adapter', () => {
           'content-type': 'application/json',
           'retry-after': '10',
         });
-        res.end(
-          JSON.stringify({ error: { message: 'private upstream' } }),
-        );
+        res.end(JSON.stringify({ error: { message: 'private upstream' } }));
       });
       await expect(
         new ChatModelService(config(url)).generate('x'),
@@ -151,9 +251,7 @@ describe('LiteLLM chat adapter', () => {
       }
       calls++;
       res.setHeader('content-type', 'application/json');
-      res.end(
-        JSON.stringify({ ...completion, model: 'unexpected-model' }),
-      );
+      res.end(JSON.stringify({ ...completion, model: 'unexpected-model' }));
     });
     await expect(
       new ChatModelService(config(url)).generate('x'),

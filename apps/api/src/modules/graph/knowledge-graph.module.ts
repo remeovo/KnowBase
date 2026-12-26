@@ -6,6 +6,7 @@ import { KnowledgeGraphQueryService } from './knowledge-graph-query.service';
 import { DirectedRouteEvidenceService } from './directed-route-evidence.service';
 import { GraphRouteLookupService } from './graph-route-lookup.service';
 import { GraphDiscoveryService } from './graph-discovery.service';
+import { GraphOperationTelemetry } from './graph-operation-telemetry';
 import { IndexingModule } from '../indexing/indexing.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { IndexingModule } from '../indexing/indexing.module';
     DirectedRouteEvidenceService,
     GraphRouteLookupService,
     GraphDiscoveryService,
+    GraphOperationTelemetry,
   ],
   exports: [KnowledgeGraphQueryService, DirectedRouteEvidenceService],
 })

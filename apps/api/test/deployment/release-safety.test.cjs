@@ -350,6 +350,7 @@ test(
       'kh_document_release',
       'kh_github_markdown_source',
       'kh_github_markdown_file',
+      'kh_workspace_answer_budget',
     ];
     const catalog = (database) =>
       psql(
@@ -603,6 +604,76 @@ test(
           ),
           't',
         );
+      },
+    );
+
+    await t.test(
+      'reserves a shared workspace quota atomically and keeps other workspaces independent',
+      async (subtest) => {
+        const database = await new DataSource({
+          type: 'postgres',
+          url: `postgresql://fixture:${api.POSTGRES_PASSWORD}@${db.endpoint}/fixture`,
+        }).initialize();
+        subtest.after(() => database.destroy());
+        const { ConfigService } = require('@nestjs/config');
+        const {
+          AnswerRequestBudgetService,
+        } = require('../../dist/src/modules/answer/answer-request-budget.service.js');
+        const budget = new AnswerRequestBudgetService(
+          database,
+          new ConfigService({
+            ANSWER_DAILY_REQUESTS_PER_USER: '5',
+            ANSWER_DAILY_REQUESTS_PER_WORKSPACE: '1',
+          }),
+        );
+        const accounts =
+          await database.query(`INSERT INTO kh_user(username, display_name, password_hash)
+        VALUES ('quota-alpha', 'Quota Alpha', 'fixture'), ('quota-beta', 'Quota Beta', 'fixture') RETURNING id`);
+        const [first, second] =
+          await database.query(`INSERT INTO kh_workspace(name, kind)
+        VALUES ('Quota First', 'ORGANIZATION'), ('Quota Second', 'ORGANIZATION') RETURNING id`);
+        const attempts = await Promise.allSettled(
+          accounts.map(({ id }) => budget.reserve(id, first.id)),
+        );
+        assert.equal(
+          attempts.filter((result) => result.status === 'fulfilled').length,
+          1,
+        );
+        const rejected = attempts.findIndex(
+          (result) => result.status === 'rejected',
+        );
+        assert.equal(
+          attempts[rejected].reason.getResponse().code,
+          'WORKSPACE_ANSWER_DAILY_LIMIT',
+        );
+        const userId = accounts[rejected].id;
+        assert.deepEqual(
+          await database.query(
+            'SELECT requests FROM kh_answer_request_budget WHERE user_id=$1',
+            [userId],
+          ),
+          [],
+        );
+        await budget.reserve(userId, second.id);
+        await database.query(
+          "UPDATE kh_workspace_answer_budget SET window_day=(now() AT TIME ZONE 'UTC')::date-1 WHERE workspace_id=$1",
+          [first.id],
+        );
+        await budget.reserve(userId, first.id);
+        assert.deepEqual(
+          await database.query(
+            'SELECT requests FROM kh_workspace_answer_budget WHERE workspace_id IN ($1,$2) ORDER BY requests',
+            [first.id, second.id],
+          ),
+          [{ requests: 1 }, { requests: 1 }],
+        );
+        await database.query('DELETE FROM kh_workspace WHERE id IN ($1,$2)', [
+          first.id,
+          second.id,
+        ]);
+        await database.query('DELETE FROM kh_user WHERE id=ANY($1::uuid[])', [
+          accounts.map(({ id }) => id),
+        ]);
       },
     );
 

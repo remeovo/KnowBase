@@ -6,7 +6,8 @@ const path = require('node:path');
 const { FaultControl } = require('../ingestion/resilience/fault-control.cjs');
 const { vector, graphFixture, answerFixture } = require('./model-fixtures.cjs');
 const root = path.resolve(__dirname, '../../../..');
-const load = (file) => require(path.join(root, 'apps/api/dist/src', file));
+const apiBuild = process.env.RECOVERY_TEST_API_BUILD || path.join(root, 'apps/api/dist/src');
+const load = (file) => require(path.join(apiBuild, file));
 
 async function bootstrap() {
   if (!process.send) throw Error('Lifecycle test app requires private IPC');
@@ -245,8 +246,12 @@ async function bootstrap() {
       'pipeline/semantic-index/vector-switch.service.js',
       'VectorSwitchService',
     );
-    const target = await switches.prepare(admin.id);
-    await switches.switch(admin.id, target.name, 'milvus');
+    if (process.env.RECOVERY_REBUILD_VECTOR === 'true') {
+      await require('../ingestion/recovery/vector-restore.cjs').restoreVector(service, source);
+    } else if (process.env.RECOVERY_KEEP_VECTOR_ROUTE !== 'true') {
+      const target = await switches.prepare(admin.id);
+      await switches.switch(admin.id, target.name, 'milvus');
+    }
   }
   await app.listen(process.env.PORT, '127.0.0.1');
 }

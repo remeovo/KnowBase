@@ -52,4 +52,33 @@ describe('OpenAI compatible chat settings', () => {
       ),
     ).toThrow('LITELLM_MODEL must not be empty');
   });
+
+  it('permits only a separately configured exact Flash backup', () => {
+    const base = {
+      LITELLM_API_KEY: 'primary',
+      LITELLM_BASE_URL: 'https://primary.test/v1',
+    };
+    const backup = {
+      LITELLM_BACKUP_API_KEY: 'backup',
+      LITELLM_BACKUP_BASE_URL: 'https://backup.test/v1/',
+    };
+    const settings = (values: Record<string, string>) =>
+      openAiChatSettings(new ConfigService({ ...base, ...values }), 'LITELLM');
+    expect(settings(backup).backup).toEqual({
+      apiKey: 'backup',
+      baseURL: 'https://backup.test/v1',
+    });
+    expect(() => settings({ LITELLM_BACKUP_API_KEY: 'backup' })).toThrow(
+      'exact deepseek-flash route',
+    );
+    expect(() =>
+      settings({ ...backup, LITELLM_MODEL: 'another-model' }),
+    ).toThrow('exact deepseek-flash route');
+    expect(() =>
+      settings({
+        ...backup,
+        LITELLM_BACKUP_BASE_URL: 'https://primary.test/alternate',
+      }),
+    ).toThrow('separate origin');
+  });
 });

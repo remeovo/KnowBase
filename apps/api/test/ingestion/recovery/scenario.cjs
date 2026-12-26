@@ -21,6 +21,8 @@ const rebuildRoutes = [
 ];
 const tables = [
   'kh_user',
+  'kh_answer_request_budget',
+  'kh_workspace_answer_budget',
   'kh_document',
   'kh_document_parse_task',
   'kh_pipeline_outbox',
