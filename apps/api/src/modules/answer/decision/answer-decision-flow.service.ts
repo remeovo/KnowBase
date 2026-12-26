@@ -88,12 +88,16 @@ export class AnswerDecisionFlowService {
       reason = r;
       if (text) message = text;
     };
-    const finishConflict = () =>
+    const finishConflict = () => {
+      missing = assessment.items
+        .filter(({ status }) => status !== 'conflict')
+        .map(({ requirement }) => plan.requirements[requirement - 1]);
       finish(
         'conflict',
         'source_conflict',
         '资料存在相互冲突的规定，暂时无法确定唯一答案。',
       );
+    };
     const hasConflict = () =>
       assessment?.items.some((item) => item.status === 'conflict');
     const hasSupported = () =>
@@ -217,7 +221,10 @@ export class AnswerDecisionFlowService {
       if (!generated || generated.outcome === 'invalid-evidence')
         return restoreVerifiedAnswer('invalid_evidence');
       if (generated.status === 'conflict') {
-        if (hasConflict()) return restoreVerifiedAnswer('unsupported_answer');
+        if (hasConflict()) {
+          if (!verified && hasSupported() && !completionUsed) return 'complete';
+          return restoreVerifiedAnswer('unsupported_answer');
+        }
         const checkedConflict = await this.decisions.assess(
           question,
           plan,
