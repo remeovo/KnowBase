@@ -279,6 +279,11 @@ export class AnswerDecisionFlowService {
           (x) => x.requirement === id && x.status === 'supported',
         ),
       );
+      // A grounded draft with no covered requirement cannot be kept as a partial answer.
+      if (missing.length + conflicting.length === plan.requirements.length) {
+        if (evidenceReady && !completionUsed) return 'complete';
+        return restoreVerifiedAnswer('incomplete_answer');
+      }
       verified = { generated, missing };
       if (evidenceReady && !completionUsed) return 'complete';
       finish('partial', 'incomplete_answer');
