@@ -11,6 +11,7 @@ export const questionPlanSchema = z
 export type QuestionPlan = z.infer<typeof questionPlanSchema>;
 export const evidenceAssessmentSchema = z
   .object({
+    clarification: z.string().trim().min(1).max(300).nullable().optional(),
     items: z
       .array(
         z

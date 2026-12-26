@@ -17,7 +17,6 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { KnowledgeGraphModule } from './modules/graph/knowledge-graph.module';
 import { EvaluationModule } from './modules/evaluation/evaluation.module';
-import { TravelPolicyModule } from './modules/travel-policy/travel-policy.module';
 import { WikiModule } from './modules/wiki/wiki.module';
 
 @Module({
@@ -55,7 +54,6 @@ import { WikiModule } from './modules/wiki/wiki.module';
     KnowledgeGraphModule,
     EvaluationModule,
     WikiModule,
-    TravelPolicyModule,
   ],
   controllers: [HealthController],
 })

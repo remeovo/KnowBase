@@ -78,11 +78,11 @@ function fixture(
     new AnswerSourceAccessService(accessStore as any),
   );
   const publish = vi.fn();
-  const run = (signal?: AbortSignal) =>
+  const run = (signal?: AbortSignal, question = '差旅材料和额度') =>
     runWithAnswerDeadline(
       (e) =>
         flow.run(
-          { question: '差旅材料和额度', topK: 5 },
+          { question, topK: 5 },
           { id: 'u', role: 'MEMBER', team: 'A' } as any,
           e,
           publish,
@@ -193,6 +193,93 @@ describe('controlled decision RAG', () => {
     });
     expect(f.retrieval.retrieve).not.toHaveBeenCalled();
     expect(f.model.generate).toHaveBeenCalledOnce();
+  });
+  it.each([
+    ['这个版本支持多大附件？', '请提供软件版本。', '附件大小上限'],
+    [
+      '我下周能提交申请吗？具体日期没定。',
+      '请确认具体提交日期。',
+      '是否可以提交申请',
+    ],
+  ])(
+    'asks for a missing applicability condition in %s',
+    async (question, clarification, requirement) => {
+      const f = fixture([
+        { query: question, clarification, requirements: [requirement] },
+      ]);
+      expect(await f.run(undefined, question)).toMatchObject({
+        status: 'clarification',
+        answer: clarification,
+        citations: [],
+      });
+      expect(f.retrieval.retrieve).not.toHaveBeenCalled();
+      expect(f.model.generate).toHaveBeenCalledOnce();
+    },
+  );
+  it('asks about scope when authorized evidence reveals different limits', async () => {
+    const question = '上传附件的大小上限是多少？';
+    const f = fixture(
+      [
+        {
+          query: question,
+          clarification: null,
+          requirements: ['附件大小上限'],
+        },
+        {
+          clarification: '请问你使用的是哪个软件版本？',
+          items: [{ requirement: 1, status: 'missing', evidence: [] }],
+        },
+      ],
+      [
+        [
+          source('a', '版本 1 的上限为 10 MB。'),
+          source('b', '版本 2 的上限为 50 MB。'),
+        ],
+      ],
+    );
+    expect(await f.run(undefined, question)).toMatchObject({
+      status: 'clarification',
+      answer: '请问你使用的是哪个软件版本？',
+      citations: [],
+      contexts: [],
+    });
+    expect(f.accessStore.validate).toHaveBeenCalled();
+    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
+    expect(f.model.generate).toHaveBeenCalledTimes(2);
+  });
+  it('does not publish grounded background as partial when it covers none of the requested facts', async () => {
+    const question = '1 月 3 日提交资料，申请费是多少？';
+    const quote = '1 月 2 日前的申请费为 50 元。';
+    const f = fixture(
+      [
+        {
+          query: question,
+          clarification: null,
+          requirements: ['1 月 3 日的申请费'],
+        },
+        {
+          items: [
+            {
+              requirement: 1,
+              status: 'supported',
+              evidence: [{ sourceId: 'S1', quote }],
+            },
+          ],
+        },
+        answerOutput('所引规定没有覆盖 1 月 3 日。', quote),
+        review([1]),
+        { query: null },
+      ],
+      [[source('a', quote)]],
+    );
+    expect(await f.run(undefined, question)).toMatchObject({
+      status: 'insufficient',
+      citations: [],
+      contexts: [],
+      decision: { missing: ['1 月 3 日的申请费'] },
+    });
+    expect(f.publish).toHaveBeenCalledOnce();
+    expect(f.retrieval.retrieve).toHaveBeenCalledOnce();
   });
   it('fills an omitted answer from existing evidence without re-retrieving', async () => {
     const f = fixture([

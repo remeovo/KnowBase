@@ -135,6 +135,14 @@ export class AnswerDecisionFlowService {
       }
       assessment = await this.decisions.assess(question, plan, items);
       missing = missingRequirements(plan, assessment);
+      if (assessment.clarification) {
+        finish(
+          'clarification',
+          'needs_clarification',
+          assessment.clarification,
+        );
+        return 'finish';
+      }
       if (hasConflict()) {
         if (hasSupported()) return 'generate';
         finishConflict();
@@ -273,6 +281,12 @@ export class AnswerDecisionFlowService {
       if (!missing.length && !hasConflict()) {
         finish('answered', 'complete');
         return 'finish';
+      }
+      // Grounded background does not make an answer partial unless it covers
+      // at least one requested item outside the verified conflicts.
+      if (missing.length + conflicting.length === plan.requirements.length) {
+        if (!verified && !hasConflict() && round < 2) return 'refine';
+        return restoreVerifiedAnswer('incomplete_answer');
       }
       const evidenceReady = checked.missing.some((id) =>
         assessment.items.some(

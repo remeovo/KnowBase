@@ -69,6 +69,7 @@ async function main() {
     options: {
       execute: { type: 'boolean' },
       screen: { type: 'boolean' },
+      cases: { type: 'string' },
       local: { type: 'boolean' },
       'max-calls': { type: 'string' },
       'max-tokens': { type: 'string' },
@@ -77,9 +78,16 @@ async function main() {
   assert.equal(positionals.length, 1, 'Expected a new output directory');
   const input = await fs.readFile(corpusFile);
   const corpus = JSON.parse(input);
-  const cases = corpus.cases.filter(
-    (item) => !values.screen || corpus.screen.includes(item.id),
-  );
+  assert.ok(!(values.cases && values.screen), 'Use --cases or --screen');
+  const ids =
+    values.cases?.split(',') ?? (values.screen ? corpus.screen : undefined);
+  if (ids)
+    assert.ok(
+      ids.length &&
+        ids.every((id) => corpus.cases.some((item) => item.id === id)),
+      'Unknown case',
+    );
+  const cases = corpus.cases.filter((item) => !ids || ids.includes(item.id));
   const work = cases.map((item) => ({ item, reversed: false }));
   for (const id of corpus.reverse) {
     const item = cases.find((candidate) => candidate.id === id);
