@@ -106,6 +106,8 @@ curl -X POST http://localhost:3000/api/v1/documents/<document-id>/publish \
 
 业务管理员可以审核、发布和创建普通账号。组织管理员在[成员与团队](docs/organization-management.md)分配角色和团队。普通成员只能访问自己拥有、公开或所在团队可见的已发布文档；历史文档中缺少权限配置时按 `PRIVATE` 处理。
 
+组织成员可在「AI 问答 → 查差旅标准」按业务生效日期、城市和人员类别查询可核验的住宿上限。组织管理员负责[差旅条款审核](docs/travel-policy.md)。
+
 异步管线说明见 [docs/pipeline.md](./docs/pipeline.md)。
 
 Langfuse 观测链路说明见 [docs/observability.md](./docs/observability.md)。

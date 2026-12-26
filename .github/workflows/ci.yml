@@ -78,6 +78,9 @@ jobs:
       - name: Declared graph route against isolated indexes
         if: matrix.node-version == '24'
         run: node --test --test-concurrency=1 --test-name-pattern='explicit route HTTP' apps/api/test/indexing/consistency.test.cjs
+      - name: Travel policy query and approval against local PostgreSQL
+        if: matrix.node-version == '24'
+        run: node --test --test-concurrency=1 apps/api/test/answer-policy-dates/product.test.cjs
       - name: Workspace and source lifecycle against local fixtures
         if: matrix.node-version == '24'
         run: node --test --test-concurrency=1 --test-name-pattern='workspace-isolation|document-release-keeps-old-policy|github-markdown-sync-is-incremental|wiki-onboarding-topic' apps/api/test/access-lifecycle/scenarios.test.cjs

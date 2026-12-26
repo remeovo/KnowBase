@@ -118,7 +118,10 @@ export function AskPage() {
         title="AI 问答"
         description="把问题交给知识库，让每个答案都有据可循。"
         actions={
-          <div className="ml-auto flex items-center gap-2 text-[12px] text-muted-foreground">
+          <div className="ml-auto flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/ask/travel-policy">查差旅标准</Link>
+            </Button>
             <span>召回数量</span>
             <Select value={topK} onValueChange={setTopK}>
               <SelectTrigger className="w-[92px]" aria-label="召回数量">

@@ -14,6 +14,7 @@ import { SourcePage } from '@/pages/source-page';
 import { DocumentDetailPage } from '@/pages/document-detail-page';
 import { ReviewQueuePage } from '@/pages/review-queue-page';
 import { LoginPage } from '@/pages/login-page';
+import { TravelPolicyPage } from '@/pages/travel-policy-page';
 import { AskPage } from '@/pages/ask-page';
 import { SearchPage } from '@/pages/search-page';
 import { GraphPage } from '@/pages/graph-page';
@@ -50,6 +51,7 @@ const router = createBrowserRouter([
       { path: '/sources/:id', element: <SourcePage /> },
       { path: '/documents/:id', element: <DocumentDetailPage /> },
       { path: '/ask', element: <AskPage /> },
+      { path: '/ask/travel-policy', element: <TravelPolicyPage /> },
       { path: '/search', element: <SearchPage /> },
       { path: '/graph', element: <GraphPage /> },
       { path: '/wiki', element: <WikiReadingPage /> },

@@ -1,0 +1,306 @@
+{
+  "rules": [
+    {
+      "id": "a-old",
+      "source": "a-old",
+      "cities": ["上海"],
+      "role": "正式员工",
+      "from": "2026-01-01",
+      "until": "2026-07-01",
+      "amount": 500
+    },
+    {
+      "id": "a-new",
+      "source": "a-new",
+      "cities": ["上海"],
+      "role": "正式员工",
+      "from": "2026-07-01",
+      "until": "2027-01-01",
+      "amount": 800
+    },
+    {
+      "id": "a-beijing",
+      "source": "a-beijing",
+      "cities": ["北京"],
+      "role": "正式员工",
+      "from": "2026-01-01",
+      "until": "2027-01-01",
+      "amount": 650
+    },
+    {
+      "id": "a-vendor",
+      "source": "a-vendor",
+      "cities": ["上海"],
+      "role": "外派顾问",
+      "from": "2026-07-01",
+      "until": "2027-01-01",
+      "amount": 420
+    },
+    {
+      "id": "a-repeat",
+      "source": "a-repeat",
+      "cities": ["上海"],
+      "role": "正式员工",
+      "from": "2026-07-01",
+      "until": "2027-01-01",
+      "amount": 800
+    },
+    {
+      "id": "b-main",
+      "source": "b-main",
+      "cities": ["深圳", "广州"],
+      "role": "配送员",
+      "from": "2026-05-01",
+      "until": "2026-09-01",
+      "amount": 560
+    },
+    {
+      "id": "b-conflict",
+      "source": "b-conflict",
+      "cities": ["深圳"],
+      "role": "配送员",
+      "from": "2026-06-01",
+      "until": "2026-07-01",
+      "amount": 690
+    },
+    {
+      "id": "b-replaced",
+      "source": "b-replaced",
+      "cities": ["厦门"],
+      "role": "配送员",
+      "from": "2026-01-01",
+      "until": "2026-07-04",
+      "amount": 390
+    },
+    {
+      "id": "b-replacement",
+      "source": "b-replacement",
+      "cities": ["厦门"],
+      "role": "配送员",
+      "from": "2026-07-04",
+      "until": "2027-01-01",
+      "amount": 470,
+      "supersedes": "b-replaced"
+    },
+    {
+      "id": "b-draft",
+      "source": "b-draft",
+      "cities": ["广州"],
+      "role": "配送员",
+      "from": null,
+      "until": null,
+      "amount": 720,
+      "approved": false
+    },
+    {
+      "id": "c-dec",
+      "source": "c-dec",
+      "cities": ["杭州"],
+      "role": "签约工程师",
+      "from": "2026-12-26",
+      "until": "2027-01-03",
+      "amount": 770
+    },
+    {
+      "id": "c-jan",
+      "source": "c-jan",
+      "cities": ["杭州"],
+      "role": "签约工程师",
+      "from": "2027-01-05",
+      "until": "2027-02-01",
+      "amount": 610
+    },
+    {
+      "id": "c-regular",
+      "source": "c-approval",
+      "cities": ["武汉"],
+      "role": "签约工程师",
+      "from": "2027-01-01",
+      "until": "2027-02-01",
+      "amount": 450
+    },
+    {
+      "id": "c-prior-approved",
+      "source": "c-approval",
+      "cities": ["武汉"],
+      "role": "签约工程师",
+      "from": "2027-01-01",
+      "until": "2027-02-01",
+      "amount": 730,
+      "requiresApproval": true,
+      "supersedes": "c-regular"
+    },
+    {
+      "id": "c-temp",
+      "source": "c-temp",
+      "cities": ["杭州"],
+      "role": "临时访客",
+      "from": "2026-12-26",
+      "until": "2027-02-01",
+      "amount": 360
+    },
+    {
+      "id": "c-nanjing",
+      "source": "c-nanjing",
+      "cities": ["南京"],
+      "role": "签约工程师",
+      "from": "2027-01-01",
+      "until": "2027-02-01",
+      "amount": 510
+    }
+  ],
+  "requests": {
+    "a-early": {
+      "date": "2026-06-20",
+      "city": "上海",
+      "role": "正式员工"
+    },
+    "b-overlap": {
+      "date": "2026-06-15",
+      "city": "深圳",
+      "role": "配送员"
+    },
+    "c-gap": {
+      "date": "2027-01-03",
+      "city": "杭州",
+      "role": "签约工程师"
+    },
+    "a-first": {
+      "date": "2026-07-01",
+      "city": "上海",
+      "role": "正式员工"
+    },
+    "b-replace-first": {
+      "date": "2026-07-04",
+      "city": "厦门",
+      "role": "配送员"
+    },
+    "c-approval-yes": {
+      "date": "2027-01-09",
+      "city": "武汉",
+      "role": "签约工程师",
+      "approval": true
+    },
+    "a-city-missing": {
+      "date": "2026-08-10",
+      "city": null,
+      "role": "正式员工"
+    },
+    "b-draft-ignored": {
+      "date": "2026-06-15",
+      "city": "广州",
+      "role": "配送员"
+    },
+    "c-jan-first": {
+      "date": "2027-01-05",
+      "city": "杭州",
+      "role": "签约工程师"
+    },
+    "a-vendor": {
+      "date": "2026-08-10",
+      "city": "上海",
+      "role": "外派顾问"
+    },
+    "b-vague-date": {
+      "date": null,
+      "city": "厦门",
+      "role": "配送员"
+    },
+    "c-role": {
+      "date": "2027-01-03",
+      "city": "杭州",
+      "role": "临时访客"
+    },
+    "a-last": {
+      "date": "2026-06-30",
+      "city": "上海",
+      "role": "正式员工"
+    },
+    "b-before-overlap": {
+      "date": "2026-05-31",
+      "city": "深圳",
+      "role": "配送员"
+    },
+    "c-year-start": {
+      "date": "2027-01-01",
+      "city": "杭州",
+      "role": "签约工程师"
+    },
+    "a-other-city": {
+      "date": "2026-08-10",
+      "city": "北京",
+      "role": "正式员工"
+    },
+    "b-overlap-end": {
+      "date": "2026-06-30",
+      "city": "深圳",
+      "role": "配送员"
+    },
+    "c-year-last": {
+      "date": "2027-01-02",
+      "city": "杭州",
+      "role": "签约工程师"
+    },
+    "a-duplicate": {
+      "date": "2026-09-01",
+      "city": "上海",
+      "role": "正式员工"
+    },
+    "b-after-overlap": {
+      "date": "2026-07-01",
+      "city": "深圳",
+      "role": "配送员"
+    },
+    "c-approval-no": {
+      "date": "2027-01-09",
+      "city": "武汉",
+      "role": "签约工程师",
+      "approval": false
+    },
+    "a-expired": {
+      "date": "2027-01-02",
+      "city": "上海",
+      "role": "正式员工"
+    },
+    "b-replace-last": {
+      "date": "2026-07-03",
+      "city": "厦门",
+      "role": "配送员"
+    },
+    "c-approval-unsaid": {
+      "date": "2027-01-09",
+      "city": "武汉",
+      "role": "签约工程师"
+    },
+    "a-role-missing": {
+      "date": "2026-08-10",
+      "city": "上海",
+      "role": null
+    },
+    "b-uncovered-city": {
+      "date": "2026-06-15",
+      "city": "珠海",
+      "role": "配送员"
+    },
+    "c-other-city": {
+      "date": "2027-01-09",
+      "city": "南京",
+      "role": "签约工程师"
+    },
+    "a-direct-control": {
+      "date": "2026-09-08",
+      "city": "北京",
+      "role": "正式员工"
+    },
+    "b-vendor-excluded": {
+      "date": "2026-06-20",
+      "city": "深圳",
+      "role": "外聘顾问"
+    },
+    "c-end": {
+      "date": "2027-02-01",
+      "city": "杭州",
+      "role": "签约工程师"
+    }
+  }
+}

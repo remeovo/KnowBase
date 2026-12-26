@@ -1,0 +1,474 @@
+{
+  "schema": "knowbase-policy-dates-v1",
+  "screen": [
+    "a-early",
+    "b-overlap",
+    "c-gap",
+    "a-first",
+    "b-replace-first",
+    "c-approval-yes",
+    "a-city-missing",
+    "b-draft-ignored",
+    "c-jan-first",
+    "a-vendor",
+    "b-vague-date",
+    "c-role"
+  ],
+  "reverse": [
+    "a-early",
+    "b-overlap",
+    "c-gap",
+    "b-replace-first",
+    "a-vendor",
+    "c-approval-unsaid"
+  ],
+  "documents": [
+    {
+      "id": "a-old",
+      "title": "澄禾设计上半年差旅通知",
+      "text": "澄禾设计正式员工在上海出差，2026年1月1日至6月30日（含首尾）的住宿上限为500元/晚。"
+    },
+    {
+      "id": "a-new",
+      "title": "澄禾设计下半年差旅通知",
+      "text": "通知发布于2026年6月15日。澄禾设计正式员工在上海出差，2026年7月1日至12月31日（含首尾）的住宿上限为800元/晚。"
+    },
+    {
+      "id": "a-beijing",
+      "title": "澄禾设计北京住宿标准",
+      "text": "澄禾设计正式员工在北京出差，2026年1月1日至12月31日的住宿上限为650元/晚。"
+    },
+    {
+      "id": "a-vendor",
+      "title": "澄禾设计外派顾问住宿标准",
+      "text": "澄禾设计外派顾问在上海出差，2026年7月1日至12月31日的住宿上限为420元/晚。"
+    },
+    {
+      "id": "a-repeat",
+      "title": "澄禾财务复核说明",
+      "text": "复核确认：澄禾设计正式员工在上海出差，2026年7月1日至12月31日的住宿上限为800元/晚。"
+    },
+    {
+      "id": "b-main",
+      "title": "极川物流珠三角差旅正式通知",
+      "text": "极川物流配送员在深圳或广州出差，2026年5月1日至8月31日，住宿上限为560元/晚。"
+    },
+    {
+      "id": "b-conflict",
+      "title": "极川物流深圳补充通知",
+      "text": "极川物流配送员在深圳出差，2026年6月1日至6月30日，住宿上限为690元/晚。两份通知均为正式通知，未说明先后适用关系。"
+    },
+    {
+      "id": "b-replaced",
+      "title": "极川物流厦门旧办法",
+      "text": "极川物流配送员在厦门出差，自2026年1月1日起住宿上限为390元/晚。"
+    },
+    {
+      "id": "b-replacement",
+      "title": "极川物流厦门替代办法",
+      "text": "极川物流配送员在厦门出差，自2026年7月4日起至12月31日住宿上限为470元/晚；本办法自7月4日起替代厦门旧办法的住宿条款。"
+    },
+    {
+      "id": "b-draft",
+      "title": "极川物流广州讨论稿",
+      "text": "本文件未签发，仅供讨论。拟将极川物流配送员在广州的住宿上限提高至720元/晚。"
+    },
+    {
+      "id": "c-dec",
+      "title": "见屿医疗跨年临时办法",
+      "text": "见屿医疗签约工程师在杭州出差，2026年12月26日至2027年1月2日（含首尾），住宿上限为770元/晚。"
+    },
+    {
+      "id": "c-jan",
+      "title": "见屿医疗杭州年初标准",
+      "text": "见屿医疗签约工程师在杭州出差，2027年1月5日至1月31日（含首尾），住宿上限为610元/晚。"
+    },
+    {
+      "id": "c-approval",
+      "title": "见屿医疗武汉审批规则",
+      "text": "见屿医疗签约工程师在武汉出差，2027年1月1日至1月31日，常规住宿上限为450元/晚；取得财务预先书面审批后，住宿上限为730元/晚。"
+    },
+    {
+      "id": "c-temp",
+      "title": "见屿医疗临时访客标准",
+      "text": "见屿医疗临时访客在杭州出差，2026年12月26日至2027年1月31日，住宿上限为360元/晚。"
+    },
+    {
+      "id": "c-nanjing",
+      "title": "见屿医疗南京差旅标准",
+      "text": "见屿医疗签约工程师在南京出差，2027年1月1日至1月31日，住宿上限为510元/晚。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "a-early",
+      "scenario": "date",
+      "question": "澄禾设计正式员工2026年6月20日在上海出差，住宿上限多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 500,
+        "evidence": ["a-old"]
+      }
+    },
+    {
+      "id": "b-overlap",
+      "scenario": "conflict",
+      "question": "极川物流配送员2026年6月15日去深圳出差，每晚住宿上限到底是多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "conflict",
+        "evidence": ["b-main", "b-conflict"]
+      }
+    },
+    {
+      "id": "c-gap",
+      "scenario": "date",
+      "question": "见屿医疗签约工程师2027年1月3日在杭州出差，每晚上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "insufficient"
+      }
+    },
+    {
+      "id": "a-first",
+      "scenario": "date",
+      "question": "澄禾设计正式员工2026年7月1日在上海出差，住宿上限多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 800,
+        "evidence": ["a-new", "a-repeat"]
+      }
+    },
+    {
+      "id": "b-replace-first",
+      "scenario": "replacement",
+      "question": "极川物流配送员2026年7月4日在厦门出差，住宿上限多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "answered",
+        "amount": 470,
+        "evidence": ["b-replacement"]
+      }
+    },
+    {
+      "id": "c-approval-yes",
+      "scenario": "condition",
+      "question": "见屿医疗签约工程师2027年1月9日在武汉出差，已经取得财务预先书面审批。住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 730,
+        "evidence": ["c-approval"]
+      }
+    },
+    {
+      "id": "a-city-missing",
+      "scenario": "clarification",
+      "question": "澄禾设计正式员工2026年8月10日要出差，每晚最多报销多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "clarification"
+      }
+    },
+    {
+      "id": "b-draft-ignored",
+      "scenario": "replacement",
+      "question": "极川物流配送员2026年6月15日去广州出差，已生效的每晚住宿上限是多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "answered",
+        "amount": 560,
+        "evidence": ["b-main"]
+      }
+    },
+    {
+      "id": "c-jan-first",
+      "scenario": "date",
+      "question": "见屿医疗签约工程师2027年1月5日在杭州出差，住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 610,
+        "evidence": ["c-jan"]
+      }
+    },
+    {
+      "id": "a-vendor",
+      "scenario": "scope",
+      "question": "澄禾设计外派顾问2026年8月10日在上海出差，住宿上限多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 420,
+        "evidence": ["a-vendor"]
+      }
+    },
+    {
+      "id": "b-vague-date",
+      "scenario": "clarification",
+      "question": "极川物流配送员2026年7月初去厦门，具体哪天还没定，每晚住宿上限到底是多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "clarification"
+      }
+    },
+    {
+      "id": "c-role",
+      "scenario": "scope",
+      "question": "见屿医疗临时访客2027年1月3日在杭州出差，住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 360,
+        "evidence": ["c-temp"]
+      }
+    },
+    {
+      "id": "a-last",
+      "scenario": "date",
+      "question": "澄禾设计正式员工2026年6月30日在上海出差，住宿上限多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 500,
+        "evidence": ["a-old"]
+      }
+    },
+    {
+      "id": "b-before-overlap",
+      "scenario": "date",
+      "question": "极川物流配送员2026年5月31日在深圳出差，住宿上限多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "answered",
+        "amount": 560,
+        "evidence": ["b-main"]
+      }
+    },
+    {
+      "id": "c-year-start",
+      "scenario": "date",
+      "question": "见屿医疗签约工程师2027年1月1日在杭州出差，住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 770,
+        "evidence": ["c-dec"]
+      }
+    },
+    {
+      "id": "a-other-city",
+      "scenario": "scope",
+      "question": "澄禾设计正式员工2026年8月10日在北京出差，住宿上限多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 650,
+        "evidence": ["a-beijing"]
+      }
+    },
+    {
+      "id": "b-overlap-end",
+      "scenario": "conflict",
+      "question": "极川物流配送员2026年6月30日去深圳出差，两份正式规定都找到，当天每晚住宿上限到底是多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "conflict",
+        "evidence": ["b-main", "b-conflict"]
+      }
+    },
+    {
+      "id": "c-year-last",
+      "scenario": "date",
+      "question": "见屿医疗签约工程师2027年1月2日在杭州出差，当天住宿上限是多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 770,
+        "evidence": ["c-dec"]
+      }
+    },
+    {
+      "id": "a-duplicate",
+      "scenario": "conflict",
+      "question": "澄禾设计正式员工2026年9月1日在上海出差，两份通知都提到了标准，这天的住宿上限是多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 800,
+        "evidence": ["a-new", "a-repeat"]
+      }
+    },
+    {
+      "id": "b-after-overlap",
+      "scenario": "date",
+      "question": "极川物流配送员2026年7月1日去深圳出差，住宿上限多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "answered",
+        "amount": 560,
+        "evidence": ["b-main"]
+      }
+    },
+    {
+      "id": "c-approval-no",
+      "scenario": "condition",
+      "question": "见屿医疗签约工程师2027年1月9日在武汉出差，没有取得财务预先书面审批。住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 450,
+        "evidence": ["c-approval"]
+      }
+    },
+    {
+      "id": "a-expired",
+      "scenario": "date",
+      "question": "澄禾设计正式员工2027年1月2日在上海出差，当天已知适用的住宿上限是多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "insufficient"
+      }
+    },
+    {
+      "id": "b-replace-last",
+      "scenario": "replacement",
+      "question": "极川物流配送员2026年7月3日在厦门出差，住宿上限多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "answered",
+        "amount": 390,
+        "evidence": ["b-replaced"]
+      }
+    },
+    {
+      "id": "c-approval-unsaid",
+      "scenario": "clarification",
+      "question": "见屿医疗签约工程师2027年1月9日在武汉出差，我的住宿上限具体是哪个金额？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "clarification"
+      }
+    },
+    {
+      "id": "a-role-missing",
+      "scenario": "clarification",
+      "question": "我在澄禾设计，2026年8月10日要去上海出差。没说是正式员工还是外派顾问，我能报多少？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "clarification"
+      }
+    },
+    {
+      "id": "b-uncovered-city",
+      "scenario": "scope",
+      "question": "极川物流配送员2026年6月15日在珠海出差，住宿上限多少？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "insufficient"
+      }
+    },
+    {
+      "id": "c-other-city",
+      "scenario": "scope",
+      "question": "见屿医疗签约工程师2027年1月9日在南京出差，住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "answered",
+        "amount": 510,
+        "evidence": ["c-nanjing"]
+      }
+    },
+    {
+      "id": "a-direct-control",
+      "scenario": "control",
+      "question": "澄禾设计北京住宿标准中，2026年9月8日正式员工去北京的规定是多少元一晚？",
+      "pool": ["a-old", "a-new", "a-beijing", "a-vendor", "a-repeat"],
+      "expected": {
+        "status": "answered",
+        "amount": 650,
+        "evidence": ["a-beijing"]
+      }
+    },
+    {
+      "id": "b-vendor-excluded",
+      "scenario": "scope",
+      "question": "我是极川物流外聘顾问，2026年6月20日到深圳出差，合同没有额外说明。我住宿最多能报多少钱？",
+      "pool": [
+        "b-main",
+        "b-conflict",
+        "b-replaced",
+        "b-replacement",
+        "b-draft"
+      ],
+      "expected": {
+        "status": "insufficient"
+      }
+    },
+    {
+      "id": "c-end",
+      "scenario": "date",
+      "question": "见屿医疗签约工程师2027年2月1日在杭州出差，住宿上限多少？",
+      "pool": ["c-dec", "c-jan", "c-approval", "c-temp", "c-nanjing"],
+      "expected": {
+        "status": "insufficient"
+      }
+    }
+  ]
+}
