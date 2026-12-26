@@ -1,4 +1,4 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { type INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -10,12 +10,14 @@ import {
 } from './wiki-source-review.dto';
 import { WikiSourceReviewService } from './wiki-source-review.service';
 import type { WikiSourceReviewStore } from './wiki-source-review.store';
+import { WikiTelemetryService } from './wiki-telemetry.service';
 
 let app: INestApplication | undefined;
 
 afterEach(async () => {
   await app?.close();
   app = undefined;
+  vi.restoreAllMocks();
 });
 
 it('validates review cursors and only acknowledges the current visible change', async () => {
@@ -38,12 +40,12 @@ it('validates review cursors and only acknowledges the current visible change', 
   const acknowledge = vi.fn().mockResolvedValue(true);
   Reflect.defineMetadata(
     'design:paramtypes',
-    [WikiSourceReviewService],
+    [WikiSourceReviewService, WikiTelemetryService],
     WikiSourceReviewController,
   );
   Reflect.defineMetadata(
     'design:paramtypes',
-    [WikiSourceReviewCursorDto, Object],
+    [WikiSourceReviewCursorDto, Object, Object],
     WikiSourceReviewController.prototype,
     'list',
   );
@@ -56,6 +58,7 @@ it('validates review cursors and only acknowledges the current visible change', 
   const module = await Test.createTestingModule({
     controllers: [WikiSourceReviewController],
     providers: [
+      { provide: WikiTelemetryService, useValue: new WikiTelemetryService() },
       {
         provide: WikiSourceReviewService,
         useValue: new WikiSourceReviewService({
@@ -90,10 +93,29 @@ it('validates review cursors and only acknowledges the current visible change', 
     expect((await fetch(`${path}${suffix}`)).status).toBe(400);
   }
   expect(list).not.toHaveBeenCalled();
+  const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
   const response = await fetch(`${path}?before=${pageId}&revision=1`);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   expect(await response.json()).toEqual({ items: [item], next: null });
   expect(list).toHaveBeenCalledWith(user, { pageId, revision });
+  const event = JSON.parse(log.mock.lastCall?.[0]);
+  expect(event).toMatchObject({
+    event: 'wiki.operation.completed',
+    operation: 'source_reviews',
+    requestId: response.headers.get('x-request-id'),
+    review: {
+      returned: 1,
+      hasMore: false,
+      reasons: {
+        deleted: 0,
+        unpublished: 0,
+        revision_changed: 0,
+        index_changed: 1,
+      },
+    },
+  });
+  expect(JSON.stringify(event)).not.toContain(pageId);
+  expect(JSON.stringify(event)).not.toContain(fingerprint);
 
   const submit = (input: { revision: number; fingerprint: string }) =>
     fetch(`${path}/${pageId}/acknowledge`, {

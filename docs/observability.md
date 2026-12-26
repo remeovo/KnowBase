@@ -4,6 +4,18 @@ KnowBase 使用本地自托管 Langfuse 记录 RAG 问答链路。Langfuse 未�
 
 当前 Compose 使用 Langfuse v4，并开启 `LANGFUSE_MIGRATION_V4_WRITE_MODE=dual`，兼容项目当前的 `langfuse@3` SDK。后续升级到支持 Langfuse v4 events-only ingestion 的 SDK 后，可以移除该迁移配置。
 
+## 图谱与 Wiki 请求诊断
+
+独立图谱搜索和定向路径分别记为 `graph.operation.completed` / `graph.operation.failed`，以服务端 `X-Request-Id` 对应操作、耗时、最终授权结果条数或固定错误码。只写本地日志，不包含查询词、路径端点、引用或候选内容。问答内调用图谱仍属于同一次问答的 `graph.retrieval`；正式多步工作流在同一个问答编号下计量，不把独立图谱与 Wiki 请求拼成虚构的一条 Trace。
+
+生成草稿、重建草稿、列出来源复核待办分别记录为 `generate`、`rebuild` 和 `source_reviews`。进入控制器后由服务端生成 `X-Request-Id`；用该值即可在 API 日志中定位一次操作。认证或参数校验未进入控制器的失败不在此范围内。
+
+- `wiki.operation.started` 标记开始；`wiki.operation.completed` 或 `wiki.operation.failed` 记录唯一终态、耗时、固定错误码及模型用量汇总。
+- `wiki.operation.stage` 可区分编辑权限或版本检查、读取授权原文、申请配额、模型生成、草稿校验、来源复查和保存。`wiki.operation.model` 记录模型名、耗时、结果和用量，不记录输入或输出。取消时仍在执行的阶段记为中断，迟到结果不补写；中断日志不证明底层任务已停止。汇总 Token 仅累加已上报部分，须同时看 `usage.unknownCalls`。
+- 来源复核终态中的 `review` 只统计**本次实际返回给当前用户的一页**：`returned` 是返回条数，`hasMore` 表示存在下一页，`reasons` 按返回条目的变化类型计数。一条可有多种原因，刷新或重复分页可重复观测，不能将这些计数当成全库或去重后的事故数。
+
+Wiki 事件只写本地 API JSON 日志，不上报 Langfuse；不含标题、正文、来源内容、提示词、用户或业务实体 ID、分页游标及原始错误。日志写入异常不改变业务结果。
+
 ## 入库与索引告警
 
 [巡检脚本](../apps/api/scripts/pipeline-alert.cjs) 独立于 API 和 Worker，从 PostgreSQL 读取任务状态。默认在 Outbox 记录未投递满 5 分钟、已投递索引或清理任务等待消费结果满 5 分钟、解析任务排队或执行满 30 分钟时告警。死信按最近 15 分钟的新增 `DEAD` receipt 统计。同一窗口内，巡检按 `finished_at` 统计进入 `failed` 终态的解析任务，单独发送 `parse_failed` 告警，`value` 为任务数。已完成的任务和已被更新重试取代的旧投递不计入积压。积压统计的来源是应用账本，RabbitMQ 的实际队列深度和未确认消息仍可在其管理端核对。
@@ -68,6 +80,8 @@ Langfuse 保留原有 `retrieval.hybrid-search`、`retrieval.grounding` 和 `gen
 | `rag.answer.completed` / `rag.answer.failed` | 每请求唯一终态，包含各阶段统计、调用计数与用量汇总        |
 
 终态记录后，仍在等待的阶段和模型调用记为 `interrupted`，迟到结果不修改终态或追加事件。该记录不代表基础设施已停止工作，取消边界仍见[问答可靠性](answer-reliability.md)。
+
+已安排的同模型备用网关切换带 `strategy=gateway_failover`，计入原有传输恢复预算。实际是否发出备用请求仍以独立模型调用事件为准；不据此推断上游费用。
 
 BGE 路径原因：`model_selected` 表示使用模型结果；`configured_rule` 表示显式规则配置；`empty_pool` 表示没有候选；其余包括 `api_busy`、`cooldown`、`unsupported_input`、`runtime_busy`、`timeout`、`unavailable`、`invalid_response`、`request_too_large`、`unknown_error`。运行时对忙碌和推理失败都返回 503，所以只有识别到固定的 `model busy` 响应才记为 `runtime_busy`；不能仅凭 503 判断繁忙。
 

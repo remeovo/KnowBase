@@ -14,14 +14,20 @@ import { withModelRoute } from '../observability/model-call-telemetry';
 export class OpenAiChatModel implements ChatModelProvider {
   readonly modelName: string;
   private readonly model: ChatOpenAI;
+  private readonly backup?: ChatOpenAI;
   constructor(private readonly settings: OpenAiChatSettings) {
     this.modelName = settings.model;
-    this.model = new ChatOpenAI({
-      apiKey: settings.apiKey,
-      model: settings.model,
+    this.model = this.client(settings);
+    if (settings.backup) this.backup = this.client(settings.backup);
+  }
+
+  private client(endpoint: Pick<OpenAiChatSettings, 'apiKey' | 'baseURL'>) {
+    return new ChatOpenAI({
+      apiKey: endpoint.apiKey,
+      model: this.modelName,
       configuration: {
-        baseURL: settings.baseURL,
-        fetch: settings.gateway
+        baseURL: endpoint.baseURL,
+        fetch: this.settings.gateway
           ? fetchWithGatewayDiagnostics
           : fetchWithModelDiagnostics,
       },
@@ -35,12 +41,14 @@ export class OpenAiChatModel implements ChatModelProvider {
     });
   }
   generate(prompt: string): Promise<string> {
+    const backup = this.backup;
     return withModelRoute(this.settings.gateway, () =>
       invokeAnswerModel(
         (signal) => this.model.invoke(prompt, { signal }),
         this.modelName,
         this.settings.gateway ? this.modelName : undefined,
         prompt,
+        backup ? (signal) => backup.invoke(prompt, { signal }) : undefined,
       ),
     );
   }

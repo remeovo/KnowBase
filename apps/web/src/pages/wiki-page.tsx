@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, PenLine } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  PenLine,
+  Search,
+} from 'lucide-react';
 import {
   Link,
   Navigate,
@@ -34,6 +40,7 @@ import { listUnfiledWikiPages, useWikiCatalog } from '@/lib/use-wiki-catalog';
 import { useWikiActor } from '@/lib/use-wiki-actor';
 import {
   wikiBookHref,
+  wikiBookSearchHref,
   wikiLibraryPageHref,
   wikiReadingHref,
   wikiStudioHref,
@@ -120,11 +127,20 @@ function WikiLibrarySpread({
           <BookOpen className="text-primary" size={21} aria-hidden="true" />
           <p className="text-lg font-semibold tracking-tight">知识手册</p>
         </div>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/wiki/studio">
-            <PenLine size={14} aria-hidden="true" /> 编辑工作台
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-1">
+          {book && context?.book && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={wikiBookSearchHref(context.book.id)}>
+                <Search size={14} aria-hidden="true" /> 搜索本手册
+              </Link>
+            </Button>
+          )}
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/wiki/studio">
+              <PenLine size={14} aria-hidden="true" /> 编辑工作台
+            </Link>
+          </Button>
+        </div>
       </div>
       <div className="grid rounded-xl border border-border bg-card md:grid-cols-[minmax(11rem,22%)_minmax(0,1fr)]">
         <nav

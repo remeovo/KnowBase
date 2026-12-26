@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   type INestApplication,
+  Logger,
   NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
@@ -9,6 +10,10 @@ import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { currentAnswerExecution } from '../answer/answer-execution';
+import {
+  captureModelResponse,
+  observeModelCall,
+} from '../observability/model-call-telemetry';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../auth/auth.types';
 import { RolesGuard } from '../common/auth/roles.guard';
@@ -42,6 +47,7 @@ import {
   type WikiView,
 } from './wiki-page.store';
 import { WikiRebuildService } from './wiki-rebuild.service';
+import { WikiTelemetryService } from './wiki-telemetry.service';
 import { WikiSourcesService } from './wiki-sources.service';
 import { WikiVersionService } from './wiki-version.service';
 
@@ -87,6 +93,7 @@ let app: INestApplication | undefined;
 afterEach(async () => {
   await app?.close();
   app = undefined;
+  vi.restoreAllMocks();
 });
 
 async function fixture() {
@@ -257,6 +264,7 @@ async function fixture() {
       WikiGenerationService,
       WikiVersionService,
       WikiRebuildService,
+      WikiTelemetryService,
     ],
     WikiPageController,
   );
@@ -291,13 +299,18 @@ async function fixture() {
   }
   const service = new WikiPageService(pages, sources);
   const reserve = vi.fn().mockResolvedValue(undefined);
-  const generate = vi.fn(async (_prompt: string) => {
-    expect(currentAnswerExecution()?.modelCallLimit).toBe(1);
-    expect(currentAnswerExecution()?.transportRetryUsed).toBe(true);
-    return JSON.stringify([
-      { heading: 'Approval', text: 'Check the claim.', citations: [1] },
-    ]);
-  });
+  const generate = vi.fn(async (_prompt: string) =>
+    observeModelCall('fixture-model', async () => {
+      expect(currentAnswerExecution()?.modelCallLimit).toBe(1);
+      expect(currentAnswerExecution()?.transportRetryUsed).toBe(true);
+      captureModelResponse({
+        usage_metadata: { input_tokens: 37, output_tokens: 12 },
+      });
+      return JSON.stringify([
+        { heading: 'Approval', text: 'Check the claim.', citations: [1] },
+      ]);
+    }),
+  );
   const composer = new WikiDraftComposer(
     sources,
     { reserve } as never,
@@ -334,6 +347,7 @@ async function fixture() {
         provide: WikiRebuildService,
         useValue: new WikiRebuildService(pages, composer, sources),
       },
+      { provide: WikiTelemetryService, useValue: new WikiTelemetryService() },
     ],
   }).compile();
   app = module.createNestApplication({ logger: false });
@@ -697,6 +711,97 @@ it('does not charge quota for invalid selection or save an invented citation or 
     .mockRejectedValueOnce(new ConflictException());
   expect((await request(author, '/generate', input)).status).toBe(404);
   expect(insert).not.toHaveBeenCalled();
+});
+
+it('correlates draft requests with redacted usage and failure events, without changing responses', async () => {
+  const { request, insert, generate, resolve } = await fixture();
+  const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+  const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+  const title = 'Private subject must not appear in telemetry';
+  const source = { documentId, reference };
+  const input = { title, sources: [source] };
+  const success = await request(author, '/generate', input);
+  expect(success.status).toBe(201);
+  const requestId = success.headers.get('x-request-id');
+  expect(requestId).toMatch(/^[0-9a-f-]{36}$/iu);
+  const events = log.mock.calls.map(([message]) => JSON.parse(message));
+  expect(
+    events.every(
+      (event) =>
+        event.requestId === requestId && event.operation === 'generate',
+    ),
+  ).toBe(true);
+  expect(
+    events.filter(({ event }) => event === 'wiki.operation.completed'),
+  ).toEqual([
+    expect.objectContaining({
+      modelCalls: 1,
+      usage: {
+        reportedInputTokens: 37,
+        reportedOutputTokens: 12,
+        reportedTotalTokens: 49,
+        completeCalls: 1,
+        unknownCalls: 0,
+      },
+    }),
+  ]);
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'wiki.operation.model',
+      outcome: 'completed',
+      usage: { inputTokens: 37, outputTokens: 12, totalTokens: 49 },
+    }),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'wiki.operation.stage',
+      stage: 'wiki.save_draft',
+    }),
+  );
+
+  const failed = async (
+    status: number,
+    errorCode: string,
+    stage: string,
+    modelCalls: number,
+  ) => {
+    const response = await request(author, '/generate', input);
+    expect(response.status).toBe(status);
+    expect(JSON.parse(warn.mock.lastCall?.[0])).toMatchObject({
+      event: 'wiki.operation.failed',
+      requestId: response.headers.get('x-request-id'),
+      errorCode,
+      stage,
+      modelCalls,
+    });
+  };
+  resolve.mockRejectedValueOnce(
+    new ForbiddenException('Private source error detail'),
+  );
+  await failed(404, 'NOT_AVAILABLE', 'wiki.read_sources', 0);
+  generate.mockImplementationOnce(() =>
+    observeModelCall(
+      'fixture-model',
+      async () =>
+        '[{"heading":"private draft","text":"not logged","citations":[9]}]',
+    ),
+  );
+  await failed(502, 'INVALID_DRAFT', 'wiki.validate_draft', 1);
+  resolve
+    .mockResolvedValueOnce({ excerpt: 'private excerpt' })
+    .mockRejectedValueOnce(new NotFoundException());
+  await failed(404, 'NOT_AVAILABLE', 'wiki.recheck_sources', 1);
+  expect(insert).toHaveBeenCalledOnce();
+  const text = [...log.mock.calls, ...warn.mock.calls].flat().join('\n');
+  for (const secret of [
+    title,
+    documentId,
+    author.id,
+    'private draft',
+    'private excerpt',
+    'Private source error detail',
+  ])
+    expect(text).not.toContain(secret);
 });
 
 it('rejects missing and malformed citations before writing a draft', async () => {

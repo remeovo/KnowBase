@@ -12,6 +12,7 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { AnswerFailureFilter } from '../answer/answer-failure.filter';
 import type { AuthUser } from '../auth/auth.types';
 import { Roles } from '../common/auth/auth.decorators';
@@ -32,6 +33,7 @@ import { WikiGenerationService } from './wiki-generation.service';
 import { WikiPageService } from './wiki-page.service';
 import { WikiRebuildService } from './wiki-rebuild.service';
 import { WikiVersionService } from './wiki-version.service';
+import { WikiTelemetryService } from './wiki-telemetry.service';
 
 @Controller('wiki/pages')
 export class WikiPageController {
@@ -40,6 +42,7 @@ export class WikiPageController {
     private readonly generation: WikiGenerationService,
     private readonly versions: WikiVersionService,
     private readonly rebuilds: WikiRebuildService,
+    private readonly telemetry: WikiTelemetryService,
   ) {}
 
   @Get()
@@ -60,7 +63,7 @@ export class WikiPageController {
     @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return this.withGenerationSignal(response, (signal) =>
+    return this.withGenerationSignal('generate', response, (signal) =>
       this.generation.generate(input, user, signal),
     );
   }
@@ -82,7 +85,7 @@ export class WikiPageController {
     @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return this.withGenerationSignal(response, (signal) =>
+    return this.withGenerationSignal('rebuild', response, (signal) =>
       this.rebuilds.rebuild(id, input, user, signal),
     );
   }
@@ -157,9 +160,12 @@ export class WikiPageController {
   }
 
   private async withGenerationSignal<Result>(
+    operation: 'generate' | 'rebuild',
     response: Response,
     run: (signal: AbortSignal) => Promise<Result>,
   ) {
+    const requestId = randomUUID();
+    response.setHeader('X-Request-Id', requestId);
     const controller = new AbortController();
     const onClose = () => {
       if (!response.writableFinished) controller.abort();
@@ -167,7 +173,9 @@ export class WikiPageController {
     response.once('close', onClose);
     if (response.destroyed) onClose();
     try {
-      return await run(controller.signal);
+      return await this.telemetry.observeDraft(operation, requestId, () =>
+        run(controller.signal),
+      );
     } finally {
       response.off('close', onClose);
     }

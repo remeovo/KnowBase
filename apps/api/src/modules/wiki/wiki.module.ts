@@ -23,6 +23,7 @@ import { WikiSourceReviewService } from './wiki-source-review.service';
 import { WikiSourceReviewStore } from './wiki-source-review.store';
 import { WikiSourcesService } from './wiki-sources.service';
 import { WikiVersionService } from './wiki-version.service';
+import { WikiTelemetryService } from './wiki-telemetry.service';
 
 @Module({
   imports: [RagModule, AnswerModule, AuthorizationModule],
@@ -34,6 +35,7 @@ import { WikiVersionService } from './wiki-version.service';
     WikiReviewScheduleController,
   ],
   providers: [
+    WikiTelemetryService,
     WikiPageService,
     WikiPageStore,
     WikiSourcesService,

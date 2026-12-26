@@ -44,7 +44,7 @@ export class AnswerController {
     if (response.destroyed) onClose();
     try {
       if (!cancellation.signal.aborted)
-        await this.requestBudget.reserve(user.id);
+        await this.requestBudget.reserve(user.id, workspaceId(user));
       return await this.answerService.answer(
         query,
         user,

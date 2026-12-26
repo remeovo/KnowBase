@@ -15,6 +15,12 @@ const {
 const { root, gitState, fingerprint } = require('../complex-quality/trace.cjs');
 const { backup, verify, restore } = require('./archive.cjs');
 const { context, seed, snapshot, validate, replay } = require('./scenario.cjs');
+const { prepareRollback, releaseRollback } = require('./release-rollback.cjs');
+const {
+  backupGraph,
+  verifyGraph,
+  restoreGraph,
+} = require('./graph-archive.cjs');
 const {
   backupWikiIndex,
   verifyWikiIndex,
@@ -28,10 +34,18 @@ const {
 } = require('./wiki-scenario.cjs');
 
 class RecoveryEnvironment extends LifecycleEnvironment {
-  constructor(withWiki) {
+  constructor(withWiki, full) {
     super();
     if (withWiki)
       this.composeFiles.push('docker-compose.wiki-recovery-test.yml');
+    if (full) {
+      if (!this.composeFiles.includes('docker-compose.milvus.yml'))
+        this.composeFiles.push('docker-compose.milvus.yml');
+      this.composeFiles.push('docker-compose.full-recovery-test.yml');
+      this.applicationEnvironment.RAG_VECTOR_BACKEND = 'milvus';
+      this.applicationEnvironment.LIFECYCLE_MANAGED_VECTOR = 'true';
+      this.applicationEnvironment.ANSWER_DAILY_REQUESTS_PER_WORKSPACE = '120';
+    }
   }
 }
 
@@ -91,7 +105,7 @@ async function offline(env) {
   assert.equal(env.api, undefined);
 }
 
-async function rejectionCases(env, directory, manifest) {
+async function rejectionCases(env, directory, manifest, full) {
   const model = modelSpace(env);
   await assert.rejects(
     verify(directory, {
@@ -125,12 +139,12 @@ async function rejectionCases(env, directory, manifest) {
     'corrupt-postgresql-archive',
   ];
   if (manifest.wikiIndex) {
-    const archive = await verifyWikiIndex(directory, manifest.wikiIndex);
+    const archive = await verifyWikiIndex(directory, manifest.wikiIndex, full);
     const intact = await readFile(archive);
     try {
       await writeFile(archive, 'corrupted Wiki index snapshot');
       await assert.rejects(
-        verifyWikiIndex(directory, manifest.wikiIndex),
+        verifyWikiIndex(directory, manifest.wikiIndex, full),
         /Wiki index backup checksum mismatch/,
       );
       await offline(env);
@@ -138,6 +152,21 @@ async function rejectionCases(env, directory, manifest) {
       await writeFile(archive, intact);
     }
     rejections.push('corrupt-wiki-index-archive');
+  }
+  if (full) {
+    const archive = await verifyGraph(directory, manifest.graphArchive);
+    const intact = await readFile(archive);
+    try {
+      await writeFile(archive, 'corrupted Neo4j dump');
+      await assert.rejects(
+        verifyGraph(directory, manifest.graphArchive),
+        /Neo4j backup checksum mismatch/,
+      );
+      await offline(env);
+    } finally {
+      await writeFile(archive, intact);
+    }
+    rejections.push('corrupt-neo4j-archive');
   }
   return rejections;
 }
@@ -159,7 +188,25 @@ async function cleanup(env) {
   }
 }
 
-async function run(withWiki) {
+async function verifyRollback(ctx, data, fixture, wikiBefore) {
+  const admin = ctx.actors.admin;
+  const initial = await admin('GET', '/vector-backend');
+  assert.equal(initial.backend, 'milvus');
+  for (const backend of ['elasticsearch', 'milvus']) {
+    await admin(
+      'POST',
+      '/vector-backend/switch',
+      { backend, collection: initial.name },
+      201,
+    );
+    assert.equal((await admin('GET', '/vector-backend')).backend, backend);
+    await validate(ctx, data);
+    assert.deepEqual(await readWiki(ctx, fixture), wikiBefore);
+  }
+  return ['milvus', 'elasticsearch', 'milvus'];
+}
+
+async function run(withWiki, full) {
   const output = path.join(
     root,
     'reports/ingestion-recovery',
@@ -187,14 +234,24 @@ async function run(withWiki) {
     console.log(stage);
     await save();
   };
-  const source = new RecoveryEnvironment(withWiki);
+  const source = new RecoveryEnvironment(withWiki, full);
   try {
+    let rollback;
+    if (full) {
+      await progress('Compile the pinned previous API in isolation');
+      rollback = await prepareRollback(
+        process.env.RECOVERY_TEST_ROLLBACK_REVISION ??
+          '8b3ff61c886d654f9328ddc7553969230c23b0e7',
+        path.join(output, 'rollback-code'),
+      );
+    }
     let manifest, data, before, wiki;
     try {
       await progress('Start source and seed fixtures');
       await source.start(sourceDir);
       const ctx = await context(source);
       data = await seed(ctx);
+      if (full) await validate(ctx, data);
       if (withWiki) {
         await progress(
           'Seed and read a permission-scoped Wiki before the checkpoint',
@@ -212,24 +269,32 @@ async function run(withWiki) {
       const start = performance.now();
       before = await snapshot(source);
       const wikiIndex = withWiki
-        ? await backupWikiIndex(source, directory)
+        ? await backupWikiIndex(source, directory, full)
         : undefined;
       const wikiState = withWiki ? await wikiDigests(source) : undefined;
+      const versions = await imageVersions(source);
+      const graphArchive = full
+        ? await backupGraph(source, directory)
+        : undefined;
       manifest = await backup(source, directory, {
         checkpointAt,
         git: report.git,
-        versions: await imageVersions(source),
+        versions,
         modelSpace: modelSpace(source),
         indexes: {
-          elasticsearch: withWiki
-            ? 'restore chunks; rebuild document index'
-            : 'rebuild',
-          neo4j: 'rebuild',
+          elasticsearch: full
+            ? 'restore both indexes'
+            : withWiki
+              ? 'restore chunks; rebuild document index'
+              : 'rebuild',
+          neo4j: full ? 'restore native dump' : 'rebuild',
+          ...(full ? { milvus: 'rebuild from verified ES vectors' } : {}),
           queues: 'start empty',
         },
         businessDigests: before,
         priorHeads: data.heads,
         ...(withWiki ? { wikiIndex, wikiState } : {}),
+        ...(full ? { graphArchive } : {}),
       });
       report.backupMs = Math.round(performance.now() - start);
     } finally {
@@ -237,7 +302,7 @@ async function run(withWiki) {
       report.sourceRemoved = true;
     }
 
-    const target = new RecoveryTarget(withWiki);
+    const target = new RecoveryTarget(withWiki, full);
     try {
       const start = performance.now();
       await progress('Start independent target with HTTP offline');
@@ -260,7 +325,10 @@ async function run(withWiki) {
       await offline(target);
       const verified = await verify(directory, modelSpace(target));
       const wikiArchive = withWiki
-        ? await verifyWikiIndex(directory, verified.wikiIndex)
+        ? await verifyWikiIndex(directory, verified.wikiIndex, full)
+        : undefined;
+      const graphArchive = full
+        ? await verifyGraph(directory, verified.graphArchive)
         : undefined;
       await progress('Restore PostgreSQL, MongoDB and objects');
       await restore(target, directory, verified);
@@ -270,37 +338,57 @@ async function run(withWiki) {
         await progress(
           'Restore the exact Wiki evidence generation with HTTP offline',
         );
-        await restoreWikiIndex(target, wikiArchive);
+        await restoreWikiIndex(target, wikiArchive, full);
         await offline(target);
+      }
+      if (full) {
+        await progress(
+          'Restore Neo4j and recover Milvus from ES before serving HTTP',
+        );
+        await restoreGraph(target, graphArchive);
+        await offline(target);
+        target.applicationOptions.env.RECOVERY_REBUILD_VECTOR = 'true';
       }
       report.rpoSeconds = 0;
 
       await progress(
-        'Rebuild indexes and verify authorization within the target',
+        full
+          ? 'Read restored contents and verify authorization'
+          : 'Rebuild indexes and verify authorization within the target',
       );
       target.password = source.password;
       await target.launchForVerification();
       const ctx = await context(target);
       const { published } = data;
-      await ctx.actors.admin(
-        'POST',
-        '/documents/' + published.id + '/rebuild-indexes',
-        {},
-        202,
-      );
-      let heads;
-      await eventually(
-        async () => {
-          heads = await active(target, published.id, published.version);
-          return heads.every(
-            (head) =>
-              data.heads.find((old) => old.pipeline === head.pipeline)
-                .generation !== head.generation,
-          );
-        },
-        'new search, RAG and KG generations',
-        45000,
-      );
+      if (!full)
+        await ctx.actors.admin(
+          'POST',
+          '/documents/' + published.id + '/rebuild-indexes',
+          {},
+          202,
+        );
+      let heads = await active(target, published.id, published.version);
+      if (full) {
+        assert.deepEqual(heads, data.heads);
+        const { modelCounters } = await target.command('stats');
+        assert.deepEqual(modelCounters, {
+          embeddedTexts: 0,
+          graphExtractions: 0,
+        });
+        report.restoredIndexesWithoutModels = true;
+      } else
+        await eventually(
+          async () => {
+            heads = await active(target, published.id, published.version);
+            return heads.every(
+              (head) =>
+                data.heads.find((old) => old.pipeline === head.pipeline)
+                  .generation !== head.generation,
+            );
+          },
+          'new search, RAG and KG generations',
+          45000,
+        );
       report.generations = { before: data.heads, after: heads };
       await validate(ctx, data);
       if (wiki) {
@@ -317,6 +405,26 @@ async function run(withWiki) {
       assert.ok(report.rtoMs <= 1800000);
       assert.equal((await target.command('stats')).outboundFetches, 0);
       report.completedBatchId = data.batch.planId;
+      if (full) {
+        await progress(
+          'Verify the ES rollback and return to Milvus through the application',
+        );
+        report.vectorRollback = await verifyRollback(
+          ctx,
+          data,
+          wiki.fixture,
+          wiki.before,
+        );
+        await progress(
+          'Roll the API back and forward without reverting data or schema',
+        );
+        report.applicationRollback = await releaseRollback(
+          target,
+          rollback,
+          data,
+          wiki,
+        );
+      }
 
       await progress('Replay old and duplicate deliveries');
       report.replay = await replay(ctx, data, heads);
@@ -339,11 +447,16 @@ async function run(withWiki) {
       report.targetRemoved = true;
     }
 
-    const rejected = new RecoveryTarget(withWiki);
+    const rejected = new RecoveryTarget(withWiki, full);
     try {
       await progress('Check rejection cases with target HTTP offline');
       await rejected.start(targetDir + '/..');
-      report.rejections = await rejectionCases(rejected, directory, manifest);
+      report.rejections = await rejectionCases(
+        rejected,
+        directory,
+        manifest,
+        full,
+      );
     } finally {
       await cleanup(rejected);
       report.rejectionTargetRemoved = true;
@@ -361,10 +474,11 @@ async function run(withWiki) {
 
 const args = process.argv.slice(2);
 assert.ok(
-  args.length === 0 || (args.length === 1 && args[0] === '--wiki'),
-  'Usage: run.cjs [--wiki]',
+  args.length === 0 ||
+    (args.length === 1 && ['--wiki', '--full'].includes(args[0])),
+  'Usage: run.cjs [--wiki|--full]',
 );
-run(args.includes('--wiki')).catch((error) => {
+run(args.length > 0, args.includes('--full')).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

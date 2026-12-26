@@ -1,0 +1,6 @@
+services:
+  neo4j:
+    volumes:
+      - recovery-graph:/data
+volumes:
+  recovery-graph:
