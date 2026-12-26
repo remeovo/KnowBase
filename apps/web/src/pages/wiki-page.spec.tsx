@@ -1174,6 +1174,14 @@ it('opens the organized handbook and follows only the visible page order', async
   expect(
     within(pages).getByRole('link', { name: '行程审核' }).getAttribute('href'),
   ).toBe('/wiki/pages/travel#wiki-chapter-1');
+  const search = screen.getByRole('link', { name: '搜索本手册' });
+  expect(search.getAttribute('href')).toBe(
+    '/wiki/books/operations#wiki-book-search',
+  );
+  fireEvent.click(search);
+  const field = await screen.findByRole('textbox', { name: '搜索本手册' });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  expect(wikiBooksApi.search).not.toHaveBeenCalled();
 });
 
 it('lets an admin reorder, remove and add an existing publication in one versioned save', async () => {
@@ -1237,5 +1245,6 @@ it('never shows a draft or a stale catalog title in the reader, even through an 
     expect.any(AbortSignal),
   );
   expect(screen.queryByText('未公开草稿')).toBeNull();
+  expect(screen.queryByRole('link', { name: '搜索本手册' })).toBeNull();
   expect(screen.queryByRole('link', { name: firstBook.title })).toBeNull();
 });
