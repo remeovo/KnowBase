@@ -1685,8 +1685,8 @@ test(
         await subtest.test(
           'isolates Wiki operations for the same administrator in two workspaces',
           async () => {
+            const homeSpace = randomUUID();
             const otherSpace = randomUUID();
-            const legacySpace = '00000000-0000-4000-8000-000000000001';
             const pageId = randomUUID();
             const unfiledPageId = randomUUID();
             const privateSource = randomUUID();
@@ -1701,14 +1701,16 @@ test(
               'fixture',
               '-c',
               `
-            INSERT INTO kh_workspace (id, name, kind) VALUES ('${otherSpace}', 'Separate Wiki space', 'ORGANIZATION');
-            INSERT INTO kh_workspace_member (workspace_id, user_id, role) VALUES ('${otherSpace}', '${admin.user.id}', 'ADMIN');
+            INSERT INTO kh_workspace (id, name, kind)
+              VALUES ('${homeSpace}', 'Home Wiki space', 'ORGANIZATION'), ('${otherSpace}', 'Separate Wiki space', 'ORGANIZATION');
+            INSERT INTO kh_workspace_member (workspace_id, user_id, role)
+              VALUES ('${homeSpace}', '${admin.user.id}', 'ADMIN'), ('${otherSpace}', '${admin.user.id}', 'ADMIN');
             INSERT INTO kh_user (username, display_name, password_hash) VALUES ('other-wiki-user', 'Other only', 'fixture');
             INSERT INTO kh_workspace_member (workspace_id, user_id)
               SELECT '${otherSpace}', id FROM kh_user WHERE username = 'other-wiki-user';
             INSERT INTO kh_wiki_page (id, author_id, workspace_id, latest_revision, state_version)
-              VALUES ('${pageId}', '${admin.user.id}', '${legacySpace}', 2, 2);
-            INSERT INTO kh_wiki_page (id, author_id, workspace_id) VALUES ('${unfiledPageId}', '${admin.user.id}', '${legacySpace}');
+              VALUES ('${pageId}', '${admin.user.id}', '${homeSpace}', 2, 2);
+            INSERT INTO kh_wiki_page (id, author_id, workspace_id) VALUES ('${unfiledPageId}', '${admin.user.id}', '${homeSpace}');
             INSERT INTO kh_wiki_revision (page_id, revision, title, sections, input_sources)
               VALUES ('${pageId}', 1, 'Workspace handbook phrase', '[]', '[]'),
               ('${pageId}', 2, 'Private stale draft', '[]', '${JSON.stringify([{ documentId: privateSource, reference: missingReference }])}');
@@ -1717,7 +1719,7 @@ test(
             );
             const call = (workspace, method, path, body) =>
               request(method, `wiki/${path}`, token, body, workspace);
-            const create = await call(legacySpace, 'POST', 'books', {
+            const create = await call(homeSpace, 'POST', 'books', {
               title: 'Workspace book',
               description: '',
               pageIds: [pageId],
@@ -1727,20 +1729,26 @@ test(
             const searchPath = `books/${bookId}/search?q=handbook`;
             const pagePath = `pages/${pageId}`;
             assert.equal(
-              (await call(legacySpace, 'GET', pagePath)).status,
+              (await call(homeSpace, 'GET', pagePath)).status,
               200,
             );
             assert.equal(
-              (await (await call(legacySpace, 'GET', searchPath)).json())
+              (await (await call(homeSpace, 'GET', searchPath)).json())
                 .items[0].pageId,
               pageId,
             );
-            assert.equal(
-              (
-                await (await call(legacySpace, 'GET', 'source-reviews')).json()
-              ).items.some((item) => item.pageId === pageId),
-              true,
+            const sourceReviews = await call(homeSpace, 'GET', 'source-reviews');
+            assert.equal(sourceReviews.status, 200);
+            const { items, next } = await sourceReviews.json();
+            assert.deepEqual(
+              items.map(({ pageId, revision, reasons }) => ({
+                pageId,
+                revision,
+                reasons,
+              })),
+              [{ pageId, revision: 2, reasons: ['deleted'] }],
             );
+            assert.equal(next, null);
             for (const path of [
               pagePath,
               `${pagePath}/versions`,
@@ -1788,7 +1796,7 @@ test(
             );
             assert.equal(
               (
-                await call(legacySpace, 'POST', `${pagePath}/ownership`, {
+                await call(homeSpace, 'POST', `${pagePath}/ownership`, {
                   stateVersion: 2,
                   username: 'other-wiki-user',
                 })
