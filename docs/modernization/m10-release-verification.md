@@ -13,6 +13,8 @@ node deploy/release/build.cjs
 
 命令从 Git HEAD 取得完整提交号，并在两端构建前后检查工作区。只部署此命令成功后产生的完整 `apps/api/dist` 和 `apps/web/dist`。API 启动时从构建目录载入版本，`GET /api/v1/health/release` 只返回 `{ "revision": "<sha>" }`，不读环境中的版本别名；未打标的构建返回 503。Web 版本在实际提供的 `index.html` 里，不另发可能与首页错配的 JSON。构建身份不是签名，不能防止操作者把文件重新打包或改写。
 
+若目标单独启用 [PNG 折线峰值核对试点](../multimodal-ingestion.md#可选png-折线峰值核对)，发布清单还须包含同一提交的图表运行脚本和对应的本地 OCR 运行时；默认关闭的部署无需这些附加产物。
+
 发布前，依照[发布和回退操作单](../ingestion-release-runbook.md)准备备份、迁移和回退包。发布后，从可访问目标依赖的受控运维机运行：
 
 ```sh

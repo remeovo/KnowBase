@@ -3,6 +3,8 @@ import { FileParserContext, ParsedDocument } from './file-parser.types';
 import { XlsxEvidenceExtractor } from './xlsx/xlsx-evidence.extractor';
 import { XlsEvidenceExtractor } from './xlsx/xls-evidence.extractor';
 import { ImageSemanticEnricher } from './vision/image-semantic-enricher';
+import { ChartReviewEnricher } from './chart/chart-review.enricher';
+import type { EvidenceUnit } from '../evidence/evidence.types';
 /** Coordinates supplemental evidence; format readers and model adapters own extraction. */
 @Injectable()
 export class ParsedDocumentEnricher {
@@ -10,6 +12,7 @@ export class ParsedDocumentEnricher {
     private readonly xlsx: XlsxEvidenceExtractor,
     private readonly xls: XlsEvidenceExtractor,
     private readonly semantics: ImageSemanticEnricher,
+    private readonly chart: ChartReviewEnricher,
   ) {}
   async enrich(
     result: ParsedDocument,
@@ -44,7 +47,7 @@ export class ParsedDocumentEnricher {
             : `image/${extension.slice(1)}`,
         type: 'image',
       });
-      (result.evidence ??= []).push({
+      const original: EvidenceUnit = {
         schema: 'evidence-v1',
         id: 'original-image',
         kind: 'image',
@@ -56,7 +59,17 @@ export class ParsedDocumentEnricher {
           representation: 'original_image',
           semanticAnalysis: 'not_requested',
         },
-      });
+      };
+      (result.evidence ??= []).push(original);
+      if (extension === '.png')
+        await this.chart.enrich(
+          result,
+          original,
+          asset,
+          bytes,
+          context.execution?.signal,
+          context.documentId,
+        );
     }
     await this.semantics.enrich(
       result, imageInputs, context.execution?.signal, extension,

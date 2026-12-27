@@ -44,4 +44,34 @@ describe('indexed answer quotation', () => {
       resolveAnswerQuote('费用 $6。', String.raw`费用 \$6。`),
     ).toBeUndefined();
   });
+  it('restores an OCR column gap without changing the quoted rows', () => {
+    const original =
+      'Hedged items         0         (59)\n     Derivatives          0          58';
+    const output = original.replace('          58', '         58');
+    expect(resolveAnswerQuote(`Header\n${original}\nFooter`, output)).toBe(
+      original,
+    );
+  });
+  it.each([
+    'Hedged items  0  (59) Derivatives  0  58',
+    'Hedged items  0  59\n     Derivatives  0  58',
+    'Hedged items  0  (59)\n     Derivatives  058',
+    'Hedged items  0  (59)\n     Derivatives  0  (58)',
+    'Hedged items 0 (59)\n     Derivatives 0 58',
+  ])('still rejects changed values and row or field boundaries %s', (quote) => {
+    expect(
+      resolveAnswerQuote(
+        'Hedged items    0   (59)\n     Derivatives   0   58',
+        quote,
+      ),
+    ).toBeUndefined();
+  });
+  it('does not choose between multiple matches after gap normalization', () => {
+    expect(
+      resolveAnswerQuote(
+        'Hedged items   (59)\nHedged items    (59)',
+        'Hedged items  (59)',
+      ),
+    ).toBeUndefined();
+  });
 });
