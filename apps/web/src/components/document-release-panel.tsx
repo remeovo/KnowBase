@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DocumentReleaseDialog } from '@/components/document-release-dialog';
+import { DocumentReleaseImpactDialog } from '@/components/document-release-impact-dialog';
 import { RequestFailure } from '@/components/request-failure';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/toast';
@@ -7,6 +8,8 @@ import type { DocumentDetail } from '@/lib/api';
 import {
   documentReleaseApi,
   type DocumentRelease,
+  type DocumentReleaseImpact,
+  type WikiReleaseSelection,
 } from '@/lib/document-release-api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 
@@ -17,6 +20,10 @@ const stateLabel = {
   BUILDING: '准备发布',
 };
 const indexLabel = { search: '全文', rag: '语义', kg: '图谱' };
+
+type ImpactDialogState = { contentId: string } & (
+  { preview: DocumentReleaseImpact } | { failure: RequestFailureInfo }
+);
 
 export function DocumentReleasePanel({
   doc,
@@ -29,8 +36,20 @@ export function DocumentReleasePanel({
 }) {
   const [release, setRelease] = useState<DocumentRelease | null>();
   const [failure, setFailure] = useState<RequestFailureInfo>();
-  const [dialog, setDialog] = useState<'edit' | 'preview' | 'reject'>();
+  const [dialog, setDialog] = useState<
+    'edit' | 'preview' | 'reject' | ImpactDialogState
+  >();
   const [busy, setBusy] = useState(false);
+  const impactRequest = useRef<AbortController | null>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const impact =
+    typeof dialog === 'object' &&
+    release?.state === 'PENDING_REVIEW' &&
+    dialog.contentId === release.contentId
+      ? dialog
+      : undefined;
+  const dialogOpen = typeof dialog === 'string' || Boolean(impact);
+  useEffect(() => () => impactRequest.current?.abort(), [doc.id]);
   const load = useCallback(
     async (signal?: AbortSignal) => {
       try {
@@ -57,7 +76,7 @@ export function DocumentReleasePanel({
       !release ||
       !['BUILDING', 'PENDING_REVIEW'].includes(release.state) ||
       busy ||
-      dialog
+      dialogOpen
     )
       return;
     const controller = new AbortController();
@@ -72,7 +91,7 @@ export function DocumentReleasePanel({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [release?.state, busy, dialog, load, onRefresh]);
+  }, [release?.state, busy, dialogOpen, load, onRefresh]);
 
   const action = async (work: () => Promise<unknown>, success: string) => {
     setBusy(true);
@@ -88,6 +107,43 @@ export function DocumentReleasePanel({
   };
   const refresh = async () => {
     if ((await load()) === null) await onRefresh();
+  };
+  const approve = (contentId: string, wikiDrafts: WikiReleaseSelection[]) =>
+    action(
+      () =>
+        documentReleaseApi.review(
+          doc.id,
+          contentId,
+          true,
+          undefined,
+          wikiDrafts,
+        ),
+      '审核通过，开始构建新版索引',
+    );
+
+  const checkImpact = async (contentId: string) => {
+    if (impactRequest.current && !impactRequest.current.signal.aborted) return;
+    const controller = new AbortController();
+    impactRequest.current = controller;
+    setBusy(true);
+    try {
+      const preview = await documentReleaseApi.impact(
+        doc.id,
+        contentId,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setDialog({ contentId, preview });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setDialog({ contentId, failure: requestFailure(error) });
+      }
+    } finally {
+      if (impactRequest.current === controller) {
+        impactRequest.current = null;
+        setBusy(false);
+      }
+    }
   };
   const editable =
     release === null ||
@@ -126,6 +182,7 @@ export function DocumentReleasePanel({
               size="sm"
               variant="outline"
               onClick={() => setDialog('preview')}
+              disabled={busy}
             >
               查看新版
             </Button>
@@ -205,20 +262,13 @@ export function DocumentReleasePanel({
               <Button
                 size="sm"
                 variant="success"
+                ref={approveButton}
                 disabled={busy}
-                onClick={() =>
-                  void action(
-                    () =>
-                      documentReleaseApi.review(
-                        doc.id,
-                        release.contentId,
-                        true,
-                      ),
-                    '审核通过，开始构建新版索引',
-                  )
-                }
+                onClick={() => void checkImpact(release.contentId)}
               >
-                通过并构建索引
+                {busy && impactRequest.current
+                  ? '正在检查影响…'
+                  : '通过并构建索引'}
               </Button>
               <Button
                 size="sm"
@@ -310,6 +360,27 @@ export function DocumentReleasePanel({
           initial={release.markdown}
           readOnly
           onClose={() => setDialog(undefined)}
+        />
+      )}
+      {impact && (
+        <DocumentReleaseImpactDialog
+          key={impact.contentId}
+          documentId={doc.id}
+          contentId={impact.contentId}
+          preview={'preview' in impact ? impact.preview : undefined}
+          failure={'failure' in impact ? impact.failure : undefined}
+          busy={busy}
+          onClose={() => setDialog(undefined)}
+          onReturnFocus={() => approveButton.current?.focus()}
+          onRetry={() => void checkImpact(impact.contentId)}
+          onRefresh={() => {
+            setDialog(undefined);
+            void refresh();
+          }}
+          onConfirm={(selected) => {
+            setDialog(undefined);
+            void approve(impact.contentId, selected);
+          }}
         />
       )}
       {dialog === 'reject' && release && (

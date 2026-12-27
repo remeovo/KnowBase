@@ -1,3 +1,5 @@
+import { WikiReleaseImpactStore } from '../../wiki/wiki-release-impact.store';
+import { workspaceId } from '../../workspaces/workspace-context';
 import {
   BadRequestException,
   ConflictException,
@@ -30,6 +32,7 @@ export class DocumentReleaseService {
     private readonly content: DocumentContentStore,
     private readonly publisher: DocumentPipelinePublisher,
     private readonly parseTasks: ParseTaskStore,
+    private readonly wikiImpact: WikiReleaseImpactStore,
   ) {}
 
   async save(
@@ -103,6 +106,9 @@ export class DocumentReleaseService {
 
   review(id: string, input: ReviewDocumentReleaseDto, user: AuthUser) {
     this.access.assertCanReview(user);
+    const selections = input.wikiDrafts ?? [];
+    if (!input.approved && selections.length)
+      throw new BadRequestException('Wiki drafts require release approval');
     const reason = input.approved ? null : (input.reason?.trim() ?? '');
     if (reason === '')
       throw new BadRequestException(
@@ -116,7 +122,21 @@ export class DocumentReleaseService {
         input.contentId,
       );
       if (release.state !== 'PENDING_REVIEW') throw this.changed();
-      await this.releases.review(manager, id, user.id, reason);
+      if (
+        selections.length &&
+        !(await this.wikiImpact.selectedAreCurrent(
+          manager,
+          {
+            documentId: id,
+            workspaceId: workspaceId(user),
+            version: document.version,
+            contentId: document.contentId,
+          },
+          selections,
+        ))
+      )
+        throw this.changed();
+      await this.releases.review(manager, id, user.id, reason, selections);
       if (input.approved)
         await this.publisher.publishRevision(
           releaseTarget(document, release),

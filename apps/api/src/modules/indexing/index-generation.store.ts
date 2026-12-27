@@ -1,3 +1,7 @@
+import { LEGACY_WORKSPACE_ID } from '../workspaces/workspace-context';
+import { OutboxStore } from '../delivery/outbox.store';
+import { MESSAGE_ROUTING_KEYS } from '../message-queue/message-queue.constants';
+import type { WikiReleaseDraftMessage } from '../wiki/wiki-release-selection';
 import { VectorGenerationProofStore } from './vector-generation-proof.store';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { GenerationRetentionStore } from './generation-retention.store';
@@ -26,6 +30,7 @@ export class IndexGenerationStore {
     @Optional() private readonly retention?: GenerationRetentionStore,
     @Optional() private readonly vectorProofs?: VectorGenerationProofStore,
     @Optional() private readonly releases?: DocumentReleaseStore,
+    @Optional() private readonly outbox?: OutboxStore,
   ) {}
 
   async capture(
@@ -125,12 +130,32 @@ export class IndexGenerationStore {
       if (!activated)
         throw new Error('Document release generation is no longer eligible');
     }
+    const previousContentId = current.contentId;
     current.version = target.version;
     current.contentId = target.contentId;
     current.submittedAt = release.submitted_at;
     current.reviewedAt = release.reviewed_at;
     current.reviewedBy = release.reviewed_by;
     await manager.save(Document, current);
+    for (const selection of release.wiki_drafts ?? []) {
+      if (!this.outbox || !release.reviewed_by)
+        throw new Error('Missing release draft dispatch context');
+      const task: WikiReleaseDraftMessage = {
+        type: 'WIKI_RELEASE_DRAFT',
+        workspaceId: current.workspaceId ?? LEGACY_WORKSPACE_ID,
+        reviewerId: release.reviewed_by,
+        documentId: current.id,
+        contentId: target.contentId,
+        version: target.version,
+        previousContentId,
+        selection,
+      };
+      await this.outbox.enqueue(
+        manager,
+        MESSAGE_ROUTING_KEYS.WIKI_RELEASE_DRAFT,
+        task,
+      );
+    }
     await this.releases.remove(manager, current.id);
     return true;
   }

@@ -49,6 +49,7 @@ function fixture() {
   };
   const publisher = { publishRevision: vi.fn() };
   const parseTasks = { invalidate: vi.fn() };
+  const wikiImpact = { selectedAreCurrent: vi.fn().mockResolvedValue(true) };
   const service = new DocumentReleaseService(
     source as any,
     access as any,
@@ -56,6 +57,7 @@ function fixture() {
     content as any,
     publisher as any,
     parseTasks as any,
+    wikiImpact as any,
   );
   return {
     document,
@@ -65,6 +67,7 @@ function fixture() {
     releases,
     content,
     publisher,
+    wikiImpact,
     service,
   };
 }
@@ -166,6 +169,7 @@ describe('document release commands', () => {
       'doc',
       'owner',
       null,
+      [],
     );
     expect(f.publisher.publishRevision).toHaveBeenCalledWith(
       expect.objectContaining({ version: 3, contentId: 'draft' }),
@@ -173,5 +177,29 @@ describe('document release commands', () => {
     );
     expect(f.manager.save).not.toHaveBeenCalled();
     expect(f.document).toMatchObject({ version: 2, contentId: 'published' });
+  });
+  it('rejects a changed selection before writing the review or enqueueing indexing', async () => {
+    const f = fixture();
+    f.releases.find.mockResolvedValue(pending);
+    f.wikiImpact.selectedAreCurrent.mockResolvedValue(false);
+    const wikiDrafts = [{ pageId: 'page', revision: 2, stateVersion: 3 }];
+    await expect(
+      f.service.review(
+        'doc',
+        { contentId: 'draft', approved: true, wikiDrafts },
+        user,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(f.wikiImpact.selectedAreCurrent).toHaveBeenCalledWith(
+      f.manager,
+      expect.objectContaining({
+        documentId: 'doc',
+        version: 2,
+        contentId: 'published',
+      }),
+      wikiDrafts,
+    );
+    expect(f.releases.review).not.toHaveBeenCalled();
+    expect(f.publisher.publishRevision).not.toHaveBeenCalled();
   });
 });

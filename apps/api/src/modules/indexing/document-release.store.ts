@@ -1,3 +1,4 @@
+import type { WikiReleaseSelection } from '../wiki/wiki-release-selection';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import {
@@ -23,6 +24,7 @@ export interface DocumentRelease {
   search_generation: string | null;
   rag_generation: string | null;
   kg_generation: string | null;
+  wiki_drafts: WikiReleaseSelection[];
 }
 
 @Injectable()
@@ -74,11 +76,18 @@ export class DocumentReleaseStore {
     id: string,
     reviewer: string,
     reason: string | null,
+    selections: readonly WikiReleaseSelection[],
   ) {
     await manager.query(
       `UPDATE kh_document_release SET state=$2, reviewed_at=clock_timestamp(),
-       reviewed_by=$3, rejection_reason=$4 WHERE document_id=$1`,
-      [id, reason === null ? 'BUILDING' : 'REJECTED', reviewer, reason],
+       reviewed_by=$3, rejection_reason=$4, wiki_drafts=$5::jsonb WHERE document_id=$1`,
+      [
+        id,
+        reason === null ? 'BUILDING' : 'REJECTED',
+        reviewer,
+        reason,
+        JSON.stringify(selections),
+      ],
     );
   }
 

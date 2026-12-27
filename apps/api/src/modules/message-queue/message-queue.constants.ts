@@ -5,6 +5,7 @@ export const MESSAGE_QUEUE_NAMES = {
   RAG: 'knowbase.pipeline.rag',
   KG: 'knowbase.pipeline.kg',
   PARSE: 'knowbase.document.parse',
+  WIKI_RELEASE_DRAFT: 'knowbase.wiki.release-draft',
 } as const;
 
 export const MESSAGE_ROUTING_KEYS = {
@@ -17,9 +18,14 @@ export const MESSAGE_ROUTING_KEYS = {
   SOURCE_DELETE: 'document.source.delete',
   ASSETS_DELETE: 'document.assets.delete',
   PARSE: 'document.parse',
+  WIKI_RELEASE_DRAFT: 'wiki.release.draft',
 } as const;
 
 export const MESSAGE_QUEUE_BINDINGS = [
+  [
+    MESSAGE_QUEUE_NAMES.WIKI_RELEASE_DRAFT,
+    [MESSAGE_ROUTING_KEYS.WIKI_RELEASE_DRAFT],
+  ],
   [MESSAGE_QUEUE_NAMES.PARSE, [MESSAGE_ROUTING_KEYS.PARSE]],
   [
     MESSAGE_QUEUE_NAMES.SEARCH,
