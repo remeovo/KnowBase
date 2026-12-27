@@ -163,8 +163,10 @@ export class WikiPageStore {
     draft: WikiDraftDto & { relatedPageIds?: string[] },
     inputSources: readonly WikiCitationDto[],
     restoredFrom?: number,
+    canAppend?: (tx: EntityManager) => Promise<boolean>,
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
+      if (canAppend && !(await canAppend(tx))) return false;
       const [, affected]: [unknown[], number] = await tx.query(
         `UPDATE kh_wiki_page SET latest_revision = latest_revision + 1,
            state_version = state_version + 1 WHERE id = $1 AND state_version = $2`,

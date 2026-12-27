@@ -1,4 +1,6 @@
+import type { EntityManager } from 'typeorm';
 import {
+  BadGatewayException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -40,7 +42,12 @@ export class WikiRebuildService {
     id: string,
     input: RebuildWikiDraftDto,
     user: AuthUser,
-    signal: AbortSignal,
+    signal?: AbortSignal,
+    release?: {
+      relatedPageIds?: string[];
+      requiredSource: { documentId: string; contentId: string };
+      canAppend: (tx: EntityManager) => Promise<boolean>;
+    },
   ) {
     return runWithAnswerDeadline(async (execution) => {
       const head = await observeAsyncStage('wiki.editable_page', async () => {
@@ -54,6 +61,18 @@ export class WikiRebuildService {
       });
       checkAnswerDeadline();
       const draft = await this.composer.compose(input, user, execution);
+      const requiredSource = release?.requiredSource;
+      if (
+        requiredSource &&
+        !draft.sections.some(({ citations }) =>
+          citations.some(
+            ({ documentId, reference }) =>
+              documentId === requiredSource.documentId &&
+              reference.contentId === requiredSource.contentId,
+          ),
+        )
+      )
+        throw new BadGatewayException('Wiki draft must cite the new source');
       await observeAsyncStage('wiki.recheck_sources', () =>
         this.sources.assertCurrent(draft, user, input.sources),
       );
@@ -64,8 +83,10 @@ export class WikiRebuildService {
           !(await this.pages.append(
             head,
             user.id,
-            { ...draft, sections },
+            { ...draft, sections, relatedPageIds: release?.relatedPageIds },
             input.sources,
+            undefined,
+            release?.canAppend,
           ))
         )
           throw changed();

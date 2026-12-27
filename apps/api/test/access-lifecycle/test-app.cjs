@@ -117,6 +117,14 @@ async function bootstrap() {
   };
   app.get('CHAT_MODEL_PROVIDER').modelName = 'lifecycle-deterministic-fixture';
   app.get('CHAT_MODEL_PROVIDER').generate = async (prompt) => {
+    if (prompt.startsWith('根据下面的原文摘录撰写中文主题知识页草稿。')) {
+      const { sources } = JSON.parse(prompt.split('\n').at(-1));
+      return JSON.stringify(sources.map(({ id, text }) => ({
+        heading: `来源 ${id}`,
+        text,
+        citations: [id],
+      })));
+    }
     const trace = scope.getStore();
     if (!trace) throw Error('Unexpected model invocation');
     if(prompt.startsWith('分析知识库问题')) return JSON.stringify({query:trace.question,clarification:null,requirements:[trace.question]});

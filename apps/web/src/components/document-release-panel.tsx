@@ -9,6 +9,7 @@ import {
   documentReleaseApi,
   type DocumentRelease,
   type DocumentReleaseImpact,
+  type WikiReleaseSelection,
 } from '@/lib/document-release-api';
 import { requestFailure, type RequestFailureInfo } from '@/lib/api-error';
 
@@ -107,9 +108,16 @@ export function DocumentReleasePanel({
   const refresh = async () => {
     if ((await load()) === null) await onRefresh();
   };
-  const approve = (contentId: string) =>
+  const approve = (contentId: string, wikiDrafts: WikiReleaseSelection[]) =>
     action(
-      () => documentReleaseApi.review(doc.id, contentId, true),
+      () =>
+        documentReleaseApi.review(
+          doc.id,
+          contentId,
+          true,
+          undefined,
+          wikiDrafts,
+        ),
       '审核通过，开始构建新版索引',
     );
 
@@ -125,12 +133,7 @@ export function DocumentReleasePanel({
         controller.signal,
       );
       if (controller.signal.aborted) return;
-      if (!preview.pages.length) {
-        setDialog(undefined);
-        await approve(contentId);
-      } else {
-        setDialog({ contentId, preview });
-      }
+      setDialog({ contentId, preview });
     } catch (error) {
       if (!controller.signal.aborted) {
         setDialog({ contentId, failure: requestFailure(error) });
@@ -361,6 +364,9 @@ export function DocumentReleasePanel({
       )}
       {impact && (
         <DocumentReleaseImpactDialog
+          key={impact.contentId}
+          documentId={doc.id}
+          contentId={impact.contentId}
           preview={'preview' in impact ? impact.preview : undefined}
           failure={'failure' in impact ? impact.failure : undefined}
           busy={busy}
@@ -371,9 +377,9 @@ export function DocumentReleasePanel({
             setDialog(undefined);
             void refresh();
           }}
-          onConfirm={() => {
+          onConfirm={(selected) => {
             setDialog(undefined);
-            void approve(impact.contentId);
+            void approve(impact.contentId, selected);
           }}
         />
       )}

@@ -9,7 +9,7 @@ describe('RabbitMQ topology', () => {
       bindQueue: vi.fn(),
     };
     await new RabbitMqTopologyService().declare(channel as any);
-    expect(channel.assertQueue).toHaveBeenCalledTimes(8);
+    expect(channel.assertQueue).toHaveBeenCalledTimes(10);
     expect(channel.bindQueue).toHaveBeenCalledWith(
       'knowbase.document.parse',
       'knowbase.pipeline',
@@ -28,6 +28,16 @@ describe('RabbitMQ topology', () => {
       'knowbase.pipeline.kg.dead',
       'knowbase.pipeline',
       'document.kg.delete.dead',
+    );
+    expect(channel.bindQueue).toHaveBeenCalledWith(
+      'knowbase.wiki.release-draft',
+      'knowbase.pipeline',
+      'wiki.release.draft',
+    );
+    expect(channel.bindQueue).toHaveBeenCalledWith(
+      'knowbase.wiki.release-draft.dead',
+      'knowbase.pipeline',
+      'wiki.release.draft.dead',
     );
   });
 });

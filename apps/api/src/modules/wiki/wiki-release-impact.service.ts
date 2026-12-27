@@ -7,6 +7,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { DocumentAccessService } from '../authorization/document-access.service';
 import { workspaceId } from '../workspaces/workspace-context';
 import { WikiReleaseImpactStore } from './wiki-release-impact.store';
+import { maxWikiReleaseSelections } from './wiki-release-selection';
 import { WikiSourcesService } from './wiki-sources.service';
 
 const previewSize = 8;
@@ -19,14 +20,24 @@ export class WikiReleaseImpactService {
     private readonly sources: WikiSourcesService,
   ) {}
 
-  async preview(documentId: string, draftContentId: string, user: AuthUser) {
+  async preview(
+    documentId: string,
+    draftContentId: string,
+    user: AuthUser,
+    after: string | null,
+  ) {
     this.access.assertCanReview(user);
     const scope = workspaceId(user);
     const current = await this.requireTarget(documentId, scope, draftContentId);
     const target = { documentId, workspaceId: scope, ...current };
     const visible = this.sources.visibilityCheck(user);
-    const pages: { id: string; title: string; revision: number }[] = [];
-    let after: string | null = null;
+    const pages: {
+      id: string;
+      title: string;
+      revision: number;
+      stateVersion: number;
+      hasDraft: boolean;
+    }[] = [];
     while (pages.length <= previewSize) {
       const candidates = await this.store.candidates(target, after);
       if (!candidates.length) break;
@@ -34,11 +45,13 @@ export class WikiReleaseImpactService {
         id,
         title,
         revision,
+        stateVersion,
+        hasDraft,
         sections,
         inputSources,
       } of candidates) {
         if (await visible({ title, sections }, inputSources)) {
-          pages.push({ id, title, revision });
+          pages.push({ id, title, revision, stateVersion, hasDraft });
           if (pages.length > previewSize) break;
         }
       }
@@ -54,7 +67,8 @@ export class WikiReleaseImpactService {
       baseVersion: current.version,
       version: current.version + 1,
       pages: pages.slice(0, previewSize),
-      hasMore: pages.length > previewSize,
+      next: pages.length > previewSize ? pages[previewSize - 1].id : null,
+      maxSelections: maxWikiReleaseSelections,
     };
   }
 

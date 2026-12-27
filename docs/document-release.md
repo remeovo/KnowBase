@@ -4,9 +4,11 @@
 
 ## 新版发布影响
 
-管理员选择「通过并构建索引」时，页面先请求 `GET /api/v1/documents/:id/release/impact?contentId=…`。发现受影响的知识页时，弹窗展示页面及其发布版，确认后才提交原有审核请求。没有可显示的页面时直接提交。预览失败时提示重试或刷新。预览绑定待审核的正文 ID，审核提交仍由现有事务核对该稿是否可审批。
+管理员点击「通过并构建索引」时，页面先请求 `GET /api/v1/documents/:id/release/impact?contentId=…`。弹窗显示受影响的知识页及其发布版，可点「查看」阅读。每次加载最多 8 篇，通过 `after` 游标查看更多。复选框默认全空，已有草稿的页面显示状态。勾选只改界面中的临时选择，关闭会丢弃选择；通过链接查看知识页后，可返回原审核继续。即使列表为空，也由底部「确认并构建索引」提交审核。
 
-知识页发布版到原文发布版的关系称为数据血缘。项目已在 `kh_wiki_revision` 的小节 `citations` 和 `input_sources` 保存直接关系。预览通过 PostgreSQL JSONB 包含查询匹配原文的 `documentId`、`version` 和 `contentId`，按页面去重。只检查当前工作区的发布版。生成输入和正文引用均计入依赖，目录和相关阅读链接只用于导航。查询候选按批次读取，复用 Wiki 的全部来源可见性检查，最多展示 8 篇，另有结果的提示只按可见页面计算。预览只反映检查时的状态，新版索引生效后由现有「来源复核待办」反映实际情况。
+知识页发布版到原文发布版的关系称为数据血缘。预览用 PostgreSQL JSONB 匹配 `kh_wiki_revision` 的正文引用和生成输入中的 `documentId`、`version` 和 `contentId`，并复用 Wiki 的全部来源可见性检查。目录和相关阅读链接用于导航。审批请求最多携带 20 项 `wikiDrafts`，每项包含 Wiki 页面 ID、发布修订号和状态版本。审批事务核对在本工作区内仍有对应依赖、版本未变且没有已有草稿，再把选择和发布审核一起保存。
+
+索引切换事务为每个选中页面登记一条 Wiki 重建 Outbox 消息。后台消费者复核审批人的当前权限、原文和 Wiki 版本，在新原文的索引中检索相关摘录，保留其余引用，并沿用 Wiki 重建的额度和来源校验生成待审核草稿。后台任务遇到已编辑的页面、不可访问或不足的来源时跳过；未选中、跳过或生成失败的页面仍可通过「来源复核待办」处理。生成失败沿用消息重试和死信策略。管理员可在知识页工作台查看已生成的草稿。
 
 ## 切换与失败
 
@@ -18,12 +20,12 @@
 
 ## 迁移和验收
 
-先备份并应用 [026 迁移](../deploy/postgres/migrations/026_document_release.sql)。迁移新增候选表及待审索引，已有发布版和三路指针沿用原数据。切换代码时同时更新 API、Web 和索引 Worker。降级前停止审批新版，等待构建完成或放弃候选，再按[发布回退操作单](ingestion-release-runbook.md#回退顺序与检查)排空投递。
+先备份并应用 [026 迁移](../deploy/postgres/migrations/026_document_release.sql)及 [029 迁移](../deploy/postgres/migrations/029_document_release_wiki_drafts.sql)。迁移包含候选表、待审索引及本次发布的 Wiki 草稿选择字段。切换代码时同时更新 API、Web 和索引 Worker。降级前停止审批新版，等待构建完成或放弃候选，再按[发布回退操作单](ingestion-release-runbook.md#回退顺序与检查)排空投递。
 
 ```sh
 pnpm --filter @knowbase/api build
 INDEX_TEST_STARTUP_SECONDS=210 DELIVERY_TEST_PULL_POLICY=never \
-  node --test --test-concurrency=1 --test-name-pattern='document-release-keeps-old-policy' \
+  node --test --test-concurrency=1 --test-name-pattern='document-release-keeps-old-policy|wiki-onboarding-topic' \
   apps/api/test/access-lifecycle/scenarios.test.cjs
 ```
 

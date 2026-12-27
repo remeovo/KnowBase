@@ -1,3 +1,6 @@
+import { WikiReleaseDraftConsumer } from './wiki-release-draft.consumer';
+import { WikiReleaseDraftService } from './wiki-release-draft.service';
+import { MessageQueueModule } from '../message-queue/message-queue.module';
 import { Module } from '@nestjs/common';
 import { AnswerModule } from '../answer/answer.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
@@ -25,11 +28,21 @@ import { WikiSourcesService } from './wiki-sources.service';
 import { WikiVersionService } from './wiki-version.service';
 import { WikiReleaseImpactController } from './wiki-release-impact.controller';
 import { WikiReleaseImpactService } from './wiki-release-impact.service';
-import { WikiReleaseImpactStore } from './wiki-release-impact.store';
+import { IndexingModule } from '../indexing/indexing.module';
+import { UsersModule } from '../users/users.module';
+import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { WikiTelemetryService } from './wiki-telemetry.service';
 
 @Module({
-  imports: [RagModule, AnswerModule, AuthorizationModule],
+  imports: [
+    RagModule,
+    AnswerModule,
+    AuthorizationModule,
+    IndexingModule,
+    UsersModule,
+    WorkspacesModule,
+    MessageQueueModule,
+  ],
   controllers: [
     WikiPageController,
     WikiBookController,
@@ -57,7 +70,8 @@ import { WikiTelemetryService } from './wiki-telemetry.service';
     WikiReviewScheduleService,
     WikiReviewScheduleStore,
     WikiReleaseImpactService,
-    WikiReleaseImpactStore,
+    WikiReleaseDraftService,
+    WikiReleaseDraftConsumer,
   ],
 })
 export class WikiModule {}

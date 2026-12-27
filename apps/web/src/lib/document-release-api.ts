@@ -13,11 +13,26 @@ export interface DocumentRelease {
   failedPipelines: ReleasePipeline[];
 }
 
+export interface WikiReleaseSelection {
+  pageId: string;
+  revision: number;
+  stateVersion: number;
+}
+
+export interface WikiReleaseImpactPage {
+  id: string;
+  title: string;
+  revision: number;
+  stateVersion: number;
+  hasDraft: boolean;
+}
+
 export interface DocumentReleaseImpact {
   baseVersion: number;
   version: number;
-  pages: { id: string; title: string; revision: number }[];
-  hasMore: boolean;
+  pages: WikiReleaseImpactPage[];
+  next: string | null;
+  maxSelections: number;
 }
 
 export interface ReleaseReviewItem {
@@ -58,16 +73,23 @@ export const documentReleaseApi = {
   ) {
     return request<void>(`${path(id)}/${action}`, json('POST', { contentId }));
   },
-  impact(id: string, contentId: string, signal?: AbortSignal) {
-    return request<DocumentReleaseImpact>(
-      `${path(id)}/impact?${new URLSearchParams({ contentId })}`,
-      { signal },
-    );
+  impact(id: string, contentId: string, signal?: AbortSignal, after?: string) {
+    const params = new URLSearchParams({ contentId });
+    if (after) params.set('after', after);
+    return request<DocumentReleaseImpact>(`${path(id)}/impact?${params}`, {
+      signal,
+    });
   },
-  review(id: string, contentId: string, approved: boolean, reason?: string) {
+  review(
+    id: string,
+    contentId: string,
+    approved: boolean,
+    reason?: string,
+    wikiDrafts?: WikiReleaseSelection[],
+  ) {
     return request<void>(
       `${path(id)}/review`,
-      json('POST', { contentId, approved, reason }),
+      json('POST', { contentId, approved, reason, wikiDrafts }),
     );
   },
   withdraw(id: string, version: number) {

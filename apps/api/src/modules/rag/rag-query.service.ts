@@ -66,6 +66,22 @@ export class RagQueryService {
     return { query: text, topK, items };
   }
 
+  async searchDocument(
+    documentId: string,
+    query: SemanticSearchDto,
+    user: AuthUser,
+    signal: AbortSignal,
+  ): Promise<SemanticSearchItem[]> {
+    const { items } = await this.recall(
+      query,
+      'semantic',
+      user,
+      signal,
+      documentId,
+    );
+    return items;
+  }
+
   async searchKeywordChunks(
     query: SemanticSearchDto,
     user?: AuthUser,
@@ -85,6 +101,7 @@ export class RagQueryService {
     route: RecallRoute,
     user?: AuthUser,
     signal?: AbortSignal,
+    onlyDocumentId?: string,
   ): Promise<RecallTrace> {
     signal?.throwIfAborted();
     const started = performance.now();
@@ -103,7 +120,11 @@ export class RagQueryService {
     const visibilityStarted = performance.now();
     const allowedDocumentIds = user
       ? await observeAsyncStage(`recall.${route}.visibility`, () =>
-          this.documentQuery.findVisiblePublishedIds(user),
+          onlyDocumentId
+            ? this.documentQuery
+                .findPublishedByIds([onlyDocumentId], user)
+                .then((rows) => rows.map((row) => row.id))
+            : this.documentQuery.findVisiblePublishedIds(user),
         )
       : undefined;
     signal?.throwIfAborted();
@@ -171,7 +192,15 @@ export class RagQueryService {
     const metadataStarted = performance.now();
     const eligibleCandidates = await observeAsyncStage(
       `recall.${route}.metadata`,
-      () => this.keepPublishedCandidates(candidates, user),
+      () =>
+        this.keepPublishedCandidates(
+          onlyDocumentId
+            ? candidates.filter(
+                (candidate) => candidate.documentId === onlyDocumentId,
+              )
+            : candidates,
+          user,
+        ),
     );
     signal?.throwIfAborted();
     timings.metadataMs = performance.now() - metadataStarted;

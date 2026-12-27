@@ -115,6 +115,8 @@ describe('document release index completion', () => {
       search_generation: 'search-gen',
       rag_generation: 'rag-gen',
       kg_generation: null as string | null,
+      reviewed_by: 'admin',
+      wiki_drafts: [{ pageId: 'wiki', revision: 2, stateVersion: 4 }],
     };
     const releases = {
       find: vi.fn().mockResolvedValue(release),
@@ -125,15 +127,17 @@ describe('document release index completion', () => {
     };
     const proofs = { activation: vi.fn() };
     const retention = { activated: vi.fn() };
+    const outbox = { enqueue: vi.fn() };
     const manager = Object.assign(f.manager, { save: vi.fn() });
     const store = new IndexGenerationStore(
       f.source as any,
       retention as any,
       proofs as any,
       releases as any,
+      outbox as any,
     );
     manager.findOne.mockImplementation(async () => ({ ...snapshot }));
-    return { store, manager, release, releases, proofs, retention };
+    return { store, manager, release, releases, proofs, retention, outbox };
   }
 
   it('allows only a matching worker message to capture an approved candidate', async () => {
@@ -162,6 +166,7 @@ describe('document release index completion', () => {
     );
     expect(f.manager.query).not.toHaveBeenCalled();
     expect(f.manager.save).not.toHaveBeenCalled();
+    expect(f.outbox.enqueue).not.toHaveBeenCalled();
   });
 
   it('verifies the staged vector when the final pipeline completes and publishes all heads together', async () => {
@@ -186,6 +191,16 @@ describe('document release index completion', () => {
       expect.objectContaining({ version: 3, contentId: 'candidate' }),
     );
     expect(f.releases.remove).toHaveBeenCalledWith(f.manager, 'doc');
+    expect(f.outbox.enqueue).toHaveBeenCalledExactlyOnceWith(
+      f.manager,
+      'wiki.release.draft',
+      expect.objectContaining({
+        documentId: 'doc',
+        contentId: 'candidate',
+        version: 3,
+        selection: f.release.wiki_drafts[0],
+      }),
+    );
   });
 
   it('leaves current heads untouched when the vector route proof no longer matches', async () => {
