@@ -93,10 +93,110 @@ function register(ctx) {
         [[firstCitation], [secondCitation]],
       );
 
-      await owner('PUT', `/documents/${accounts.id}/content`, {
+      const createDependency = async (
+        title,
+        citations,
+        inputSources,
+        published = true,
+      ) => {
+        const page = await owner(
+          'POST',
+          '/wiki/pages',
+          {
+            title,
+            sections: [{ ...input.sections[0], citations }],
+          },
+          201,
+        );
+        if (inputSources.length) {
+          await ctx.env.source.query(
+            'UPDATE kh_wiki_revision SET input_sources = $2::jsonb WHERE page_id = $1',
+            [page.id, JSON.stringify(inputSources)],
+          );
+        }
+        if (published) {
+          const pageRoute = `/wiki/pages/${page.id}`;
+          const { stateVersion } = await admin(
+            'GET',
+            pageRoute + '?view=draft',
+          );
+          await admin('POST', pageRoute + '/publish', { stateVersion }, 201);
+        }
+        return page.id;
+      };
+      const generated = await createDependency(
+        '保留生成来源',
+        [firstCitation],
+        [secondCitation],
+      );
+      await createDependency('只在草稿引用', [secondCitation], [], false);
+      const hidden = await createDependency(
+        '失效资料的页面',
+        [secondCitation],
+        [firstCitation],
+      );
+      await ctx.env.source.query(
+        'UPDATE kh_wiki_revision SET input_sources = $2::jsonb WHERE page_id = $1',
+        [
+          hidden,
+          JSON.stringify([
+            {
+              ...firstCitation,
+              reference: {
+                ...firstCitation.reference,
+                generation: secondCitation.reference.generation,
+              },
+            },
+          ]),
+        ],
+      );
+      await admin('GET', `/wiki/pages/${hidden}`, undefined, 404);
+      const releasePath = `/documents/${accounts.id}/release`;
+      const release = await owner('PUT', releasePath, {
+        baseVersion: accounts.version,
         markdown: 'OnboardingAccounts 由新人提交开户申请。',
       });
-      accounts = await publish(ctx, accounts);
+      const impactPath = `${releasePath}/impact?contentId=${release.contentId}`;
+      await admin('GET', impactPath, undefined, 409);
+      await owner(
+        'POST',
+        `${releasePath}/submit`,
+        { contentId: release.contentId },
+        204,
+      );
+      await owner('GET', impactPath, undefined, 403);
+      await admin(
+        'GET',
+        `${releasePath}/impact?contentId=invalid`,
+        undefined,
+        400,
+      );
+      await admin(
+        'GET',
+        `${releasePath}/impact?contentId=${secondCitation.reference.contentId}`,
+        undefined,
+        409,
+      );
+      const impact = await admin('GET', impactPath);
+      assert.deepEqual(impact, {
+        baseVersion: accounts.version,
+        version: release.version,
+        pages: [
+          { id, title: pageTitle, revision: 1 },
+          { id: generated, title: '保留生成来源', revision: 1 },
+        ].sort((a, b) => a.id.localeCompare(b.id)),
+        hasMore: false,
+      });
+      await reader('GET', route);
+      await admin(
+        'POST',
+        `${releasePath}/review`,
+        { contentId: release.contentId, approved: true },
+        204,
+      );
+      await ctx.env.published(accounts.id, release.version);
+      accounts = await owner('GET', `/documents/${accounts.id}`);
+      await admin('GET', impactPath, undefined, 409);
       await reader('GET', route, undefined, 404);
       const reviews = await admin('GET', '/wiki/source-reviews');
       const review = reviews.items.find((item) => item.pageId === id);

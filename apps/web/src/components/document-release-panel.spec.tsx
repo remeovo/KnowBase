@@ -7,7 +7,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { DocumentReleasePanel } from './document-release-panel';
+import { createApiError } from '@/lib/api-error';
 import { documentFixture } from '@/test-fixtures/document';
 import {
   documentReleaseApi,
@@ -19,6 +21,7 @@ vi.mock('@/lib/document-release-api', () => ({
     read: vi.fn(),
     save: vi.fn(),
     review: vi.fn(),
+    impact: vi.fn(),
     change: vi.fn(),
   },
 }));
@@ -85,4 +88,80 @@ it('shows the current version and failed pipeline while letting the administrato
       'draft',
     ),
   );
+});
+
+const releaseImpact = {
+  baseVersion: 2,
+  version: 3,
+  pages: [{ id: 'guide', title: '新人报销指南', revision: 4 }],
+  hasMore: false,
+};
+
+async function startApproval() {
+  vi.mocked(documentReleaseApi.read).mockResolvedValue({
+    ...draft,
+    state: 'PENDING_REVIEW',
+  });
+  render(
+    <MemoryRouter>
+      <DocumentReleasePanel doc={doc} admin onRefresh={vi.fn()} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: '通过并构建索引' }),
+  );
+}
+
+it('previews affected pages and waits for confirmation before approving the checked draft', async () => {
+  vi.mocked(documentReleaseApi.impact).mockResolvedValue(releaseImpact);
+  await startApproval();
+  await screen.findByRole('dialog', { name: '新版发布影响' });
+  expect(screen.getByText(/v3 的索引生效后/)).toBeDefined();
+  const wikiLink = screen.getByRole('link', { name: '新人报销指南' });
+  expect(wikiLink.getAttribute('href')).toBe('/wiki/pages/guide');
+  expect(wikiLink.getAttribute('target')).toBeNull();
+  expect(documentReleaseApi.impact).toHaveBeenCalledWith(
+    doc.id,
+    draft.contentId,
+    expect.any(AbortSignal),
+  );
+  expect(documentReleaseApi.review).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '返回审核' }));
+  expect(documentReleaseApi.review).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '通过并构建索引' }));
+  fireEvent.click(await screen.findByRole('button', { name: '继续构建索引' }));
+  await waitFor(() =>
+    expect(documentReleaseApi.review).toHaveBeenCalledExactlyOnceWith(
+      doc.id,
+      draft.contentId,
+      true,
+    ),
+  );
+});
+
+it('keeps the original approval flow when the preview has no visible pages', async () => {
+  vi.mocked(documentReleaseApi.impact).mockResolvedValue({
+    ...releaseImpact,
+    pages: [],
+  });
+  await startApproval();
+  await waitFor(() =>
+    expect(documentReleaseApi.review).toHaveBeenCalledExactlyOnceWith(
+      doc.id,
+      draft.contentId,
+      true,
+    ),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('shows a stale preview error without approving the replaced draft', async () => {
+  vi.mocked(documentReleaseApi.impact).mockRejectedValue(
+    createApiError('CONFLICT', { status: 409 }),
+  );
+  await startApproval();
+  expect(await screen.findByText('暂时无法检查影响')).toBeDefined();
+  expect(screen.getByRole('button', { name: '刷新状态' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: '继续构建索引' })).toBeNull();
+  expect(documentReleaseApi.review).not.toHaveBeenCalled();
 });

@@ -13,6 +13,13 @@ export interface DocumentRelease {
   failedPipelines: ReleasePipeline[];
 }
 
+export interface DocumentReleaseImpact {
+  baseVersion: number;
+  version: number;
+  pages: { id: string; title: string; revision: number }[];
+  hasMore: boolean;
+}
+
 export interface ReleaseReviewItem {
   id: string;
   title: string;
@@ -50,6 +57,12 @@ export const documentReleaseApi = {
     contentId: string,
   ) {
     return request<void>(`${path(id)}/${action}`, json('POST', { contentId }));
+  },
+  impact(id: string, contentId: string, signal?: AbortSignal) {
+    return request<DocumentReleaseImpact>(
+      `${path(id)}/impact?${new URLSearchParams({ contentId })}`,
+      { signal },
+    );
   },
   review(id: string, contentId: string, approved: boolean, reason?: string) {
     return request<void>(

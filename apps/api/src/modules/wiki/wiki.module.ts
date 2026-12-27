@@ -23,6 +23,9 @@ import { WikiSourceReviewService } from './wiki-source-review.service';
 import { WikiSourceReviewStore } from './wiki-source-review.store';
 import { WikiSourcesService } from './wiki-sources.service';
 import { WikiVersionService } from './wiki-version.service';
+import { WikiReleaseImpactController } from './wiki-release-impact.controller';
+import { WikiReleaseImpactService } from './wiki-release-impact.service';
+import { WikiReleaseImpactStore } from './wiki-release-impact.store';
 import { WikiTelemetryService } from './wiki-telemetry.service';
 
 @Module({
@@ -33,6 +36,7 @@ import { WikiTelemetryService } from './wiki-telemetry.service';
     WikiOwnershipController,
     WikiSourceReviewController,
     WikiReviewScheduleController,
+    WikiReleaseImpactController,
   ],
   providers: [
     WikiTelemetryService,
@@ -52,6 +56,8 @@ import { WikiTelemetryService } from './wiki-telemetry.service';
     WikiSourceReviewStore,
     WikiReviewScheduleService,
     WikiReviewScheduleStore,
+    WikiReleaseImpactService,
+    WikiReleaseImpactStore,
   ],
 })
 export class WikiModule {}
