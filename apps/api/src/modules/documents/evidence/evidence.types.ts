@@ -5,6 +5,7 @@ export interface EvidenceUnit {
   id: string;
   kind:
     | 'image'
+    | 'chart_calibration'
     | 'pdf_parse_candidate'
     | 'table'
     | 'worksheet_row'
