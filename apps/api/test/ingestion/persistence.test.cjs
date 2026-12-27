@@ -605,6 +605,125 @@ test('real object storage preserves hashes and MIME, supports byte seeks, and ke
   await content.deleteByDocumentId('resource-doc');
 });
 
+test('Mongo keeps a chart peak pending review alongside untouched OCR and vision evidence', async () => {
+  const { createHash } = require('node:crypto');
+  const { PNG } = require('pngjs');
+  const { chartPeakEvidence } = load(
+    'documents/evidence/chart-peak-evidence.js',
+  );
+  const bytes = PNG.sync.write(new PNG({ width: 600, height: 400 }));
+  const imageSha256 = createHash('sha256').update(bytes).digest('hex');
+  const original = {
+    schema: 'evidence-v1',
+    id: 'original-image',
+    kind: 'image',
+    source: { page: 1 },
+    objectKeys: ['assets/chart/image.png'],
+    text: 'OCR content.',
+    producer: 'input-image-v1',
+    data: { representation: 'original_image' },
+  };
+  const vision = {
+    ...original,
+    id: 'description-original-image',
+    text: 'Existing visual description.',
+    data: {
+      representation: 'visual_description',
+      inputEvidenceId: original.id,
+    },
+  };
+  const asset = {
+    type: 'image',
+    contentType: 'image/png',
+    sha256: imageSha256,
+    objectKey: original.objectKeys[0],
+    url: '',
+  };
+  const candidate = {
+    schema: 'regular-month-chart-experiment-v1',
+    status: 'partial',
+    approximate: true,
+    imageSha256,
+    dimensions: { width: 600, height: 400 },
+    peak: {
+      pixel: { x: 472, y: 73 },
+      month: {
+        month: '2022-10',
+        extrapolated: false,
+        anchors: [
+          { pixel: 427, label: '2022 SEP' },
+          { pixel: 561, label: '2022 DEC' },
+        ],
+      },
+      ordinate: {
+        value: 11.1,
+        anchors: [
+          { pixel: 45, label: '12.5' },
+          { pixel: 95, label: '10' },
+        ],
+      },
+    },
+  };
+  const review = chartPeakEvidence(original, asset, candidate);
+  assert.ok(review);
+  assert.equal(
+    chartPeakEvidence(
+      original,
+      { ...asset, sha256: '0'.repeat(64) },
+      candidate,
+    ),
+    undefined,
+  );
+  assert.equal(
+    chartPeakEvidence(original, asset, {
+      ...candidate,
+      status: 'unresolved',
+    }),
+    undefined,
+  );
+  const input = {
+    documentId: 'chart-review-doc',
+    contentId: 'chart-review-body',
+    markdown: `${original.text}\n\n${vision.text}`,
+    parser: 'fixture',
+    warnings: [],
+    assets: [asset],
+    version: 1,
+    ready: false,
+    evidence: [original, vision, review],
+  };
+  try {
+    await content.create(input);
+    await content.verifyEvidence(input.contentId);
+    const saved = await content.findByContentId(input.contentId);
+    assert.equal(saved.markdown, input.markdown);
+    assert.equal(saved.ready, false);
+    assert.equal(saved.evidenceManifest.count, 3);
+    assert.deepEqual(
+      await content.extractedEvidence(input.documentId, input.contentId),
+      [original, vision, review],
+    );
+    assert.equal(review.data.review, 'needs_review');
+    assert.equal(review.data.inputSha256, imageSha256);
+    assert.equal(review.data.inputEvidenceId, original.id);
+    assert.deepEqual(
+      (
+        await evidence.sourceImages(input.documentId, input.contentId, {
+          objectKeys: [asset.objectKey],
+          spans: [],
+        })
+      ).map(({ id }) => id),
+      [original.id],
+    );
+  } finally {
+    await content.deleteByContentId(input.contentId);
+  }
+  assert.equal(
+    await evidenceModel.countDocuments({ contentId: input.contentId }),
+    0,
+  );
+});
+
 test('an interrupted body write leaves independently cleanable evidence and never exposes an adopted body', async () => {
   const bodyModel = connection.model('DocumentContent');
   const brokenModel = class {

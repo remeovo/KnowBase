@@ -11,6 +11,7 @@ import { DocumentIndexStatusController } from './indexing/document-index-status.
 import { DocumentIndexStatusService } from './indexing/document-index-status.service';
 import { SupplementaryParsers } from './parsing/supplementary-parsers';
 import { ParsedDocumentEnricher } from './parsing/parsed-document.enricher';
+import { ChartReviewEnricher } from './parsing/chart/chart-review.enricher';
 import { DocumentArtifactVerifier } from './evidence/document-artifact-verifier';
 import { ImageSemanticEnricher } from './parsing/vision/image-semantic-enricher';
 import { VisionDescriptionAdapter } from './parsing/vision/vision-description.adapter';
@@ -117,6 +118,7 @@ import { ParseMaintenanceService } from './ingestion/parse-maintenance.service';
     FileParserService,
     SupplementaryParsers,
     ParsedDocumentEnricher,
+    ChartReviewEnricher,
     MineruParser,
     ParseTaskStore,
     ParseResultService,

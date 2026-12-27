@@ -26,6 +26,8 @@ Wiki 事件只写本地 API JSON 日志，不上报 Langfuse；不含标题、�
 
 用 `PIPELINE_DELIVERY_ALERT_SECONDS` 和 `PIPELINE_PARSE_ALERT_SECONDS` 调整积压阈值。死信和解析失败共用 `PIPELINE_DEAD_ALERT_WINDOW_SECONDS`，窗口应覆盖巡检间隔及预期短时停机。
 
+可选 PNG 峰值核对在符合尺寸门槛且启用时写入 `ingestion.chart.review`，字段为 `documentId`、`outcome`、`durationMs`，不含图像内容、OCR、数值或供应商错误。`candidate` 是待审核候选，`unresolved` 是正常拒绝；`busy` 按未执行计，不能并入拒绝或失败；`timeout`、`failed`、`invalid` 分开统计，`canceled` 单列。命中率以 `candidate / (candidate + unresolved)` 观察已判定样本，并同时报告所有结局的计数。按 `parse` 任务另看排队和完成时间：该事件只计图表校准阶段，不是总入库耗时。
+
 ## 启动
 
 ```bash

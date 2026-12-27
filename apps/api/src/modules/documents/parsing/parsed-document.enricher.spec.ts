@@ -18,18 +18,20 @@ it('supplements workbook evidence and preserves the review barrier when formulas
     })),
   };
   const semantics = { enrich: vi.fn() };
+  const chart = { enrich: vi.fn() };
   const result = parsed();
   await new ParsedDocumentEnricher(
     xlsx as any,
     {} as any,
     semantics as any,
+    chart as any,
   ).enrich(result, Buffer.from('xlsx'), '.xlsx', {} as any, new Map());
   expect(result.evidence[0].id).toBe('row');
   expect(result.ready).toBe(false);
   expect(result.quality.issues[0].code).toBe('FORMULA_UNKNOWN');
   xlsx.extract.mockRejectedValueOnce(new Error('broken archive'));
   await expect(
-    new ParsedDocumentEnricher(xlsx as any, {} as any, semantics as any).enrich(
+    new ParsedDocumentEnricher(xlsx as any, {} as any, semantics as any, chart as any).enrich(
       parsed(),
       Buffer.from('x'),
       '.xlsx',
@@ -49,10 +51,12 @@ it('registers the original image as independent evidence before semantic enrichm
     })),
   };
   const semantics = { enrich: vi.fn() };
+  const chart = { enrich: vi.fn() };
   await new ParsedDocumentEnricher(
     {} as any,
     {} as any,
     semantics as any,
+    chart as any,
   ).enrich(result, bytes, '.jpg', context as any, new Map());
   expect(context.uploadAsset).toHaveBeenCalledWith(
     expect.objectContaining({ data: bytes, contentType: 'image/jpeg' }),
@@ -63,6 +67,7 @@ it('registers the original image as independent evidence before semantic enrichm
     data: { representation: 'original_image' },
   });
   expect(semantics.enrich).toHaveBeenCalledOnce();
+  expect(chart.enrich).not.toHaveBeenCalled();
 });
 it('routes only MinerU snapshot inputs and rejects retired media even with legacy configuration', () => {
   const web = {};

@@ -93,6 +93,14 @@ python3.12 -m venv .venv-xls
 
 `auto` 在服务不可用或输出不符合契约时保留原图和 OCR。通过校验的视觉描述以独立证据记录保存，在采用前需要对照原图核对。相同图片仅在同一文档处理过程中复用调用结果。PDF 页级 `standard` 复核沿用 MinerU。 [M7 接线与评测](modernization/m7-source-images.md#视觉模型接入与评测) · [PDF 配置与回退](mineru-ingestion.md#pdf-页级回退与核对)
 
+### 可选：PNG 折线峰值核对
+
+`CHART_CALIBRATION_ENABLED=false` 是默认值。开关对部署进程生效，**不是工作区级开关**；试点使用独立 API/Worker 和队列，不在共用生产 Worker 上只为单个工作区开启。试点仅适用于独立 PNG 上传，不处理 PDF 嵌图、JPG 或多条折线。
+
+启用要求 `INGESTION_ASYNC_ENABLED=true`、本机已安装的 MinerU 4.2.3 ONNX OCR 环境及离线已缓存权重。除 API 构建产物外，部署包须保留同一提交的 `apps/api/scripts/chart/`。设置 `CHART_CALIBRATION_PYTHON`（Python 可执行文件绝对路径）、`CHART_CALIBRATION_MODEL_HOME`（MinerU 模型根目录绝对路径）、`CHART_CALIBRATION_MODEL_REVISION`（固定权重版本）。不需要 LLM 网关。提交与执行解析任务的进程必须使用同一配置；切换前先排空在途任务，关闭开关即可回退，新旧配置不会复用抽取检查点。
+
+单图最多 2 MiB，尺寸 160×120 至 1600×1200；每个 API/worker 进程至多同时做一次，忙时跳过，不排队。`CHART_CALIBRATION_TIMEOUT_MS` 默认 8000 ms（1000–30000 ms），OCR 和校准共用该期限。超时、出错或刻度证据不足时只保留原解析结果。只有经绑定和校验的峰值会成为独立 `chart_calibration` 核对项；采用草稿仍只发布原正文，不会将该候选提升到问答索引。界面复用「查看原件与解析证据」。
+
 ## 验证记录
 
 当前支持的文档、图片、静态网页和原生表格验证，以及 PDF 续表改进与保存回归，见 [业务解析评测](ingestion-quality.md)。音视频解析器、实验脚本、专用依赖与合成样本已移除，只保留历史数据读取和清理兼容；部署不再加载媒体模型。

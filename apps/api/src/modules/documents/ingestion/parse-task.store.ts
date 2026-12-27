@@ -19,6 +19,10 @@ import { PDF_TABLE_STRATEGY } from '../parsing/pdf/pdf-table-normalizer';
 import { IMAGE_ANALYSIS_POLICY } from '../parsing/vision/image-analysis-policy';
 import { VISUAL_DESCRIPTION_STRATEGY } from '../parsing/vision/visual-description-prompt';
 import { VISUAL_EVIDENCE_PROJECTION } from '../parsing/vision/append-visual-evidence';
+import {
+  chartCalibrationOptions,
+  CHART_REVIEW_STRATEGY,
+} from '../parsing/chart/chart-calibration.options';
 
 @Injectable()
 export class ParseTaskStore {
@@ -30,6 +34,7 @@ export class ParseTaskStore {
     private readonly outbox: OutboxStore,
     config: ConfigService,
   ) {
+    const chart = chartCalibrationOptions(config);
     this.fingerprint = createHash('sha256')
       .update(
         JSON.stringify([
@@ -37,6 +42,7 @@ export class ParseTaskStore {
           ...(config.get('IMAGE_ANALYSIS_MODE', 'ocr') === 'ocr'
             ? []
             : [VISUAL_DESCRIPTION_STRATEGY, VISUAL_EVIDENCE_PROJECTION]),
+          ...(chart ? [CHART_REVIEW_STRATEGY, chart] : []),
           ...[
             'XLS_EVIDENCE_PYTHON',
             'IMAGE_ANALYSIS_MODE',
