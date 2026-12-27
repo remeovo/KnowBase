@@ -185,7 +185,7 @@
 
 后续产品与技术方案：[从主题页到可维护的知识手册](modernization/m9-wiki-roadmap.md)。
 
-## M10：治理与恢复｜已合入，目标环境待核验
+## M10：治理与恢复｜已合入，本地验收通过
 
 - [x] 实现同模型备用网关和工作区级请求限额，保持原默认配置。 [网关治理](modernization/m3-model-gateway.md#m10同模型备用网关与工作区限额)
 - [x] 统一问答及其多步工作流、独立图谱和 Wiki 的请求编号、脱敏结果及排查口径。 [可观测性](observability.md)
@@ -193,7 +193,8 @@
 - [x] 实现只读发布核验：构建标记、实际 API/Web 版本、关键迁移结构和依赖；目标环境核验独立于 CI。 [发布核验操作单](modernization/m10-release-verification.md)
 - [x] 隔离环境完成跨库恢复、向量路由回退及旧 API 兼容回退。 [组合恢复记录](modernization/m10-combined-recovery.md)
 - [x] 只读发布核验拒绝活动 Milvus 集合和 PostgreSQL 登记的向量空间或维度不匹配，不因集合存在就放行。 [核验范围](modernization/m10-release-verification.md#检查范围)
-- [ ] 在明确的目标环境完成对应发布核验、生产规模恢复验证和管理员/普通成员冒烟。
+- [x] 在本机隔离环境复验已合入 `main` 的发布包。 [本地验收记录](modernization/rag-production-acceptance.md#当前交付本地验收)
+- [ ] 建立部署后，在目标环境完成发布核验、生产规模恢复验证和管理员/普通成员冒烟；不阻塞当前本地交付。
 - [ ] 有具体需求时再接入 Nacos、OpenSandbox、联网搜索等扩展。
 
 执行方式：**一次一个阶段；先测基线，再改一个问题，复测有效才保留，有取舍交给你决定。**
